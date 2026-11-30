@@ -31,9 +31,18 @@ export class ApiService {
     return this.http.put<T>(`${this.base}${path}`, body);
   }
 
-  patch<T>(path: string, params?: Record<string, string>): Observable<T> {
-    const query = params ? '?' + new URLSearchParams(params).toString() : '';
-    return this.http.patch<T>(`${this.base}${path}${query}`, {});
+  // El valor de un parámetro puede ser un array (p. ej. un Set<Enum> del
+  // lado del backend, como Set<Permiso>): se manda repitiendo la misma
+  // clave, que es como Spring lo entiende como @RequestParam Set<...>.
+  patch<T>(path: string, params?: Record<string, string | string[]>): Observable<T> {
+    const query = new URLSearchParams();
+    for (const [clave, valor] of Object.entries(params ?? {})) {
+      for (const v of Array.isArray(valor) ? valor : [valor]) {
+        query.append(clave, v);
+      }
+    }
+    const queryString = query.toString() ? '?' + query.toString() : '';
+    return this.http.patch<T>(`${this.base}${path}${queryString}`, {});
   }
 
   // Para endpoints PATCH que esperan un cuerpo JSON (@RequestBody), a

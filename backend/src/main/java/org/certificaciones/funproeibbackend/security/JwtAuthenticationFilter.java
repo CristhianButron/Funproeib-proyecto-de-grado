@@ -7,19 +7,22 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Lee el header "Authorization: Bearer <token>" de cada petición. Si el
  * token es válido, deja al usuario autenticado para el resto del filtro de
- * seguridad (con su id como "name" y "ROLE_<rol>" como autoridad). Si no
- * viene token, o es inválido, simplemente sigue sin autenticar — es
+ * seguridad (con su id como "name", "ROLE_<rol>" como autoridad, y además
+ * "PERM_<permiso>" por cada permiso del token -solo EVALUADOR los trae-). Si
+ * no viene token, o es inválido, simplemente sigue sin autenticar — es
  * SecurityConfig quien decide después si esa ruta necesitaba estarlo.
  */
 @Component
@@ -38,9 +41,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
             jwtService.validar(token).ifPresent(datos -> {
-                var authority = new SimpleGrantedAuthority("ROLE_" + datos.rol().name());
+                List<GrantedAuthority> authorities = new ArrayList<>();
+                authorities.add(new SimpleGrantedAuthority("ROLE_" + datos.rol().name()));
+                datos.permisos().forEach(permiso -> authorities.add(new SimpleGrantedAuthority("PERM_" + permiso.name())));
                 var auth = new UsernamePasswordAuthenticationToken(
-                        String.valueOf(datos.idUsuario()), null, List.of(authority));
+                        String.valueOf(datos.idUsuario()), null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(auth);
             });
         }

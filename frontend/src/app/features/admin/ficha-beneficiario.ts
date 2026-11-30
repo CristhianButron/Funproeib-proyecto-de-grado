@@ -7,6 +7,7 @@ import { UsuarioService } from '../../core/services/usuario.service';
 import { ProgramaService } from '../../core/services/programa.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
+import { AuthService } from '../../core/services/auth.service';
 import { PostulacionResponse, EstadoAprovechamiento } from '../../core/models/postulacion.model';
 import { DocumentoResponse } from '../../core/models/documento.model';
 import { UsuarioResponse } from '../../core/models/usuario.model';
@@ -119,22 +120,24 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           </section>
 
           <!-- Estado final (aprovechamiento) -->
-          <section class="border-t border-outline-variant pt-6">
-            <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-2">Estado final (aprovechamiento)</h2>
-            <p class="text-xs text-on-surface-variant mb-4">
-              Abandono se puede marcar en cualquier momento. Aprobado/Reprobado solo una vez que el programa finalice{{ programaYaFinalizo() ? '' : programaSel() ? ' (finaliza el ' + programaSel()!.fechaFin + ')' : '' }}.
-            </p>
-            <div class="flex flex-wrap gap-2">
-              @for (e of estadosAprovechamiento; track e) {
-                <button (click)="actualizarAprovechamiento(e)"
-                  [disabled]="!programaYaFinalizo() && (e === 'APROBADO' || e === 'REPROBADO')"
-                  class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                  [class]="postulacion()!.estadoAprovechamiento === e ? badgeAprovechamiento(e) + ' border-transparent' : 'border-outline-variant text-on-surface-variant hover:bg-surface-low'">
-                  {{ LABEL_APROVECHAMIENTO[e] }}
-                </button>
-              }
-            </div>
-          </section>
+          @if (auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
+            <section class="border-t border-outline-variant pt-6">
+              <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-2">Estado final (aprovechamiento)</h2>
+              <p class="text-xs text-on-surface-variant mb-4">
+                Abandono se puede marcar en cualquier momento. Aprobado/Reprobado solo una vez que el programa finalice{{ programaYaFinalizo() ? '' : programaSel() ? ' (finaliza el ' + programaSel()!.fechaFin + ')' : '' }}.
+              </p>
+              <div class="flex flex-wrap gap-2">
+                @for (e of estadosAprovechamiento; track e) {
+                  <button (click)="actualizarAprovechamiento(e)"
+                    [disabled]="!programaYaFinalizo() && (e === 'APROBADO' || e === 'REPROBADO')"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    [class]="postulacion()!.estadoAprovechamiento === e ? badgeAprovechamiento(e) + ' border-transparent' : 'border-outline-variant text-on-surface-variant hover:bg-surface-low'">
+                    {{ LABEL_APROVECHAMIENTO[e] }}
+                  </button>
+                }
+              </div>
+            </section>
+          }
         </div>
       </div>
     }
@@ -163,6 +166,7 @@ export class FichaBeneficiarioComponent implements OnInit {
     private programaService: ProgramaService,
     private confirmDialog: ConfirmDialogService,
     private toast: ToastService,
+    public auth: AuthService,
   ) {
     this.mensaje = toast.mensaje;
     this.mensajeError = toast.esError;

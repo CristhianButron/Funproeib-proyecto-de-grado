@@ -16,6 +16,7 @@ import org.certificaciones.funproeibbackend.model.Ciudad;
 import org.certificaciones.funproeibbackend.model.Postulacion;
 import org.certificaciones.funproeibbackend.model.Usuario;
 import org.certificaciones.funproeibbackend.model.enums.NivelEducativo;
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import org.certificaciones.funproeibbackend.repository.CiudadRepository;
 import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
@@ -47,8 +48,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -66,6 +69,16 @@ public class UsuarioServiceImpl implements UsuarioService {
             "jpeg", "image/jpeg"
     );
     private static final long TAMANO_MAXIMO_CARNET_BYTES = 10L * 1024 * 1024;
+
+    // El comportamiento de un EVALUADOR antes de que existieran los permisos
+    // por sección: ver y editar Postulantes/Beneficiarios/Evaluaciones, y ver
+    // Reportes. Programas queda afuera a propósito (nunca fue parte del rol
+    // EVALUADOR, hay que otorgarlo explícitamente). Ver permisosEfectivos().
+    private static final Set<Permiso> PERMISOS_DEFAULT_EVALUADOR = EnumSet.of(
+            Permiso.POSTULANTES_VER, Permiso.POSTULANTES_EDITAR,
+            Permiso.BENEFICIARIOS_VER, Permiso.BENEFICIARIOS_EDITAR,
+            Permiso.EVALUACIONES_VER, Permiso.EVALUACIONES_EDITAR,
+            Permiso.REPORTES_VER);
 
     private final UsuarioRepository usuarioRepository;
     private final CiudadRepository ciudadRepository;
@@ -171,6 +184,8 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .emailVerificado(true)
                 .identidadVerificada(true)
                 .debeCambiarPassword(true)
+                .permisos(request.getRol() == RolUsuario.EVALUADOR && request.getPermisos() != null && !request.getPermisos().isEmpty()
+                        ? EnumSet.copyOf(request.getPermisos()) : EnumSet.noneOf(Permiso.class))
                 .build();
 
         Usuario guardado = usuarioRepository.save(usuario);
@@ -248,7 +263,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         }
 
         UsuarioResponse response = mapToResponse(usuario);
-        response.setToken(jwtService.generarToken(usuario.getId(), usuario.getRol()));
+        response.setToken(jwtService.generarToken(usuario.getId(), usuario.getRol(), permisosEfectivos(usuario)));
         return response;
     }
 
@@ -451,6 +466,18 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
+    @Transactional
+    public UsuarioResponse actualizarPermisos(Long id, Set<Permiso> permisos) {
+        Usuario usuario = buscarUsuario(id);
+        if (usuario.getRol() != RolUsuario.EVALUADOR) {
+            throw new BusinessException("Los permisos solo aplican a cuentas con rol EVALUADOR");
+        }
+        usuario.setPermisos(permisos == null || permisos.isEmpty() ? EnumSet.noneOf(Permiso.class) : EnumSet.copyOf(permisos));
+        usuarioRepository.save(usuario);
+        return mapToResponse(usuario);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public ArchivoDescargable obtenerCarnet(Long id, boolean anverso) {
         Usuario usuario = buscarUsuario(id);
@@ -556,6 +583,20 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + id));
     }
 
+    // Un set vacío no significa "sin permisos": significa "nunca se
+    // configuró", así que se resuelve a los permisos por defecto. Esto
+    // evita tener que migrar datos para las cuentas EVALUADOR creadas antes
+    // de que existieran los permisos por sección, y es el único lugar que
+    // decide esto -lo usan tanto el login (para armar el JWT) como el mapeo
+    // a UsuarioResponse (para lo que ve el admin), así que nunca quedan
+    // desincronizados.
+    private Set<Permiso> permisosEfectivos(Usuario usuario) {
+        if (usuario.getRol() != RolUsuario.EVALUADOR) {
+            return Set.of();
+        }
+        return usuario.getPermisos().isEmpty() ? PERMISOS_DEFAULT_EVALUADOR : usuario.getPermisos();
+    }
+
     // Solo quien cursó/cursa secundaria puede no tener carrera todavía; para
     // cualquier otro nivel educativo, al menos una carrera u ocupación es
     // obligatoria (usado tanto al registrarse como al editar el perfil).
@@ -613,6 +654,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .emailVerificado(usuario.getEmailVerificado())
                 .identidadVerificada(usuario.getIdentidadVerificada())
                 .debeCambiarPassword(usuario.getDebeCambiarPassword())
+                .permisos(permisosEfectivos(usuario))
                 .genero(usuario.getGenero())
                 .fechaNacimiento(usuario.getFechaNacimiento())
                 .edad(edad)

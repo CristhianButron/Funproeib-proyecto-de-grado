@@ -26,7 +26,7 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
       <div class="p-6 flex items-center justify-between flex-wrap gap-4">
         <div class="min-w-0">
           <nav class="text-xs text-on-surface-variant mb-1.5 flex items-center gap-1">
-            <a routerLink="/admin/programas" class="hover:underline hover:text-primary transition-colors">Programas de formación</a>
+            <a [routerLink]="rutaProgramas()" class="hover:underline hover:text-primary transition-colors">Programas de formación</a>
             <span class="material-symbols-outlined text-[14px]">chevron_right</span>
             <span class="font-semibold text-on-surface truncate">{{ idPrograma() ? (programa()?.nombre || '...') : 'Nuevo programa' }}</span>
           </nav>
@@ -38,7 +38,7 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
           </div>
         </div>
         <div class="flex items-center gap-3 shrink-0">
-          <a routerLink="/admin/programas" class="px-4 py-2.5 rounded-xl font-semibold text-on-surface-variant hover:bg-surface-low transition-colors">Cancelar</a>
+          <a [routerLink]="rutaProgramas()" class="px-4 py-2.5 rounded-xl font-semibold text-on-surface-variant hover:bg-surface-low transition-colors">Cancelar</a>
         </div>
       </div>
     </div>
@@ -435,7 +435,13 @@ export class ProgramaFormComponent implements OnInit {
   }
 
   finalizar(): void {
-    this.router.navigate(['/admin/programas']);
+    this.router.navigate([this.rutaProgramas()]);
+  }
+
+  // Este formulario se reutiliza tanto en /admin como en /evaluador (ver
+  // app.routes.ts), así que no puede volver a una ruta /admin fija.
+  rutaProgramas(): string {
+    return (this.router.url.startsWith('/admin') ? '/admin' : '/evaluador') + '/programas';
   }
 
   vacio(): ProgramaRequest {
@@ -474,7 +480,7 @@ export class ProgramaFormComponent implements OnInit {
           if (avanzarA) this.seccionActiva.set(avanzarA);
         } else {
           this.notificar('Programa creado. Ahora completa el resto de la convocatoria.', false);
-          this.router.navigate(['/admin/programas', p.id], avanzarA ? { queryParams: { paso: avanzarA } } : undefined);
+          this.router.navigate([this.rutaProgramas(), p.id], avanzarA ? { queryParams: { paso: avanzarA } } : undefined);
         }
       },
       error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'Error al guardar', true); },

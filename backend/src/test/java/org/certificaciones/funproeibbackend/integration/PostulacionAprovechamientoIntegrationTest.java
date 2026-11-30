@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -80,7 +81,7 @@ class PostulacionAprovechamientoIntegrationTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
         Usuario admin = usuarioRepository.findByCorreo("admin@funproeib.org").orElseThrow();
-        tokenAdmin = "Bearer " + jwtService.generarToken(admin.getId(), admin.getRol());
+        tokenAdmin = "Bearer " + jwtService.generarToken(admin.getId(), admin.getRol(), Set.of());
     }
 
     private Long idCiudadLaPaz() {

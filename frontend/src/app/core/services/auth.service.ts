@@ -1,7 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { UsuarioService } from './usuario.service';
-import { CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
+import { CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, Permiso, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
 
 const STORAGE_KEY = 'funproeib_usuario';
 
@@ -16,6 +16,13 @@ export class AuthService {
   readonly esPostulante = computed(() => this.usuarioSignal()?.rol === 'POSTULANTE');
 
   constructor(private usuarioService: UsuarioService) {}
+
+  // ADMIN siempre tiene todo; para EVALUADOR depende de lo que el admin le
+  // haya otorgado (ver UsuarioResponse.permisos, ya resueltos por el
+  // backend). POSTULANTE nunca tiene ninguno.
+  tienePermiso(permiso: Permiso): boolean {
+    return this.esAdmin() || (this.usuarioSignal()?.permisos ?? []).includes(permiso);
+  }
 
   login(request: LoginRequest): Observable<UsuarioResponse> {
     return this.usuarioService.login(request).pipe(

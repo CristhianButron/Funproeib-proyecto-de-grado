@@ -12,6 +12,7 @@ import org.certificaciones.funproeibbackend.dto.UsuarioCrearRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioEditarBasicoRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioRegistroRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioResponse;
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import org.certificaciones.funproeibbackend.service.UsuarioService;
 import jakarta.validation.Valid;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -47,10 +49,10 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.login(request));
     }
 
-    // Cualquiera puede ver su propio perfil; admin o evaluador pueden ver el
-    // de cualquiera (ficha del postulante/beneficiario en Postulantes y
-    // Beneficiarios, que usan ambos roles -ver app.routes.ts del frontend).
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or #id.toString() == authentication.name")
+    // Cualquiera puede ver su propio perfil; admin o evaluador con permiso de
+    // Postulantes/Beneficiarios pueden ver el de cualquiera (ficha del
+    // postulante/beneficiario, que usan ambas secciones).
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER') or #id.toString() == authentication.name")
     @GetMapping("/{id}")
     public ResponseEntity<UsuarioResponse> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(usuarioService.obtenerPorId(id));
@@ -141,6 +143,14 @@ public class UsuarioController {
     @PatchMapping("/{id}/activo")
     public ResponseEntity<UsuarioResponse> cambiarActivo(@PathVariable Long id, @RequestParam boolean activo) {
         return ResponseEntity.ok(usuarioService.cambiarActivo(id, activo));
+    }
+
+    // Solo tiene efecto si el usuario tiene rol EVALUADOR (ver
+    // UsuarioServiceImpl.actualizarPermisos); se usa para que el admin le
+    // otorgue a un evaluador en concreto solo las secciones que necesita.
+    @PatchMapping("/{id}/permisos")
+    public ResponseEntity<UsuarioResponse> actualizarPermisos(@PathVariable Long id, @RequestParam(required = false) Set<Permiso> permisos) {
+        return ResponseEntity.ok(usuarioService.actualizarPermisos(id, permisos));
     }
 
     @GetMapping("/{id}/carnet/anverso")

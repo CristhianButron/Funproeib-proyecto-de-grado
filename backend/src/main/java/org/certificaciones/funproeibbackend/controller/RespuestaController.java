@@ -29,7 +29,8 @@ public class RespuestaController {
         return ResponseEntity.status(HttpStatus.CREATED).body(respuestaService.guardar(request));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
+    // Lo usa Evaluaciones, para leer las respuestas antes de calificar.
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_EVALUACIONES_VER') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
     @GetMapping("/postulacion/{idPostulacion}")
     public ResponseEntity<List<RespuestaResponse>> listarPorPostulacion(@PathVariable Long idPostulacion) {
         return ResponseEntity.ok(respuestaService.listarPorPostulacion(idPostulacion));

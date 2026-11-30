@@ -31,6 +31,8 @@ describe('UsuariosAdminComponent', () => {
       cambiarRol: vi.fn(),
       cambiarActivo: vi.fn(),
       eliminar: vi.fn(),
+      editarDatosBasicos: vi.fn(),
+      actualizarPermisos: vi.fn(),
     };
     authFake = { usuario: () => usuarioFake({ id: 3 }) };
     confirmDialogFake = { confirmar: vi.fn() };
@@ -136,5 +138,63 @@ describe('UsuariosAdminComponent', () => {
     expect(component.mensaje()).toBe('No se puede eliminar: este usuario ya registró evaluaciones');
     expect(component.mensajeError()).toBe(true);
     expect(component.usuarios().find(u => u.id === 2)).toBeDefined();
+  });
+
+  it('abrirCrear inicia con los permisos por defecto de evaluador', () => {
+    component.abrirCrear();
+    expect(component.formCrear.permisos).toEqual(
+      expect.arrayContaining(['POSTULANTES_VER', 'POSTULANTES_EDITAR', 'BENEFICIARIOS_VER', 'BENEFICIARIOS_EDITAR', 'EVALUACIONES_VER', 'EVALUACIONES_EDITAR', 'REPORTES_VER'])
+    );
+    expect(component.formCrear.permisos).not.toContain('PROGRAMAS_VER');
+  });
+
+  it('alternarVer agrega el permiso de Ver y lo quita junto con Editar al desmarcarlo', () => {
+    const fila = { titulo: 'Programas', ver: 'PROGRAMAS_VER' as const, editar: 'PROGRAMAS_EDITAR' as const };
+    const lista: any[] = [];
+    component.alternarVer(lista, fila);
+    expect(lista).toEqual(['PROGRAMAS_VER']);
+
+    lista.push('PROGRAMAS_EDITAR');
+    component.alternarVer(lista, fila);
+    expect(lista).toEqual([]);
+  });
+
+  it('alternarEditar marca Editar e implica Ver', () => {
+    const fila = { titulo: 'Programas', ver: 'PROGRAMAS_VER' as const, editar: 'PROGRAMAS_EDITAR' as const };
+    const lista: any[] = [];
+    component.alternarEditar(lista, fila);
+    expect(lista).toEqual(expect.arrayContaining(['PROGRAMAS_EDITAR', 'PROGRAMAS_VER']));
+
+    component.alternarEditar(lista, fila);
+    expect(lista).toEqual(['PROGRAMAS_VER']);
+  });
+
+  it('abrirEditar carga permisosEditar a partir de los permisos del usuario', () => {
+    const u = usuarioFake({ id: 2, rol: 'EVALUADOR', permisos: ['POSTULANTES_VER'] as any });
+    component.abrirEditar(u);
+    expect(component.permisosEditar).toEqual(['POSTULANTES_VER']);
+  });
+
+  it('guardarEdicion llama a actualizarPermisos cuando el usuario es EVALUADOR', async () => {
+    const u = usuarioFake({ id: 2, rol: 'EVALUADOR', nombreCompleto: 'Beto Mamani', permisos: ['POSTULANTES_VER'] as any });
+    component.abrirEditar(u);
+    component.permisosEditar = ['PROGRAMAS_VER' as any];
+    usuarioServiceFake.editarDatosBasicos.mockReturnValue(of(u));
+    usuarioServiceFake.actualizarPermisos.mockReturnValue(of({ ...u, permisos: ['PROGRAMAS_VER'] }));
+
+    component.guardarEdicion();
+
+    expect(usuarioServiceFake.editarDatosBasicos).toHaveBeenCalledWith(2, component.formEditar);
+    expect(usuarioServiceFake.actualizarPermisos).toHaveBeenCalledWith(2, ['PROGRAMAS_VER']);
+  });
+
+  it('guardarEdicion no llama a actualizarPermisos cuando el usuario no es EVALUADOR', () => {
+    const u = usuarioFake({ id: 3, rol: 'ADMIN' });
+    component.abrirEditar(u);
+    usuarioServiceFake.editarDatosBasicos.mockReturnValue(of(u));
+
+    component.guardarEdicion();
+
+    expect(usuarioServiceFake.actualizarPermisos).not.toHaveBeenCalled();
   });
 });

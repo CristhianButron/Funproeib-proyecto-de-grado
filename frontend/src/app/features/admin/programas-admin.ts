@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ProgramaService } from '../../core/services/programa.service';
 import { ToastService } from '../../core/services/toast.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ProgramaResponse, EstadoPrograma } from '../../core/models/programa.model';
 import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../core/utils/estado-colores';
 
@@ -16,9 +17,11 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../cor
         <h1 class="text-3xl font-extrabold text-primary-dark">Programas de formación</h1>
         <p class="text-on-surface-variant">Crea y gestiona las convocatorias.</p>
       </div>
-      <a routerLink="/admin/programas/nuevo" class="px-5 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary-dark transition-colors flex items-center gap-2 shadow-card">
-        <span class="material-symbols-outlined">add</span> Crear programa
-      </a>
+      @if (auth.tienePermiso('PROGRAMAS_EDITAR')) {
+        <a [routerLink]="['../programas/nuevo']" class="px-5 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary-dark transition-colors flex items-center gap-2 shadow-card">
+          <span class="material-symbols-outlined">add</span> Crear programa
+        </a>
+      }
     </div>
 
     <!-- Búsqueda y orden -->
@@ -77,17 +80,19 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../cor
                 {{ esFinalizado(p.estado) ? 'Ver beneficiarios' : 'Ver postulantes' }} <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
               </p>
             </div>
-            <div class="border-t border-outline-variant px-5 py-3 flex items-center justify-between gap-2" (click)="$event.stopPropagation()">
-              <select [ngModel]="p.estado" (ngModelChange)="cambiarEstado(p, $event)" class="text-xs font-semibold rounded-lg px-2 py-1.5 border border-outline-variant bg-white cursor-pointer">
-                <option value="BORRADOR">Borrador</option>
-                <option value="ACTIVO">Activo</option>
-                <option value="ABIERTO">Abierto</option>
-                <option value="CERRADO">Cerrado</option>
-              </select>
-              <a [routerLink]="['/admin/programas', p.id]" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed transition-colors text-xs font-bold flex items-center gap-1">
-                <span class="material-symbols-outlined text-[16px]">edit</span> Editar programa
-              </a>
-            </div>
+            @if (auth.tienePermiso('PROGRAMAS_EDITAR')) {
+              <div class="border-t border-outline-variant px-5 py-3 flex items-center justify-between gap-2" (click)="$event.stopPropagation()">
+                <select [ngModel]="p.estado" (ngModelChange)="cambiarEstado(p, $event)" class="text-xs font-semibold rounded-lg px-2 py-1.5 border border-outline-variant bg-white cursor-pointer">
+                  <option value="BORRADOR">Borrador</option>
+                  <option value="ACTIVO">Activo</option>
+                  <option value="ABIERTO">Abierto</option>
+                  <option value="CERRADO">Cerrado</option>
+                </select>
+                <a [routerLink]="['../programas', p.id]" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed transition-colors text-xs font-bold flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">edit</span> Editar programa
+                </a>
+              </div>
+            }
           </div>
         } @empty {
           <div class="col-span-full text-center py-16 text-on-surface-variant bg-white rounded-xl border border-outline-variant">
@@ -127,7 +132,7 @@ export class ProgramasAdminComponent implements OnInit {
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
 
-  constructor(private programaService: ProgramaService, private toast: ToastService) {
+  constructor(private programaService: ProgramaService, private toast: ToastService, public auth: AuthService) {
     this.mensaje = toast.mensaje;
     this.mensajeError = toast.esError;
   }
@@ -176,7 +181,7 @@ export class ProgramasAdminComponent implements OnInit {
   }
 
   destinoRuta(estado: EstadoPrograma): string[] {
-    return this.esFinalizado(estado) ? ['/admin/beneficiarios'] : ['/admin/postulantes'];
+    return this.esFinalizado(estado) ? ['../beneficiarios'] : ['../postulantes'];
   }
 
   private notificar(msg: string, error: boolean): void {

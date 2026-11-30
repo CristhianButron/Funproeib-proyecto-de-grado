@@ -40,8 +40,9 @@ public class ProgramaController {
     }
 
     // Sin esto, cualquier usuario autenticado (incluido un postulante) podía
-    // abrir o cerrar un programa.
-    @PreAuthorize("hasRole('ADMIN')")
+    // abrir o cerrar un programa. Un evaluador con PERM_PROGRAMAS_EDITAR
+    // también puede (ver SecurityConfig).
+    @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PROGRAMAS_EDITAR')")
     @PatchMapping("/{id}/estado")
     public ResponseEntity<ProgramaResponse> cambiarEstado(@PathVariable Long id, @RequestParam String estado) {
         return ResponseEntity.ok(programaService.cambiarEstado(id, estado));

@@ -32,13 +32,17 @@ public class DocumentoController {
 
     private final DocumentoService documentoService;
 
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or @recursoAuth.esDuenoDePostulacion(#request.idPostulacion, authentication.name)")
+    // Registrar/subir un documento a nombre de una postulación: en la
+    // práctica lo usa el propio postulante (dueño); el permiso de evaluador
+    // es defensivo, por si algún día un evaluador necesita cargar uno a
+    // mano.
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_EDITAR') or @recursoAuth.esDuenoDePostulacion(#request.idPostulacion, authentication.name)")
     @PostMapping
     public ResponseEntity<DocumentoResponse> registrar(@Valid @RequestBody DocumentoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(documentoService.registrar(request));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_EDITAR') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
     @PostMapping(value = "/subir", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentoResponse> subir(
             @RequestParam Long idPostulacion,
@@ -48,7 +52,8 @@ public class DocumentoController {
                 .body(documentoService.subirArchivo(idPostulacion, idReqDocumento, archivo));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or @recursoAuth.esDuenoDeDocumento(#id, authentication.name)")
+    // Descargar el archivo: lo usan las fichas de Postulantes y Beneficiarios.
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER') or @recursoAuth.esDuenoDeDocumento(#id, authentication.name)")
     @GetMapping("/{id}/archivo")
     public ResponseEntity<Resource> descargar(@PathVariable Long id) {
         ArchivoDescargable archivo = documentoService.descargar(id);
@@ -58,7 +63,10 @@ public class DocumentoController {
                 .body(archivo.getRecurso());
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
+    // Listar documentos de una postulación: lo usan las fichas de
+    // Postulantes y Beneficiarios, y también Evaluaciones (para saber si ya
+    // están todos verificados antes de calificar).
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER','PERM_EVALUACIONES_VER') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
     @GetMapping("/postulacion/{idPostulacion}")
     public ResponseEntity<List<DocumentoResponse>> listarPorPostulacion(@PathVariable Long idPostulacion) {
         return ResponseEntity.ok(documentoService.listarPorPostulacion(idPostulacion));

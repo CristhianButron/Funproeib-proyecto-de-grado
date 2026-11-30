@@ -5,7 +5,31 @@ import { UsuarioService } from '../../core/services/usuario.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
-import { RolUsuario, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioResponse } from '../../core/models/usuario.model';
+import { Permiso, RolUsuario, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioResponse } from '../../core/models/usuario.model';
+
+interface FilaPermiso {
+  titulo: string;
+  ver: Permiso;
+  editar?: Permiso;
+}
+
+const FILAS_PERMISOS: FilaPermiso[] = [
+  { titulo: 'Postulantes', ver: 'POSTULANTES_VER', editar: 'POSTULANTES_EDITAR' },
+  { titulo: 'Beneficiarios', ver: 'BENEFICIARIOS_VER', editar: 'BENEFICIARIOS_EDITAR' },
+  { titulo: 'Programas', ver: 'PROGRAMAS_VER', editar: 'PROGRAMAS_EDITAR' },
+  { titulo: 'Evaluaciones', ver: 'EVALUACIONES_VER', editar: 'EVALUACIONES_EDITAR' },
+  { titulo: 'Reportes', ver: 'REPORTES_VER' },
+];
+
+// Mismo conjunto que UsuarioServiceImpl.PERMISOS_DEFAULT_EVALUADOR en el backend:
+// el comportamiento monolítico que tenía cualquier evaluador antes de este cambio.
+// Programas queda desmarcado porque es una capacidad nueva, nunca otorgada antes.
+const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
+  'POSTULANTES_VER', 'POSTULANTES_EDITAR',
+  'BENEFICIARIOS_VER', 'BENEFICIARIOS_EDITAR',
+  'EVALUACIONES_VER', 'EVALUACIONES_EDITAR',
+  'REPORTES_VER',
+];
 
 @Component({
   selector: 'app-usuarios-admin',
@@ -156,6 +180,30 @@ import { RolUsuario, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRes
                 <option value="POSTULANTE">Postulante</option>
               </select>
             </div>
+            @if (formCrear.rol === 'EVALUADOR') {
+              <div class="col-span-2">
+                <label class="block text-sm font-semibold mb-2">Permisos del evaluador</label>
+                <div class="border border-outline-variant rounded-lg divide-y divide-outline-variant">
+                  @for (fila of filasPermisos; track fila.titulo) {
+                    <div class="flex items-center justify-between px-3 py-2 text-sm">
+                      <span>{{ fila.titulo }}</span>
+                      <div class="flex items-center gap-4">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                          <input type="checkbox" [checked]="tienePermiso(formCrear.permisos!, fila.ver)" (change)="alternarVer(formCrear.permisos!, fila)" />
+                          Ver
+                        </label>
+                        @if (fila.editar) {
+                          <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" [checked]="tienePermiso(formCrear.permisos!, fila.editar)" (change)="alternarEditar(formCrear.permisos!, fila)" />
+                            Editar
+                          </label>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
           </div>
         </div>
         <div class="bg-surface-low px-6 py-4 flex justify-end gap-3">
@@ -198,6 +246,30 @@ import { RolUsuario, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRes
               <label class="block text-sm font-semibold mb-1">Extensión</label>
               <input [(ngModel)]="formEditar.ciExtension" class="campo uppercase" placeholder="LP, CB..." />
             </div>
+            @if (ue.rol === 'EVALUADOR') {
+              <div class="col-span-2">
+                <label class="block text-sm font-semibold mb-2">Permisos del evaluador</label>
+                <div class="border border-outline-variant rounded-lg divide-y divide-outline-variant">
+                  @for (fila of filasPermisos; track fila.titulo) {
+                    <div class="flex items-center justify-between px-3 py-2 text-sm">
+                      <span>{{ fila.titulo }}</span>
+                      <div class="flex items-center gap-4">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                          <input type="checkbox" [checked]="tienePermiso(permisosEditar, fila.ver)" (change)="alternarVer(permisosEditar, fila)" />
+                          Ver
+                        </label>
+                        @if (fila.editar) {
+                          <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" [checked]="tienePermiso(permisosEditar, fila.editar)" (change)="alternarEditar(permisosEditar, fila)" />
+                            Editar
+                          </label>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
           </div>
         </div>
         <div class="bg-surface-low px-6 py-4 flex justify-end gap-3">
@@ -228,6 +300,9 @@ export class UsuariosAdminComponent implements OnInit {
 
   usuarioEditando = signal<UsuarioResponse | null>(null);
   formEditar: UsuarioEditarBasicoRequest = { nombre: '', apellidoPaterno: '', apellidoMaterno: '', ci: '', ciExtension: '' };
+  permisosEditar: Permiso[] = [];
+
+  readonly filasPermisos = FILAS_PERMISOS;
 
   busqueda = '';
   filtroRol: RolUsuario | '' = '';
@@ -269,7 +344,35 @@ export class UsuariosAdminComponent implements OnInit {
   }
 
   private crearVacio(): UsuarioCrearRequest {
-    return { nombre: '', apellidoPaterno: '', apellidoMaterno: '', correo: '', ci: '', ciExtension: '', rol: 'EVALUADOR' };
+    return { nombre: '', apellidoPaterno: '', apellidoMaterno: '', correo: '', ci: '', ciExtension: '', rol: 'EVALUADOR', permisos: [...PERMISOS_DEFAULT_EVALUADOR] };
+  }
+
+  tienePermiso(lista: Permiso[], permiso: Permiso): boolean {
+    return lista.includes(permiso);
+  }
+
+  // Desmarcar Ver también desmarca Editar: no tiene sentido editar algo que no se puede ver.
+  alternarVer(lista: Permiso[], fila: FilaPermiso): void {
+    if (this.tienePermiso(lista, fila.ver)) {
+      lista.splice(lista.indexOf(fila.ver), 1);
+      if (fila.editar) {
+        const idxEditar = lista.indexOf(fila.editar);
+        if (idxEditar !== -1) lista.splice(idxEditar, 1);
+      }
+    } else {
+      lista.push(fila.ver);
+    }
+  }
+
+  // Marcar Editar implica marcar Ver.
+  alternarEditar(lista: Permiso[], fila: FilaPermiso): void {
+    if (!fila.editar) return;
+    if (this.tienePermiso(lista, fila.editar)) {
+      lista.splice(lista.indexOf(fila.editar), 1);
+    } else {
+      lista.push(fila.editar);
+      if (!this.tienePermiso(lista, fila.ver)) lista.push(fila.ver);
+    }
   }
 
   abrirCrear(): void {
@@ -296,6 +399,9 @@ export class UsuariosAdminComponent implements OnInit {
 
   abrirEditar(u: UsuarioResponse): void {
     this.formEditar = { nombre: u.nombre, apellidoPaterno: u.apellidoPaterno, apellidoMaterno: u.apellidoMaterno ?? '', ci: u.ci, ciExtension: u.ciExtension ?? '' };
+    // u.permisos ya viene resuelto por el backend (permisosEfectivos): si nunca
+    // se configuró, ya trae los defaults marcados, no un array vacío.
+    this.permisosEditar = [...(u.permisos ?? [])];
     this.usuarioEditando.set(u);
   }
 
@@ -309,13 +415,24 @@ export class UsuariosAdminComponent implements OnInit {
     this.guardando.set(true);
     this.usuarioService.editarDatosBasicos(u.id, this.formEditar).subscribe({
       next: (actualizado) => {
-        this.guardando.set(false);
-        this.usuarioEditando.set(null);
-        this.usuarios.update(l => l.map(x => x.id === actualizado.id ? actualizado : x));
-        this.notificar(`Datos de ${actualizado.nombreCompleto} actualizados`, false);
+        if (u.rol !== 'EVALUADOR') {
+          this.finalizarEdicion(actualizado);
+          return;
+        }
+        this.usuarioService.actualizarPermisos(u.id, this.permisosEditar).subscribe({
+          next: (conPermisos) => this.finalizarEdicion(conPermisos),
+          error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'Los datos se guardaron, pero no se pudieron actualizar los permisos', true); },
+        });
       },
       error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'No se pudo actualizar los datos', true); },
     });
+  }
+
+  private finalizarEdicion(actualizado: UsuarioResponse): void {
+    this.guardando.set(false);
+    this.usuarioEditando.set(null);
+    this.usuarios.update(l => l.map(x => x.id === actualizado.id ? actualizado : x));
+    this.notificar(`Datos de ${actualizado.nombreCompleto} actualizados`, false);
   }
 
   // A diferencia de activo/inactivo (reversible con un clic), cambiar el rol

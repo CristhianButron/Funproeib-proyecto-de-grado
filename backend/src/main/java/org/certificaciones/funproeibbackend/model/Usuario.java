@@ -3,13 +3,16 @@ package org.certificaciones.funproeibbackend.model;
 import org.certificaciones.funproeibbackend.model.enums.EstadoCivil;
 import org.certificaciones.funproeibbackend.model.enums.Genero;
 import org.certificaciones.funproeibbackend.model.enums.NivelEducativo;
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "usuario")
@@ -141,6 +144,18 @@ public class Usuario {
     @Column(name = "carrera", length = 150)
     @Builder.Default
     private List<String> carreras = new ArrayList<>();
+
+    // Solo tiene efecto cuando rol == EVALUADOR (ver
+    // UsuarioServiceImpl.permisosEfectivos): un conjunto vacío no significa
+    // "sin permisos", sino "usar los valores por defecto", así que una
+    // cuenta EVALUADOR creada antes de que existiera esta tabla sigue
+    // funcionando igual que antes sin necesitar ninguna migración de datos.
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "usuario_permiso", joinColumns = @JoinColumn(name = "id_usuario"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "permiso", length = 40)
+    @Builder.Default
+    private Set<Permiso> permisos = new HashSet<>();
 
     /**
      * Nombre completo derivado (no persistido) para mostrar en listados y

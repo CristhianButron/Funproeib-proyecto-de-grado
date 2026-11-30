@@ -3,11 +3,13 @@ package org.certificaciones.funproeibbackend.dto;
 import org.certificaciones.funproeibbackend.model.enums.EstadoCivil;
 import org.certificaciones.funproeibbackend.model.enums.Genero;
 import org.certificaciones.funproeibbackend.model.enums.NivelEducativo;
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import lombok.Builder;
 import lombok.Data;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 @Data
 @Builder
@@ -26,6 +28,12 @@ public class UsuarioResponse {
     private Boolean emailVerificado;
     private Boolean identidadVerificada;
     private Boolean debeCambiarPassword;
+
+    // Solo tiene valores reales para EVALUADOR (para ADMIN y POSTULANTE
+    // queda vacío: el primero tiene todo por su rol, el segundo nunca usa
+    // estos permisos). Ya son los permisos EFECTIVOS (ver
+    // UsuarioServiceImpl.permisosEfectivos), no el crudo guardado en BD.
+    private Set<Permiso> permisos;
 
     // Solo viene con valor en la respuesta de login; en el resto de los
     // endpoints (perfil, listados, etc.) queda null y no se usa.

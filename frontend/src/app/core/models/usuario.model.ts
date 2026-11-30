@@ -3,6 +3,15 @@ export type Genero = 'MASCULINO' | 'FEMENINO' | 'OTRO' | 'PREFIERO_NO_INDICAR';
 export type NivelEducativo = 'SECUNDARIA' | 'TECNICO_MEDIO' | 'TECNICO_SUPERIOR' | 'LICENCIATURA' | 'ESPECIALIZACION' | 'MAESTRIA' | 'DOCTORADO';
 export type EstadoCivil = 'SOLTERO' | 'CASADO' | 'DIVORCIADO' | 'VIUDO' | 'UNION_LIBRE';
 
+// Solo aplica a cuentas EVALUADOR: lo que un ADMIN puede otorgarle sección
+// por sección (ver Permiso en el backend).
+export type Permiso =
+  | 'POSTULANTES_VER' | 'POSTULANTES_EDITAR'
+  | 'BENEFICIARIOS_VER' | 'BENEFICIARIOS_EDITAR'
+  | 'PROGRAMAS_VER' | 'PROGRAMAS_EDITAR'
+  | 'EVALUACIONES_VER' | 'EVALUACIONES_EDITAR'
+  | 'REPORTES_VER';
+
 export interface UsuarioRegistroRequest {
   nombre: string;
   apellidoPaterno: string;
@@ -50,6 +59,8 @@ export interface UsuarioCrearRequest {
   ci: string;
   ciExtension?: string;
   rol: RolUsuario;
+  // Solo tiene efecto si rol === 'EVALUADOR'; se ignora para los demás.
+  permisos?: Permiso[];
 }
 
 export interface UsuarioEditarBasicoRequest {
@@ -80,6 +91,9 @@ export interface UsuarioResponse {
   emailVerificado?: boolean;
   identidadVerificada?: boolean;
   debeCambiarPassword?: boolean;
+  // Solo tiene valores reales para EVALUADOR; ya viene resuelto (si nunca
+  // se configuró, el backend ya lo rellenó con los permisos por defecto).
+  permisos?: Permiso[];
   genero: Genero;
   fechaNacimiento: string;
   edad: number;

@@ -5,6 +5,7 @@ import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.LoginRequest;
 import org.certificaciones.funproeibbackend.dto.RestablecerPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioActualizarRequest;
+import org.certificaciones.funproeibbackend.dto.UsuarioCrearRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioRegistroRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioResponse;
 import org.certificaciones.funproeibbackend.exception.BusinessException;
@@ -13,6 +14,7 @@ import org.certificaciones.funproeibbackend.model.Ciudad;
 import org.certificaciones.funproeibbackend.model.Postulacion;
 import org.certificaciones.funproeibbackend.model.Usuario;
 import org.certificaciones.funproeibbackend.model.enums.NivelEducativo;
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import org.certificaciones.funproeibbackend.repository.CiudadRepository;
 import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
@@ -37,8 +39,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -329,7 +333,7 @@ class UsuarioServiceImplTest {
 
         when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("admin12345", "HASH")).thenReturn(true);
-        when(jwtService.generarToken(1L, RolUsuario.ADMIN)).thenReturn("fake-token");
+        when(jwtService.generarToken(eq(1L), eq(RolUsuario.ADMIN), any())).thenReturn("fake-token");
 
         UsuarioResponse res = service.login(req);
 
@@ -386,7 +390,7 @@ class UsuarioServiceImplTest {
         assertThatThrownBy(() -> service.login(req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("revisión");
-        verify(jwtService, never()).generarToken(any(), any());
+        verify(jwtService, never()).generarToken(any(), any(), any());
     }
 
     @Test
@@ -622,6 +626,132 @@ class UsuarioServiceImplTest {
 
         assertThat(res.getActivo()).isTrue();
         verify(usuarioRepository, never()).countByRolAndActivoTrue(any());
+    }
+
+    @Test
+    @DisplayName("crear un EVALUADOR sin permisos explícitos: se guardan vacíos, pero la respuesta ya muestra los permisos por defecto")
+    void crear_evaluadorSinPermisosExplicitos_usaDefaultEnLaRespuesta() {
+        UsuarioCrearRequest req = new UsuarioCrearRequest();
+        req.setNombre("Eva"); req.setApellidoPaterno("Luadora"); req.setCorreo("eva@correo.com");
+        req.setCi("5555555"); req.setRol(RolUsuario.EVALUADOR);
+
+        when(usuarioRepository.existsByCorreo("eva@correo.com")).thenReturn(false);
+        when(usuarioRepository.existsByCi("5555555")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.crear(req);
+
+        assertThat(res.getPermisos()).containsExactlyInAnyOrder(
+                Permiso.POSTULANTES_VER, Permiso.POSTULANTES_EDITAR,
+                Permiso.BENEFICIARIOS_VER, Permiso.BENEFICIARIOS_EDITAR,
+                Permiso.EVALUACIONES_VER, Permiso.EVALUACIONES_EDITAR,
+                Permiso.REPORTES_VER);
+        assertThat(res.getPermisos()).doesNotContain(Permiso.PROGRAMAS_VER, Permiso.PROGRAMAS_EDITAR);
+    }
+
+    @Test
+    @DisplayName("crear un EVALUADOR con permisos explícitos: se guardan y la respuesta refleja exactamente esos")
+    void crear_evaluadorConPermisosExplicitos_losGuardaTalCual() {
+        UsuarioCrearRequest req = new UsuarioCrearRequest();
+        req.setNombre("Eva"); req.setApellidoPaterno("Luadora"); req.setCorreo("eva2@correo.com");
+        req.setCi("5555556"); req.setRol(RolUsuario.EVALUADOR);
+        req.setPermisos(EnumSet.of(Permiso.PROGRAMAS_VER, Permiso.PROGRAMAS_EDITAR));
+
+        when(usuarioRepository.existsByCorreo("eva2@correo.com")).thenReturn(false);
+        when(usuarioRepository.existsByCi("5555556")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.crear(req);
+
+        assertThat(res.getPermisos()).containsExactly(Permiso.PROGRAMAS_VER, Permiso.PROGRAMAS_EDITAR);
+    }
+
+    @Test
+    @DisplayName("crear un ADMIN ignora cualquier permiso que venga en la petición")
+    void crear_admin_ignoraPermisos() {
+        UsuarioCrearRequest req = new UsuarioCrearRequest();
+        req.setNombre("Ad"); req.setApellidoPaterno("Min"); req.setCorreo("admin2@correo.com");
+        req.setCi("5555557"); req.setRol(RolUsuario.ADMIN);
+        req.setPermisos(EnumSet.of(Permiso.PROGRAMAS_EDITAR));
+
+        when(usuarioRepository.existsByCorreo("admin2@correo.com")).thenReturn(false);
+        when(usuarioRepository.existsByCi("5555557")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.crear(req);
+
+        assertThat(res.getPermisos()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("actualizarPermisos reemplaza el conjunto guardado de un EVALUADOR")
+    void actualizarPermisos_evaluador_reemplazaElConjunto() {
+        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR)
+                .permisos(EnumSet.of(Permiso.REPORTES_VER)).build();
+        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.actualizarPermisos(4L, EnumSet.of(Permiso.PROGRAMAS_VER, Permiso.PROGRAMAS_EDITAR));
+
+        assertThat(res.getPermisos()).containsExactly(Permiso.PROGRAMAS_VER, Permiso.PROGRAMAS_EDITAR);
+    }
+
+    @Test
+    @DisplayName("actualizarPermisos rechaza aplicarse a una cuenta que no es EVALUADOR")
+    void actualizarPermisos_noEvaluador_lanzaExcepcion() {
+        Usuario admin = Usuario.builder().id(1L).rol(RolUsuario.ADMIN).build();
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> service.actualizarPermisos(1L, EnumSet.of(Permiso.PROGRAMAS_EDITAR)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("EVALUADOR");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Login de un EVALUADOR sin permisos configurados arma el JWT con los permisos por defecto")
+    void login_evaluadorSinPermisosConfigurados_jwtUsaDefault() {
+        Usuario usuario = Usuario.builder().id(6L).correo("eva3@correo.com")
+                .contrasenaHash("HASH").rol(RolUsuario.EVALUADOR).activo(true).emailVerificado(true)
+                .identidadVerificada(true).nombre("Eva").build();
+        LoginRequest req = new LoginRequest();
+        req.setCorreo("eva3@correo.com");
+        req.setContrasena("clave1234");
+
+        when(usuarioRepository.findByCorreo("eva3@correo.com")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
+        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+
+        service.login(req);
+
+        verify(jwtService).generarToken(eq(6L), eq(RolUsuario.EVALUADOR), eq(Set.of(
+                Permiso.POSTULANTES_VER, Permiso.POSTULANTES_EDITAR,
+                Permiso.BENEFICIARIOS_VER, Permiso.BENEFICIARIOS_EDITAR,
+                Permiso.EVALUACIONES_VER, Permiso.EVALUACIONES_EDITAR,
+                Permiso.REPORTES_VER)));
+    }
+
+    @Test
+    @DisplayName("Login de un EVALUADOR con permisos configurados arma el JWT con esos permisos exactos")
+    void login_evaluadorConPermisosConfigurados_jwtUsaEsos() {
+        Usuario usuario = Usuario.builder().id(7L).correo("eva4@correo.com")
+                .contrasenaHash("HASH").rol(RolUsuario.EVALUADOR).activo(true).emailVerificado(true)
+                .identidadVerificada(true).nombre("Eva")
+                .permisos(EnumSet.of(Permiso.PROGRAMAS_VER)).build();
+        LoginRequest req = new LoginRequest();
+        req.setCorreo("eva4@correo.com");
+        req.setContrasena("clave1234");
+
+        when(usuarioRepository.findByCorreo("eva4@correo.com")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
+        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+
+        service.login(req);
+
+        verify(jwtService).generarToken(eq(7L), eq(RolUsuario.EVALUADOR), eq(Set.of(Permiso.PROGRAMAS_VER)));
     }
 
     @Test

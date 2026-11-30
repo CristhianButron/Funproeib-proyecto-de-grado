@@ -4,22 +4,28 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Genera y valida los JWT que identifican la sesión de un usuario ante la
- * API. El token lleva el id y el rol del usuario en sus claims; no hace
- * falta volver a consultar la base en cada petición para saber quién es
- * ni qué puede hacer (el rol puede quedar desactualizado hasta que el
- * token expire si un admin se lo cambia a alguien con sesión activa, algo
- * aceptable dada la duración corta del token).
+ * API. El token lleva el id, el rol y (solo para EVALUADOR) los permisos
+ * del usuario en sus claims; no hace falta volver a consultar la base en
+ * cada petición para saber quién es ni qué puede hacer (el rol/permisos
+ * pueden quedar desactualizados hasta que el token expire si un admin los
+ * cambia a alguien con sesión activa, algo aceptable dada la duración corta
+ * del token).
  */
 @Service
 public class JwtService {
@@ -34,12 +40,14 @@ public class JwtService {
         this.expiracionMinutos = expiracionMinutos;
     }
 
-    public String generarToken(Long idUsuario, RolUsuario rol) {
+    public String generarToken(Long idUsuario, RolUsuario rol, Set<Permiso> permisos) {
         Date ahora = new Date();
         Date expira = new Date(ahora.getTime() + expiracionMinutos * 60_000);
+        String permisosClaim = permisos.stream().map(Enum::name).collect(Collectors.joining(","));
         return Jwts.builder()
                 .subject(String.valueOf(idUsuario))
                 .claim("rol", rol.name())
+                .claim("permisos", permisosClaim)
                 .issuedAt(ahora)
                 .expiration(expira)
                 .signWith(clave)
@@ -53,12 +61,22 @@ public class JwtService {
                     .parseSignedClaims(token).getPayload();
             Long idUsuario = Long.valueOf(claims.getSubject());
             RolUsuario rol = RolUsuario.valueOf(claims.get("rol", String.class));
-            return Optional.of(new DatosToken(idUsuario, rol));
+            Set<Permiso> permisos = parsearPermisos(claims.get("permisos", String.class));
+            return Optional.of(new DatosToken(idUsuario, rol, permisos));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
     }
 
-    public record DatosToken(Long idUsuario, RolUsuario rol) {
+    private Set<Permiso> parsearPermisos(String claim) {
+        if (claim == null || claim.isBlank()) {
+            return EnumSet.noneOf(Permiso.class);
+        }
+        return Arrays.stream(claim.split(","))
+                .map(Permiso::valueOf)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(Permiso.class)));
+    }
+
+    public record DatosToken(Long idUsuario, RolUsuario rol, Set<Permiso> permisos) {
     }
 }

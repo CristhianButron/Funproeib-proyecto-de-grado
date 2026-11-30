@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { adminGuard, authGuard, evaluadorGuard, postulanteGuard } from './auth.guard';
+import { adminGuard, authGuard, evaluadorGuard, permisoGuard, postulanteGuard } from './auth.guard';
 import { AuthService } from '../services/auth.service';
 import { UsuarioResponse } from '../models/usuario.model';
 
@@ -24,6 +24,7 @@ describe('Guards de autenticación', () => {
       esEvaluador: () => usuario?.rol === 'EVALUADOR',
       esPostulante: () => usuario?.rol === 'POSTULANTE',
       usuario: () => usuario,
+      tienePermiso: (permiso: string) => usuario?.rol === 'ADMIN' || (usuario?.permisos ?? []).includes(permiso as any),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -105,6 +106,34 @@ describe('Guards de autenticación', () => {
   it('evaluadorGuard redirige a /cambiar-password si tiene contraseña temporal', () => {
     configurar(usuarioFake('EVALUADOR', true));
     const resultado = TestBed.runInInjectionContext(() => evaluadorGuard({} as any, {} as any));
+    expect(resultado).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/cambiar-password']);
+  });
+
+  it('permisoGuard deja pasar a un EVALUADOR que tiene el permiso', () => {
+    configurar({ ...usuarioFake('EVALUADOR'), permisos: ['PROGRAMAS_VER'] });
+    const resultado = TestBed.runInInjectionContext(() => permisoGuard('PROGRAMAS_VER')({} as any, {} as any));
+    expect(resultado).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('permisoGuard redirige a /evaluador/perfil si el EVALUADOR no tiene el permiso', () => {
+    configurar({ ...usuarioFake('EVALUADOR'), permisos: ['POSTULANTES_VER'] });
+    const resultado = TestBed.runInInjectionContext(() => permisoGuard('PROGRAMAS_VER')({} as any, {} as any));
+    expect(resultado).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/evaluador/perfil']);
+  });
+
+  it('permisoGuard redirige a /login si no es EVALUADOR', () => {
+    configurar(usuarioFake('ADMIN'));
+    const resultado = TestBed.runInInjectionContext(() => permisoGuard('PROGRAMAS_VER')({} as any, {} as any));
+    expect(resultado).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('permisoGuard redirige a /cambiar-password si el EVALUADOR tiene contraseña temporal', () => {
+    configurar({ ...usuarioFake('EVALUADOR', true), permisos: ['PROGRAMAS_VER'] });
+    const resultado = TestBed.runInInjectionContext(() => permisoGuard('PROGRAMAS_VER')({} as any, {} as any));
     expect(resultado).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/cambiar-password']);
   });

@@ -106,15 +106,21 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
 
               <!-- Decisión final -->
               @if (ps.estado === 'EVALUADA') {
-                <p class="text-sm font-bold text-on-surface mb-2">Decisión final</p>
-                <div class="flex gap-3">
-                  <button (click)="decidir(ps, 'ACEPTADA')" class="flex-1 py-2.5 rounded-lg bg-secondary text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined">check_circle</span> Aceptar
-                  </button>
-                  <button (click)="decidir(ps, 'RECHAZADA')" class="flex-1 py-2.5 rounded-lg bg-error text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined">cancel</span> Rechazar
-                  </button>
-                </div>
+                @if (auth.tienePermiso('EVALUACIONES_EDITAR')) {
+                  <p class="text-sm font-bold text-on-surface mb-2">Decisión final</p>
+                  <div class="flex gap-3">
+                    <button (click)="decidir(ps, 'ACEPTADA')" class="flex-1 py-2.5 rounded-lg bg-secondary text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
+                      <span class="material-symbols-outlined">check_circle</span> Aceptar
+                    </button>
+                    <button (click)="decidir(ps, 'RECHAZADA')" class="flex-1 py-2.5 rounded-lg bg-error text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
+                      <span class="material-symbols-outlined">cancel</span> Rechazar
+                    </button>
+                  </div>
+                } @else {
+                  <div class="bg-surface-low rounded-lg p-4 text-sm text-on-surface-variant">
+                    Evaluada, pendiente de decisión final por un administrador.
+                  </div>
+                }
               } @else {
                 <div class="p-3 rounded-lg text-sm font-semibold flex items-center gap-2" [class]="badge(ps.estado)">
                   <span class="material-symbols-outlined text-[20px]">{{ ps.estado === 'ACEPTADA' ? 'check_circle' : 'cancel' }}</span>
@@ -139,6 +145,10 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
                     <li>{{ req.nombreDocumento }}</li>
                   }
                 </ul>
+              </div>
+            } @else if (!auth.tienePermiso('EVALUACIONES_EDITAR')) {
+              <div class="bg-surface-low rounded-lg p-4 text-sm text-on-surface-variant">
+                No tienes permiso para calificar esta postulación.
               </div>
             } @else {
               <div class="space-y-4">
@@ -209,7 +219,7 @@ export class EvaluacionesComponent implements OnInit {
     private respuestaService: RespuestaService,
     private documentoService: DocumentoService,
     private reqDocService: ReqDocumentoService,
-    private auth: AuthService,
+    public auth: AuthService,
     private route: ActivatedRoute,
     private toast: ToastService,
   ) {
