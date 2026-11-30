@@ -5,6 +5,7 @@ import { PostulacionService } from '../../core/services/postulacion.service';
 import { DocumentoService } from '../../core/services/documento.service';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { ProgramaService } from '../../core/services/programa.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PostulacionResponse, EstadoPostulacion, EstadoAprovechamiento } from '../../core/models/postulacion.model';
@@ -125,21 +126,23 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           </section>
 
           <!-- Cambiar estado de la postulación -->
-          <section class="border-t border-outline-variant pt-6">
-            <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-4">Cambiar estado de la postulación</h2>
-            <div class="flex flex-wrap gap-2">
-              @for (e of estados; track e) {
-                <button (click)="cambiarEstado(e)"
-                  class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors"
-                  [class]="postulacion()!.estado === e ? badge(e) + ' border-transparent' : 'border-outline-variant text-on-surface-variant hover:bg-surface-low'">
-                  {{ e }}
-                </button>
-              }
-            </div>
-          </section>
+          @if (auth.tienePermiso('POSTULANTES_EDITAR')) {
+            <section class="border-t border-outline-variant pt-6">
+              <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-4">Cambiar estado de la postulación</h2>
+              <div class="flex flex-wrap gap-2">
+                @for (e of estados; track e) {
+                  <button (click)="cambiarEstado(e)"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors"
+                    [class]="postulacion()!.estado === e ? badge(e) + ' border-transparent' : 'border-outline-variant text-on-surface-variant hover:bg-surface-low'">
+                    {{ e }}
+                  </button>
+                }
+              </div>
+            </section>
+          }
 
           <!-- Estado final (aprovechamiento): solo una vez aceptado -->
-          @if (postulacion()!.estado === 'ACEPTADA') {
+          @if (postulacion()!.estado === 'ACEPTADA' && auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
             <section class="border-t border-outline-variant pt-6">
               <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-2">Estado final (aprovechamiento)</h2>
               <p class="text-xs text-on-surface-variant mb-4">
@@ -187,6 +190,7 @@ export class FichaPostulacionComponent implements OnInit {
     private programaService: ProgramaService,
     private confirmDialog: ConfirmDialogService,
     private toast: ToastService,
+    public auth: AuthService,
   ) {
     this.mensaje = toast.mensaje;
     this.mensajeError = toast.esError;

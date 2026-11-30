@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet, Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { Permiso } from '../../core/models/usuario.model';
 
 @Component({
   selector: 'app-evaluador-layout',
@@ -34,7 +35,7 @@ import { AuthService } from '../../core/services/auth.service';
       </div>
 
       <nav class="flex-1 px-3 space-y-5 overflow-y-auto">
-        @for (seccion of secciones; track seccion.titulo) {
+        @for (seccion of seccionesVisibles(); track seccion.titulo) {
           <div>
             @if (!colapsado()) {
               <p class="px-4 mb-1 text-[11px] font-bold uppercase tracking-wider text-on-tertiary-container/70">{{ seccion.titulo }}</p>
@@ -94,28 +95,40 @@ import { AuthService } from '../../core/services/auth.service';
 export class EvaluadorLayoutComponent {
   sidebarAbierto = signal(false);
   colapsado = signal(this.leerColapsado());
-  secciones = [
+  private secciones: { titulo: string; items: { ruta: string; label: string; icono: string; exact: boolean; permiso: Permiso | null }[] }[] = [
     {
       titulo: 'Convocatorias',
       items: [
-        { ruta: '/evaluador', label: 'Evaluaciones', icono: 'assessment', exact: true },
-        { ruta: '/evaluador/postulantes', label: 'Postulantes', icono: 'group', exact: false },
-        { ruta: '/evaluador/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium', exact: false },
+        { ruta: '/evaluador', label: 'Evaluaciones', icono: 'assessment', exact: true, permiso: 'EVALUACIONES_VER' },
+        { ruta: '/evaluador/postulantes', label: 'Postulantes', icono: 'group', exact: false, permiso: 'POSTULANTES_VER' },
+        { ruta: '/evaluador/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium', exact: false, permiso: 'BENEFICIARIOS_VER' },
       ],
     },
     {
       titulo: 'Administración',
       items: [
-        { ruta: '/evaluador/reportes', label: 'Reportes', icono: 'summarize', exact: false },
+        { ruta: '/evaluador/programas', label: 'Programas', icono: 'school', exact: false, permiso: 'PROGRAMAS_VER' },
+        { ruta: '/evaluador/reportes', label: 'Reportes', icono: 'summarize', exact: false, permiso: 'REPORTES_VER' },
       ],
     },
     {
       titulo: 'Cuenta',
       items: [
-        { ruta: '/evaluador/perfil', label: 'Mi perfil', icono: 'person', exact: false },
+        { ruta: '/evaluador/perfil', label: 'Mi perfil', icono: 'person', exact: false, permiso: null },
       ],
     },
   ];
+
+  // Cada evaluador ve solo las secciones/ítems para los que tiene permiso
+  // (ver tienePermiso en AuthService); "Mi perfil" no depende de ninguno.
+  seccionesVisibles = computed(() =>
+    this.secciones
+      .map((seccion) => ({
+        ...seccion,
+        items: seccion.items.filter((item) => item.permiso === null || this.auth.tienePermiso(item.permiso)),
+      }))
+      .filter((seccion) => seccion.items.length > 0)
+  );
 
   constructor(public auth: AuthService, private router: Router) {}
 

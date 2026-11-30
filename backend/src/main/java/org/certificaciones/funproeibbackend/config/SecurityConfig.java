@@ -28,6 +28,14 @@ import java.util.List;
  * "suenan" de administrador en realidad también las usa el rol EVALUADOR
  * (ver evaluaciones.ts en el frontend), y al revés.
  *
+ * ADMIN siempre pasa (autoridad "ROLE_ADMIN"). Para EVALUADOR, en vez de un
+ * "hasAnyRole" en bloque, las rutas que antes eran todo-o-nada ahora exigen
+ * el permiso puntual de esa sección (autoridades "PERM_&lt;permiso&gt;" que
+ * arma JwtAuthenticationFilter a partir del JWT -ver
+ * UsuarioServiceImpl.permisosEfectivos para quién tiene cuáles-). Así un
+ * admin puede darle a un evaluador en concreto solo Postulantes, solo
+ * Programas, etc.
+ *
  * Que un usuario solo pueda ver/editar SUS PROPIOS recursos (su perfil, sus
  * postulaciones, y sus documentos/respuestas que cuelgan de ellas) está
  * resuelto con @PreAuthorize directamente en cada controlador, no acá: en
@@ -82,12 +90,10 @@ public class SecurityConfig {
                         // Solo administrador: gestión de usuarios, catálogos y reportes.
                         .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/usuarios/pendientes-identidad").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
-                                "/api/usuarios/*/identidad/**").hasRole("ADMIN")
+                                "/api/usuarios/*/permisos", "/api/usuarios/*/identidad/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/programas", "/api/preguntas", "/api/req-documentos")
-                        .hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/programas/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/preguntas", "/api/req-documentos").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/preguntas/**").hasRole("ADMIN")
                         .requestMatchers("/api/lista-negra/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/criterios").hasRole("ADMIN")
@@ -98,16 +104,33 @@ public class SecurityConfig {
                                 "/api/documentos/postulacion/*/verificar-todos").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/postulaciones/estado/**").hasRole("ADMIN")
 
-                        // Administrador o evaluador: revisión/evaluación de postulaciones,
-                        // registrar el estado final (aprovechamiento) de los beneficiarios, y
-                        // consultar reportes (el evaluador también tiene esa pantalla, ver
-                        // app.routes.ts del frontend: ruta /evaluador/reportes).
-                        .requestMatchers(HttpMethod.PATCH, "/api/postulaciones/*/estado").hasAnyRole("ADMIN", "EVALUADOR")
-                        .requestMatchers(HttpMethod.PATCH, "/api/postulaciones/*/aprovechamiento").hasAnyRole("ADMIN", "EVALUADOR")
-                        .requestMatchers(HttpMethod.GET, "/api/postulaciones/programa/**").hasAnyRole("ADMIN", "EVALUADOR")
-                        .requestMatchers("/api/evaluaciones/**").hasAnyRole("ADMIN", "EVALUADOR")
-                        .requestMatchers(HttpMethod.GET, "/api/criterios/activos").hasAnyRole("ADMIN", "EVALUADOR")
-                        .requestMatchers("/api/reportes/**").hasAnyRole("ADMIN", "EVALUADOR")
+                        // Crear/editar programas: antes solo ADMIN, ahora también el
+                        // evaluador con PERM_PROGRAMAS_EDITAR (ver Permiso).
+                        .requestMatchers(HttpMethod.POST, "/api/programas").hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
+                        .requestMatchers(HttpMethod.PUT, "/api/programas/**").hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
+
+                        // Administrador o evaluador con el permiso puntual de cada sección
+                        // (ver Permiso/JwtAuthenticationFilter): revisión/decisión de
+                        // postulaciones, registrar el estado final (aprovechamiento) de los
+                        // beneficiarios, evaluar, y consultar reportes.
+                        //
+                        // El listado de postulaciones por programa es el mismo endpoint que
+                        // usan las pantallas de Postulantes, Beneficiarios y Evaluaciones
+                        // (ver postulantes.ts/beneficiarios.ts/evaluaciones.ts): no se puede
+                        // separar por sección a nivel de este endpoint de lectura, así que se
+                        // permite con cualquiera de los tres "_VER".
+                        .requestMatchers(HttpMethod.GET, "/api/postulaciones/programa/**")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_POSTULANTES_VER", "PERM_BENEFICIARIOS_VER", "PERM_EVALUACIONES_VER")
+                        // Decidir una postulación (aceptar/rechazar): lo hace tanto
+                        // Postulantes/ficha-postulacion como Evaluaciones tras calificar.
+                        .requestMatchers(HttpMethod.PATCH, "/api/postulaciones/*/estado")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_POSTULANTES_EDITAR", "PERM_EVALUACIONES_EDITAR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/postulaciones/*/aprovechamiento")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_BENEFICIARIOS_EDITAR")
+                        .requestMatchers(HttpMethod.POST, "/api/evaluaciones").hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_EDITAR")
+                        .requestMatchers(HttpMethod.GET, "/api/evaluaciones/**").hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_VER")
+                        .requestMatchers(HttpMethod.GET, "/api/criterios/activos").hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_VER")
+                        .requestMatchers("/api/reportes/**").hasAnyAuthority("ROLE_ADMIN", "PERM_REPORTES_VER")
 
                         // Cualquier usuario logueado: su propio uso del portal (postular,
                         // subir documentos, responder preguntas). El dueño exacto del

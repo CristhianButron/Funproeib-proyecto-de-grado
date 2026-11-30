@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminGuard, authGuard, evaluadorGuard, postulanteGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, evaluadorGuard, permisoGuard, postulanteGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   { path: '', loadComponent: () => import('./features/landing/landing').then(m => m.LandingComponent) },
@@ -54,13 +54,18 @@ export const routes: Routes = [
     canActivate: [evaluadorGuard],
     loadComponent: () => import('./features/evaluador/evaluador-layout').then(m => m.EvaluadorLayoutComponent),
     children: [
-      { path: '', loadComponent: () => import('./features/admin/evaluaciones').then(m => m.EvaluacionesComponent) },
-      { path: 'postulantes', loadComponent: () => import('./features/admin/postulantes').then(m => m.PostulantesComponent) },
-      { path: 'beneficiarios', loadComponent: () => import('./features/admin/beneficiarios').then(m => m.BeneficiariosComponent) },
-      { path: 'beneficiarios/:id', loadComponent: () => import('./features/admin/ficha-beneficiario').then(m => m.FichaBeneficiarioComponent) },
-      { path: 'postulaciones/:id', loadComponent: () => import('./features/admin/ficha-postulacion').then(m => m.FichaPostulacionComponent) },
-      { path: 'reportes', loadComponent: () => import('./features/admin/reportes').then(m => m.ReportesComponent) },
-      { path: 'perfil', loadComponent: () => import('./features/perfil/mi-perfil').then(m => m.MiPerfilComponent) },
+      { path: '', canActivate: [permisoGuard('EVALUACIONES_VER')], loadComponent: () => import('./features/admin/evaluaciones').then(m => m.EvaluacionesComponent) },
+      { path: 'postulantes', canActivate: [permisoGuard('POSTULANTES_VER')], loadComponent: () => import('./features/admin/postulantes').then(m => m.PostulantesComponent) },
+      { path: 'beneficiarios', canActivate: [permisoGuard('BENEFICIARIOS_VER')], loadComponent: () => import('./features/admin/beneficiarios').then(m => m.BeneficiariosComponent) },
+      { path: 'beneficiarios/:id', canActivate: [permisoGuard('BENEFICIARIOS_VER')], loadComponent: () => import('./features/admin/ficha-beneficiario').then(m => m.FichaBeneficiarioComponent) },
+      // Compartida por Postulantes/Beneficiarios/Evaluaciones (mismo endpoint en el backend);
+      // basta con cualquiera de los tres _VER, igual que el propio backend lo permite.
+      { path: 'postulaciones/:id', canActivate: [evaluadorGuard], loadComponent: () => import('./features/admin/ficha-postulacion').then(m => m.FichaPostulacionComponent) },
+      { path: 'programas', canActivate: [permisoGuard('PROGRAMAS_VER')], loadComponent: () => import('./features/admin/programas-admin').then(m => m.ProgramasAdminComponent) },
+      { path: 'programas/nuevo', canActivate: [permisoGuard('PROGRAMAS_EDITAR')], loadComponent: () => import('./features/admin/programa-form').then(m => m.ProgramaFormComponent) },
+      { path: 'programas/:id', canActivate: [permisoGuard('PROGRAMAS_EDITAR')], loadComponent: () => import('./features/admin/programa-form').then(m => m.ProgramaFormComponent) },
+      { path: 'reportes', canActivate: [permisoGuard('REPORTES_VER')], loadComponent: () => import('./features/admin/reportes').then(m => m.ReportesComponent) },
+      { path: 'perfil', canActivate: [evaluadorGuard], loadComponent: () => import('./features/perfil/mi-perfil').then(m => m.MiPerfilComponent) },
     ],
   },
 

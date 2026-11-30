@@ -1,8 +1,11 @@
 package org.certificaciones.funproeibbackend.dto;
 
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import jakarta.validation.constraints.*;
 import lombok.Data;
+
+import java.util.Set;
 
 /**
  * Datos para que un ADMIN cree una cuenta directamente (sin el flujo de
@@ -38,4 +41,9 @@ public class UsuarioCrearRequest {
 
     @NotNull(message = "El rol es obligatorio")
     private RolUsuario rol;
+
+    // Solo tiene efecto si rol == EVALUADOR; se ignora para ADMIN/POSTULANTE.
+    // Si no viene (null) o viene vacío, se usan los permisos por defecto de
+    // un evaluador (ver UsuarioServiceImpl.permisosEfectivos).
+    private Set<Permiso> permisos;
 }

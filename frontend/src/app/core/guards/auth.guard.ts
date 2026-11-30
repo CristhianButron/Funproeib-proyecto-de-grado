@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
-import { RolUsuario } from '../models/usuario.model';
+import { Permiso, RolUsuario } from '../models/usuario.model';
 
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
@@ -33,3 +33,28 @@ function roleGuard(rol: RolUsuario): CanActivateFn {
 export const adminGuard: CanActivateFn = roleGuard('ADMIN');
 export const postulanteGuard: CanActivateFn = roleGuard('POSTULANTE');
 export const evaluadorGuard: CanActivateFn = roleGuard('EVALUADOR');
+
+// Para las rutas hijas de /evaluador que dependen de un permiso puntual
+// (ver Permiso): además de exigir el rol EVALUADOR (igual que evaluadorGuard),
+// exige ese permiso. Si no lo tiene, manda a Mi Perfil (la única sección que
+// nunca depende de un permiso) en vez de /login, porque la sesión sí es
+// válida, solo le falta esa sección en concreto.
+export function permisoGuard(permiso: Permiso): CanActivateFn {
+  return () => {
+    const auth = inject(AuthService);
+    const router = inject(Router);
+    if (auth.usuario()?.rol !== 'EVALUADOR') {
+      router.navigate(['/login']);
+      return false;
+    }
+    if (auth.usuario()?.debeCambiarPassword) {
+      router.navigate(['/cambiar-password']);
+      return false;
+    }
+    if (!auth.tienePermiso(permiso)) {
+      router.navigate(['/evaluador/perfil']);
+      return false;
+    }
+    return true;
+  };
+}

@@ -10,10 +10,12 @@ import org.certificaciones.funproeibbackend.dto.UsuarioCrearRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioEditarBasicoRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioRegistroRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioResponse;
+import org.certificaciones.funproeibbackend.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Set;
 
 public interface UsuarioService {
     UsuarioResponse registrar(UsuarioRegistroRequest request, MultipartFile carnetAnverso, MultipartFile carnetReverso);
@@ -31,6 +33,7 @@ public interface UsuarioService {
     void restablecerPassword(RestablecerPasswordRequest request);
     UsuarioResponse cambiarRol(Long id, RolUsuario nuevoRol);
     UsuarioResponse cambiarActivo(Long id, boolean activo);
+    UsuarioResponse actualizarPermisos(Long id, Set<Permiso> permisos);
     ArchivoDescargable obtenerCarnet(Long id, boolean anverso);
     List<UsuarioResponse> listarPendientesIdentidad();
     UsuarioResponse verificarIdentidad(Long id);

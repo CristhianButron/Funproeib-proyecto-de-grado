@@ -4,6 +4,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ProgramaService } from '../../core/services/programa.service';
 import { PostulacionService } from '../../core/services/postulacion.service';
 import { ToastService } from '../../core/services/toast.service';
+import { AuthService } from '../../core/services/auth.service';
 import { SelectBuscableComponent } from '../../core/components/select-buscable.component';
 import { ProgramaResponse } from '../../core/models/programa.model';
 import { PostulacionResponse, EstadoAprovechamiento } from '../../core/models/postulacion.model';
@@ -82,16 +83,20 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                   <td class="px-6 py-4 font-semibold text-primary">{{ b.nombrePostulante }}</td>
                   <td class="px-6 py-4 text-sm">{{ b.fechaPostulacion }}</td>
                   <td class="px-6 py-4">
-                    <div class="flex flex-wrap gap-2">
-                      @for (e of estadosAprovechamiento; track e) {
-                        <button (click)="actualizarAprovechamiento(b, e)"
-                          [disabled]="!programaYaFinalizo() && (e === 'APROBADO' || e === 'REPROBADO')"
-                          class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          [class]="b.estadoAprovechamiento === e ? badge(e) + ' border-transparent' : 'border-outline-variant text-on-surface-variant hover:bg-surface-low'">
-                          {{ LABEL_APROVECHAMIENTO[e] }}
-                        </button>
-                      }
-                    </div>
+                    @if (auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
+                      <div class="flex flex-wrap gap-2">
+                        @for (e of estadosAprovechamiento; track e) {
+                          <button (click)="actualizarAprovechamiento(b, e)"
+                            [disabled]="!programaYaFinalizo() && (e === 'APROBADO' || e === 'REPROBADO')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                            [class]="b.estadoAprovechamiento === e ? badge(e) + ' border-transparent' : 'border-outline-variant text-on-surface-variant hover:bg-surface-low'">
+                            {{ LABEL_APROVECHAMIENTO[e] }}
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <span class="px-3 py-1.5 rounded-lg text-xs font-bold" [class]="badge(b.estadoAprovechamiento)">{{ LABEL_APROVECHAMIENTO[b.estadoAprovechamiento] }}</span>
+                    }
                   </td>
                   <td class="px-6 py-4 text-right">
                     <a [routerLink]="['../beneficiarios', b.id]" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white transition-colors text-sm font-semibold">
@@ -152,6 +157,7 @@ export class BeneficiariosComponent implements OnInit {
     private postulacionService: PostulacionService,
     private route: ActivatedRoute,
     private toast: ToastService,
+    public auth: AuthService,
   ) {
     this.mensaje = toast.mensaje;
     this.mensajeError = toast.esError;

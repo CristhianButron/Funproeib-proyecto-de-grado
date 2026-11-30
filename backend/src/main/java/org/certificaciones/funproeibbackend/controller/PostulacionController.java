@@ -31,8 +31,9 @@ public class PostulacionController {
 
     // Sin esto, cualquier postulante autenticado podía ver la postulación de
     // otro cambiando el id en la URL (no hay otro dato sensible en el cuerpo,
-    // pero igual es su información personal y la de su postulación).
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or @recursoAuth.esDuenoDePostulacion(#id, authentication.name)")
+    // pero igual es su información personal y la de su postulación). Lo usan
+    // las fichas de Postulantes y Beneficiarios.
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER') or @recursoAuth.esDuenoDePostulacion(#id, authentication.name)")
     @GetMapping("/{id}")
     public ResponseEntity<PostulacionResponse> obtenerPorId(@PathVariable Long id) {
         return ResponseEntity.ok(postulacionService.obtenerPorId(id));
@@ -43,7 +44,7 @@ public class PostulacionController {
         return ResponseEntity.ok(postulacionService.listarPorPrograma(idPrograma));
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN','EVALUADOR') or #idUsuario.toString() == authentication.name")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER') or #idUsuario.toString() == authentication.name")
     @GetMapping("/usuario/{idUsuario}")
     public ResponseEntity<List<PostulacionResponse>> listarPorUsuario(@PathVariable Long idUsuario) {
         return ResponseEntity.ok(postulacionService.listarPorUsuario(idUsuario));

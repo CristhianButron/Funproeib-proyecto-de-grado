@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
-import { CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
+import { CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
 
 @Injectable({ providedIn: 'root' })
 export class UsuarioService {
@@ -75,6 +75,16 @@ export class UsuarioService {
 
   cambiarActivo(id: number, activo: boolean): Observable<UsuarioResponse> {
     return this.api.patch<UsuarioResponse>(`/usuarios/${id}/activo`, { activo: String(activo) });
+  }
+
+  // Solo tiene efecto en una cuenta EVALUADOR (ver UsuarioServiceImpl en el
+  // backend). Dejar el array vacío (desmarcar todo) no deja al evaluador sin
+  // ningún acceso: el backend interpreta "ningún permiso guardado" como
+  // "usar los permisos por defecto" (ver permisosEfectivos). Para quitarle
+  // todo el acceso a alguien, desactiva la cuenta en vez de vaciar sus
+  // permisos.
+  actualizarPermisos(id: number, permisos: Permiso[]): Observable<UsuarioResponse> {
+    return this.api.patch<UsuarioResponse>(`/usuarios/${id}/permisos`, { permisos });
   }
 
   verificarIdentidad(id: number): Observable<UsuarioResponse> {
