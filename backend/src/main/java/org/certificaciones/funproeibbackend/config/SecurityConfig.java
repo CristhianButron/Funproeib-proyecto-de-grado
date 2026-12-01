@@ -128,6 +128,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/postulaciones/*/aprovechamiento")
                         .hasAnyAuthority("ROLE_ADMIN", "PERM_BENEFICIARIOS_EDITAR")
                         .requestMatchers(HttpMethod.POST, "/api/evaluaciones").hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_EDITAR")
+                        .requestMatchers(HttpMethod.PUT, "/api/evaluaciones/**").hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_EDITAR")
                         .requestMatchers(HttpMethod.GET, "/api/evaluaciones/**").hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_VER")
                         .requestMatchers(HttpMethod.GET, "/api/criterios/activos").hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_VER")
                         .requestMatchers("/api/reportes/**").hasAnyAuthority("ROLE_ADMIN", "PERM_REPORTES_VER")

@@ -104,6 +104,44 @@ public class EvaluacionServiceImpl implements EvaluacionService {
         return buildResponse(evaluacion, detalles);
     }
 
+    // A diferencia de evaluar() (que crea la evaluación una sola vez y exige
+    // PENDIENTE), esto corrige una evaluación ya guardada: puntajes mal
+    // cargados, una observación incompleta, etc. Por eso no pasa por
+    // validarDocumentosVerificados ni exige un estado en particular más allá
+    // de que ya haya pasado por una evaluación -aunque después se haya
+    // aceptado o rechazado la postulación, igual se puede corregir-.
+    @Override
+    @Transactional
+    public EvaluacionResponse actualizar(Long idPostulacion, EvaluacionRequest request) {
+        Postulacion postulacion = postulacionRepository.findById(idPostulacion)
+                .orElseThrow(() -> new ResourceNotFoundException("Postulación no encontrada con id: " + idPostulacion));
+
+        if (postulacion.getEstado() == EstadoPostulacion.PENDIENTE
+                || postulacion.getEstado() == EstadoPostulacion.INCOMPLETA
+                || postulacion.getEstado() == EstadoPostulacion.BLOQUEADA) {
+            throw new BusinessException("Solo se puede editar la evaluación de una postulación ya evaluada, aceptada o rechazada");
+        }
+
+        Evaluacion evaluacion = evaluacionRepository.findByPostulacionId(idPostulacion)
+                .orElseThrow(() -> new BusinessException("Esta postulación todavía no tiene una evaluación registrada"));
+
+        validarCubreTodosLosCriterios(request.getDetalles());
+
+        Usuario evaluador = usuarioRepository.findById(request.getIdEvaluador())
+                .orElseThrow(() -> new ResourceNotFoundException("Evaluador no encontrado con id: " + request.getIdEvaluador()));
+
+        detalleRepository.deleteAll(detalleRepository.findByEvaluacionId(evaluacion.getId()));
+        List<DetalleEvaluacion> detalles = crearDetalles(evaluacion, request.getDetalles());
+        BigDecimal puntajeTotal = calcularPuntajeTotal(detalles);
+
+        evaluacion.setEvaluador(evaluador);
+        evaluacion.setObservaciones(request.getObservaciones());
+        evaluacion.setPuntajeTotal(puntajeTotal);
+        evaluacion = evaluacionRepository.save(evaluacion);
+
+        return buildResponse(evaluacion, detalles);
+    }
+
     private List<DetalleEvaluacion> crearDetalles(Evaluacion evaluacion, List<DetalleEvaluacionRequest> requestDetalles) {
         List<DetalleEvaluacion> detalles = requestDetalles.stream().map(d -> {
             CriterioEvaluacion criterio = criterioRepository.findById(d.getIdCriterio())

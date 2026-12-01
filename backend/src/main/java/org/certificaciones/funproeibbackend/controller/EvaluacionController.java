@@ -25,4 +25,11 @@ public class EvaluacionController {
     public ResponseEntity<EvaluacionResponse> obtenerPorPostulacion(@PathVariable Long idPostulacion) {
         return ResponseEntity.ok(evaluacionService.obtenerPorPostulacion(idPostulacion));
     }
+
+    // Corrige una evaluación ya guardada (ver EvaluacionServiceImpl.actualizar):
+    // a diferencia de POST, no exige que la postulación esté PENDIENTE.
+    @PutMapping("/postulacion/{idPostulacion}")
+    public ResponseEntity<EvaluacionResponse> actualizar(@PathVariable Long idPostulacion, @Valid @RequestBody EvaluacionRequest request) {
+        return ResponseEntity.ok(evaluacionService.actualizar(idPostulacion, request));
+    }
 }
