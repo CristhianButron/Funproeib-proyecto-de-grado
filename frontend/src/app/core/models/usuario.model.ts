@@ -141,3 +141,10 @@ export interface CambiarPasswordObligatorioRequest {
   idUsuario: number;
   contrasenaNueva: string;
 }
+
+// Solo ADMIN, y solo contra cuentas EVALUADOR/POSTULANTE (ver
+// UsuarioServiceImpl.cambiarPasswordAdmin en el backend): para cuando la
+// persona olvidó su contraseña. No pide la actual.
+export interface AdminCambiarPasswordRequest {
+  contrasenaNueva: string;
+}

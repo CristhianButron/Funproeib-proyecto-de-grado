@@ -33,6 +33,7 @@ describe('UsuariosAdminComponent', () => {
       eliminar: vi.fn(),
       editarDatosBasicos: vi.fn(),
       actualizarPermisos: vi.fn(),
+      cambiarPasswordAdmin: vi.fn(),
     };
     authFake = { usuario: () => usuarioFake({ id: 3 }) };
     confirmDialogFake = { confirmar: vi.fn() };
@@ -196,5 +197,37 @@ describe('UsuariosAdminComponent', () => {
     component.guardarEdicion();
 
     expect(usuarioServiceFake.actualizarPermisos).not.toHaveBeenCalled();
+  });
+
+  it('guardarPasswordAdmin no llama al servicio si la contraseña está vacía', () => {
+    component.abrirCambiarPassword(listaInicial[1]);
+    component.nuevaPasswordAdmin = '   ';
+
+    component.guardarPasswordAdmin();
+
+    expect(usuarioServiceFake.cambiarPasswordAdmin).not.toHaveBeenCalled();
+  });
+
+  it('guardarPasswordAdmin cambia la contraseña y cierra el modal', () => {
+    component.abrirCambiarPassword(listaInicial[1]);
+    component.nuevaPasswordAdmin = 'Nueva@1234';
+    usuarioServiceFake.cambiarPasswordAdmin.mockReturnValue(of(undefined));
+
+    component.guardarPasswordAdmin();
+
+    expect(usuarioServiceFake.cambiarPasswordAdmin).toHaveBeenCalledWith(2, { contrasenaNueva: 'Nueva@1234' });
+    expect(component.usuarioCambiandoPassword()).toBeNull();
+    expect(component.mensajeError()).toBe(false);
+  });
+
+  it('guardarPasswordAdmin muestra el mensaje de error del backend si falla', () => {
+    component.abrirCambiarPassword(listaInicial[1]);
+    component.nuevaPasswordAdmin = 'Nueva@1234';
+    usuarioServiceFake.cambiarPasswordAdmin.mockReturnValue(throwError(() => ({ error: { mensaje: 'No se puede cambiar la contraseña de otro administrador desde este panel' } })));
+
+    component.guardarPasswordAdmin();
+
+    expect(component.mensaje()).toBe('No se puede cambiar la contraseña de otro administrador desde este panel');
+    expect(component.mensajeError()).toBe(true);
   });
 });

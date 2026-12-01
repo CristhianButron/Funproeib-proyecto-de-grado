@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
-import { CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
+import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
 
 @Injectable({ providedIn: 'root' })
 export class UsuarioService {
@@ -85,6 +85,13 @@ export class UsuarioService {
   // permisos.
   actualizarPermisos(id: number, permisos: Permiso[]): Observable<UsuarioResponse> {
     return this.api.patch<UsuarioResponse>(`/usuarios/${id}/permisos`, { permisos });
+  }
+
+  // Solo ADMIN, y solo contra EVALUADOR/POSTULANTE (el backend rechaza otro
+  // ADMIN). No pide la contraseña actual: pensado para cuando la persona la
+  // olvidó.
+  cambiarPasswordAdmin(id: number, request: AdminCambiarPasswordRequest): Observable<void> {
+    return this.api.patchBody<void>(`/usuarios/${id}/contrasena`, request);
   }
 
   verificarIdentidad(id: number): Observable<UsuarioResponse> {

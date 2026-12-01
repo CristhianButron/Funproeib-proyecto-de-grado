@@ -90,7 +90,7 @@ public class SecurityConfig {
                         // Solo administrador: gestión de usuarios, catálogos y reportes.
                         .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/usuarios/pendientes-identidad").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
-                                "/api/usuarios/*/permisos", "/api/usuarios/*/identidad/**").hasRole("ADMIN")
+                                "/api/usuarios/*/permisos", "/api/usuarios/*/identidad/**", "/api/usuarios/*/contrasena").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/preguntas", "/api/req-documentos").hasRole("ADMIN")

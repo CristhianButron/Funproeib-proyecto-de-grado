@@ -5,6 +5,7 @@ import { UsuarioService } from '../../core/services/usuario.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
+import { PasswordRequisitosComponent } from '../../core/components/password-requisitos.component';
 import { Permiso, RolUsuario, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioResponse } from '../../core/models/usuario.model';
 
 interface FilaPermiso {
@@ -33,7 +34,7 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
 
 @Component({
   selector: 'app-usuarios-admin',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, PasswordRequisitosComponent],
   template: `
   <div>
     <div class="mb-6 flex items-center justify-between flex-wrap gap-3">
@@ -113,6 +114,12 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
                 </td>
                 <td class="px-6 py-4 text-right">
                   <div class="flex items-center justify-end gap-1">
+                    @if (u.rol !== 'ADMIN') {
+                      <button (click)="abrirCambiarPassword(u)" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-high transition-colors"
+                        title="Cambiar contraseña" aria-label="Cambiar contraseña del usuario">
+                        <span class="material-symbols-outlined text-[20px]">key</span>
+                      </button>
+                    }
                     <button (click)="abrirEditar(u)" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-high transition-colors"
                       title="Editar datos" aria-label="Editar datos del usuario">
                       <span class="material-symbols-outlined text-[20px]">edit</span>
@@ -183,20 +190,22 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
             @if (formCrear.rol === 'EVALUADOR') {
               <div class="col-span-2">
                 <label class="block text-sm font-semibold mb-2">Permisos del evaluador</label>
-                <div class="border border-outline-variant rounded-lg divide-y divide-outline-variant">
+                <div class="rounded-lg border border-outline-variant divide-y divide-outline-variant overflow-hidden">
                   @for (fila of filasPermisos; track fila.titulo) {
-                    <div class="flex items-center justify-between px-3 py-2 text-sm">
-                      <span>{{ fila.titulo }}</span>
-                      <div class="flex items-center gap-4">
-                        <label class="flex items-center gap-1.5 cursor-pointer">
-                          <input type="checkbox" [checked]="tienePermiso(formCrear.permisos!, fila.ver)" (change)="alternarVer(formCrear.permisos!, fila)" />
+                    <div class="flex items-center justify-between px-3 py-2.5 text-sm bg-white">
+                      <span class="font-medium text-on-surface">{{ fila.titulo }}</span>
+                      <div class="flex items-center gap-1.5 rounded-full bg-surface p-0.5">
+                        <button type="button" (click)="alternarVer(formCrear.permisos!, fila)"
+                          class="px-3 py-1 rounded-full text-xs font-bold transition-colors"
+                          [class]="tienePermiso(formCrear.permisos!, fila.ver) ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:bg-surface-high'">
                           Ver
-                        </label>
+                        </button>
                         @if (fila.editar) {
-                          <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="checkbox" [checked]="tienePermiso(formCrear.permisos!, fila.editar)" (change)="alternarEditar(formCrear.permisos!, fila)" />
+                          <button type="button" (click)="alternarEditar(formCrear.permisos!, fila)"
+                            class="px-3 py-1 rounded-full text-xs font-bold transition-colors"
+                            [class]="tienePermiso(formCrear.permisos!, fila.editar) ? 'bg-secondary text-white shadow-sm' : 'text-on-surface-variant hover:bg-surface-high'">
                             Editar
-                          </label>
+                          </button>
                         }
                       </div>
                     </div>
@@ -249,20 +258,22 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
             @if (ue.rol === 'EVALUADOR') {
               <div class="col-span-2">
                 <label class="block text-sm font-semibold mb-2">Permisos del evaluador</label>
-                <div class="border border-outline-variant rounded-lg divide-y divide-outline-variant">
+                <div class="rounded-lg border border-outline-variant divide-y divide-outline-variant overflow-hidden">
                   @for (fila of filasPermisos; track fila.titulo) {
-                    <div class="flex items-center justify-between px-3 py-2 text-sm">
-                      <span>{{ fila.titulo }}</span>
-                      <div class="flex items-center gap-4">
-                        <label class="flex items-center gap-1.5 cursor-pointer">
-                          <input type="checkbox" [checked]="tienePermiso(permisosEditar, fila.ver)" (change)="alternarVer(permisosEditar, fila)" />
+                    <div class="flex items-center justify-between px-3 py-2.5 text-sm bg-white">
+                      <span class="font-medium text-on-surface">{{ fila.titulo }}</span>
+                      <div class="flex items-center gap-1.5 rounded-full bg-surface p-0.5">
+                        <button type="button" (click)="alternarVer(permisosEditar, fila)"
+                          class="px-3 py-1 rounded-full text-xs font-bold transition-colors"
+                          [class]="tienePermiso(permisosEditar, fila.ver) ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:bg-surface-high'">
                           Ver
-                        </label>
+                        </button>
                         @if (fila.editar) {
-                          <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="checkbox" [checked]="tienePermiso(permisosEditar, fila.editar)" (change)="alternarEditar(permisosEditar, fila)" />
+                          <button type="button" (click)="alternarEditar(permisosEditar, fila)"
+                            class="px-3 py-1 rounded-full text-xs font-bold transition-colors"
+                            [class]="tienePermiso(permisosEditar, fila.editar) ? 'bg-secondary text-white shadow-sm' : 'text-on-surface-variant hover:bg-surface-high'">
                             Editar
-                          </label>
+                          </button>
                         }
                       </div>
                     </div>
@@ -281,11 +292,47 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
       </div>
     </div>
   }
+
+  <!-- Modal cambiar contraseña -->
+  @if (usuarioCambiandoPassword(); as uc) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" (click)="usuarioCambiandoPassword.set(null)">
+      <div class="bg-white w-full max-w-md rounded-2xl shadow-xl overflow-hidden" (click)="$event.stopPropagation()">
+        <div class="bg-primary text-white px-6 py-4 flex items-center justify-between">
+          <h2 class="font-bold text-lg flex items-center gap-2"><span class="material-symbols-outlined">key</span> Cambiar contraseña de {{ uc.nombreCompleto }}</h2>
+          <button (click)="usuarioCambiandoPassword.set(null)" aria-label="Cerrar"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div class="p-6 space-y-3">
+          <p class="text-xs text-on-surface-variant">
+            La persona podrá usar esta contraseña de inmediato para iniciar sesión, sin que se le pida cambiarla. Útil si olvidó la suya.
+          </p>
+          <div>
+            <label class="block text-sm font-semibold mb-1">Nueva contraseña *</label>
+            <div class="relative">
+              <input [type]="mostrarPasswordAdmin() ? 'text' : 'password'" [(ngModel)]="nuevaPasswordAdmin" class="campo campo-password" placeholder="Mínimo 8 caracteres, con mayúscula, número y símbolo" />
+              <button type="button" (click)="mostrarPasswordAdmin.set(!mostrarPasswordAdmin())" class="toggle-password" [attr.aria-label]="mostrarPasswordAdmin() ? 'Ocultar contraseña' : 'Mostrar contraseña'">
+                <span class="material-symbols-outlined text-[20px]">{{ mostrarPasswordAdmin() ? 'visibility_off' : 'visibility' }}</span>
+              </button>
+            </div>
+            <app-password-requisitos [password]="nuevaPasswordAdmin" />
+          </div>
+        </div>
+        <div class="bg-surface-low px-6 py-4 flex justify-end gap-3">
+          <button (click)="usuarioCambiandoPassword.set(null)" class="px-5 py-2 rounded-lg font-semibold text-on-surface-variant hover:bg-surface-high transition-colors">Cancelar</button>
+          <button (click)="guardarPasswordAdmin()" [disabled]="guardando()" class="px-5 py-2 rounded-lg font-bold bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50">
+            {{ guardando() ? 'Guardando...' : 'Cambiar contraseña' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
   `,
   styles: [`
     .campo { width:100%; padding:.5rem .7rem; border:1px solid #c5c5d3; border-radius:.5rem; outline:none; font-size:.875rem; }
     .campo:focus { border-color:#1d4e74; box-shadow:0 0 0 2px rgba(29,78,116,.2); }
     .campo:disabled { background:#f2f2f5; color:#9ca3af; }
+    .campo-password { padding-right: 2.75rem; }
+    .toggle-password { position:absolute; right:.6rem; top:50%; transform:translateY(-50%); color:#6b7280; }
+    .toggle-password:hover { color:#1d4e74; }
   `],
 })
 export class UsuariosAdminComponent implements OnInit {
@@ -301,6 +348,10 @@ export class UsuariosAdminComponent implements OnInit {
   usuarioEditando = signal<UsuarioResponse | null>(null);
   formEditar: UsuarioEditarBasicoRequest = { nombre: '', apellidoPaterno: '', apellidoMaterno: '', ci: '', ciExtension: '' };
   permisosEditar: Permiso[] = [];
+
+  usuarioCambiandoPassword = signal<UsuarioResponse | null>(null);
+  nuevaPasswordAdmin = '';
+  mostrarPasswordAdmin = signal(false);
 
   readonly filasPermisos = FILAS_PERMISOS;
 
@@ -433,6 +484,33 @@ export class UsuariosAdminComponent implements OnInit {
     this.usuarioEditando.set(null);
     this.usuarios.update(l => l.map(x => x.id === actualizado.id ? actualizado : x));
     this.notificar(`Datos de ${actualizado.nombreCompleto} actualizados`, false);
+  }
+
+  // Solo para EVALUADOR/POSTULANTE (el backend rechaza otro ADMIN, ver
+  // UsuarioServiceImpl.cambiarPasswordAdmin): para cuando la persona olvidó
+  // su contraseña. No pide la actual.
+  abrirCambiarPassword(u: UsuarioResponse): void {
+    this.nuevaPasswordAdmin = '';
+    this.mostrarPasswordAdmin.set(false);
+    this.usuarioCambiandoPassword.set(u);
+  }
+
+  guardarPasswordAdmin(): void {
+    const u = this.usuarioCambiandoPassword();
+    if (!u) return;
+    if (!this.nuevaPasswordAdmin.trim()) {
+      this.notificar('Escribe la nueva contraseña', true);
+      return;
+    }
+    this.guardando.set(true);
+    this.usuarioService.cambiarPasswordAdmin(u.id, { contrasenaNueva: this.nuevaPasswordAdmin }).subscribe({
+      next: () => {
+        this.guardando.set(false);
+        this.usuarioCambiandoPassword.set(null);
+        this.notificar(`Contraseña de ${u.nombreCompleto} actualizada`, false);
+      },
+      error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'No se pudo cambiar la contraseña', true); },
+    });
   }
 
   // A diferencia de activo/inactivo (reversible con un clic), cambiar el rol

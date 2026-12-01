@@ -188,6 +188,20 @@ class UsuarioControllerTest {
     }
 
     @Test
+    @DisplayName("PATCH /api/usuarios/{id}/contrasena cambia la contraseña y responde 204")
+    void cambiarPasswordAdmin_devuelve204() throws Exception {
+        AdminCambiarPasswordRequest request = new AdminCambiarPasswordRequest();
+        request.setContrasenaNueva("Nueva@1234");
+
+        mockMvc.perform(patch("/api/usuarios/1/contrasena")
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNoContent());
+
+        verify(usuarioService).cambiarPasswordAdmin(eq(1L), any());
+    }
+
+    @Test
     @DisplayName("GET /api/usuarios/{id}/carnet/anverso devuelve la foto")
     void carnetAnverso_devuelve200() throws Exception {
         ArchivoDescargable archivo = ArchivoDescargable.builder()
