@@ -46,11 +46,46 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
     </div>
 
     @if (!programaSel) {
-      <div class="text-center py-20 bg-white rounded-xl border border-outline-variant text-on-surface-variant">
-        <span class="material-symbols-outlined text-5xl text-outline-variant">workspace_premium</span>
-        <p class="mt-3 font-semibold text-on-surface">Selecciona un programa para ver a sus beneficiarios</p>
-        <p class="text-sm mt-1">Usa el filtro de arriba para elegir una convocatoria.</p>
-      </div>
+      @if (programasFinalizados().length > 0) {
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-primary">
+            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Programas finalizados</p>
+            <p class="text-2xl font-extrabold text-primary">{{ programasFinalizados().length }}</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-secondary">
+            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Total de beneficiarios</p>
+            <p class="text-2xl font-extrabold text-secondary">{{ totalBeneficiariosGlobal() }}</p>
+          </div>
+        </div>
+
+        <p class="text-sm font-bold text-on-surface-variant uppercase tracking-wide mb-3">Elige una convocatoria</p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          @for (p of programasFinalizados(); track p.id) {
+            <button type="button" (click)="onProgramaChange(p.id)"
+              class="text-left bg-white rounded-xl shadow-card hover:shadow-card-hover transition-shadow border border-outline-variant p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="inline-flex items-center gap-1 text-xs font-bold uppercase text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-secondary-light text-on-secondary-container">
+                  {{ p.totalBeneficiarios }} beneficiario{{ p.totalBeneficiarios === 1 ? '' : 's' }}
+                </span>
+              </div>
+              <h3 class="font-bold text-on-surface leading-tight">{{ p.nombre }}</h3>
+              @if (p.edicion) { <p class="text-xs text-on-surface-variant mt-0.5">Edición {{ p.edicion }}</p> }
+              <p class="text-xs text-on-surface-variant mt-2 flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px]">event</span> Finalizó el {{ p.fechaFin }}
+              </p>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="text-center py-20 bg-white rounded-xl border border-outline-variant text-on-surface-variant">
+          <span class="material-symbols-outlined text-5xl text-outline-variant">workspace_premium</span>
+          <p class="mt-3 font-semibold text-on-surface">Todavía no hay programas finalizados</p>
+          <p class="text-sm mt-1">Cuando un programa llegue a su fecha de fin, aparecerá acá para registrar a sus beneficiarios.</p>
+        </div>
+      }
     } @else {
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         @for (e of resumenEstados(); track e.estado) {
@@ -149,6 +184,20 @@ export class BeneficiariosComponent implements OnInit {
     return this.estadosAprovechamiento.map(estado => ({ estado, cantidad: lista.filter(b => b.estadoAprovechamiento === estado).length }));
   });
 
+  // Mientras no se eligió programa (ver plantilla): accesos directos a las
+  // convocatorias ya finalizadas, en vez de una pantalla vacía. "Finalizado"
+  // es el mismo criterio que programaYaFinalizo (fechaFin ya es hoy o pasó).
+  programasFinalizados = computed(() => {
+    const hoy = new Date().toISOString().slice(0, 10);
+    return this.programas()
+      .filter(p => p.fechaFin <= hoy)
+      .sort((a, b) => b.fechaFin.localeCompare(a.fechaFin));
+  });
+
+  totalBeneficiariosGlobal = computed(() =>
+    this.programasFinalizados().reduce((suma, p) => suma + p.totalBeneficiarios, 0)
+  );
+
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
 
@@ -217,6 +266,11 @@ export class BeneficiariosComponent implements OnInit {
   badge = badgeAprovechamiento;
   colorBorde = colorBordeAprovechamiento;
   colorTexto = colorTextoAprovechamiento;
+
+  iconoTipo(tipo: string): string {
+    const map: Record<string, string> = { DIPLOMADO: 'school', CURSO: 'menu_book', TALLER: 'construction' };
+    return map[tipo] ?? 'school';
+  }
 
   private notificar(msg: string, error: boolean): void {
     this.toast.notificar(msg, error);
