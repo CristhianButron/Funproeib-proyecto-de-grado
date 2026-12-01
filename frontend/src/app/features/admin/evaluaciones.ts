@@ -36,6 +36,38 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
       </div>
     </div>
 
+    @if (!programaSel) {
+      @if (cargandoCola()) {
+        <p class="text-on-surface-variant py-10 text-center">Cargando...</p>
+      } @else if (colaPendientes().length > 0) {
+        <div class="bg-white rounded-xl shadow-card border border-outline-variant overflow-hidden">
+          <div class="px-5 py-3 border-b border-outline-variant flex items-center justify-between">
+            <span class="font-bold text-primary-dark flex items-center gap-2">
+              <span class="material-symbols-outlined">pending_actions</span> Pendientes por calificar
+            </span>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-primary-fixed text-primary">{{ colaPendientes().length }}</span>
+          </div>
+          <div class="divide-y divide-outline-variant max-h-[70vh] overflow-y-auto custom-scrollbar">
+            @for (po of colaPendientes(); track po.id) {
+              <button type="button" (click)="irDesdeCola(po)" class="w-full text-left px-5 py-3 hover:bg-surface-low transition-colors flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm text-primary truncate">{{ po.nombrePostulante }}</p>
+                  <p class="text-xs text-on-surface-variant truncate">{{ po.nombrePrograma }}</p>
+                </div>
+                <span class="text-xs text-on-surface-variant shrink-0">{{ po.fechaPostulacion }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="text-center py-20 bg-white rounded-xl border border-outline-variant text-on-surface-variant">
+          <span class="material-symbols-outlined text-5xl text-outline-variant">task_alt</span>
+          <p class="mt-3 font-semibold text-on-surface">No hay postulaciones pendientes de calificar</p>
+          <p class="text-sm mt-1">Cuando alguien complete su postulación, aparecerá acá para evaluarla.</p>
+        </div>
+      }
+    }
+
     @if (programaSel) {
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
         @for (e of resumenEstados(); track e.estado) {
@@ -248,6 +280,12 @@ export class EvaluacionesComponent implements OnInit {
   evaluacionExistente = signal<EvaluacionResponse | null>(null);
   editandoEvaluacion = signal(false);
   guardando = signal(false);
+
+  // Cola de pendientes por calificar (ver plantilla): de todos los
+  // programas a la vez, para no tener que elegir uno primero. Solo se
+  // muestra mientras no se eligió programa.
+  colaPendientes = signal<PostulacionResponse[]>([]);
+  cargandoCola = signal(false);
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
 
@@ -273,6 +311,7 @@ export class EvaluacionesComponent implements OnInit {
   ngOnInit(): void {
     this.programaService.listarTodos().subscribe(d => this.programas.set(d));
     this.criterioService.listarActivos().subscribe(c => this.criterios.set(c));
+    this.cargarColaPendientes();
 
     // Soporta llegar desde la ficha de una postulación (botón "Evaluar"),
     // que pasa el programa y la postulación a preseleccionar por query param.
@@ -299,6 +338,29 @@ export class EvaluacionesComponent implements OnInit {
     this.postulaciones.set([]);
     if (!idPrograma) return;
     this.postulacionService.listarPorPrograma(idPrograma).subscribe(p => this.postulaciones.set(p));
+  }
+
+  cargarColaPendientes(): void {
+    this.cargandoCola.set(true);
+    this.postulacionService.listarPorEstado('PENDIENTE').subscribe({
+      next: (d) => {
+        this.colaPendientes.set([...d].sort((a, b) => a.fechaPostulacion.localeCompare(b.fechaPostulacion)));
+        this.cargandoCola.set(false);
+      },
+      error: () => this.cargandoCola.set(false),
+    });
+  }
+
+  // Entra directo a calificar una postulación de la cola, sin tener que
+  // elegir su programa a mano en el filtro de arriba.
+  irDesdeCola(po: PostulacionResponse): void {
+    this.programaSel = po.idPrograma;
+    this.postulacionSel.set(null);
+    this.postulacionService.listarPorPrograma(po.idPrograma).subscribe(lista => {
+      this.postulaciones.set(lista);
+      const encontrada = lista.find(x => x.id === po.id);
+      if (encontrada) this.seleccionar(encontrada);
+    });
   }
 
   seleccionar(po: PostulacionResponse): void {
@@ -400,6 +462,9 @@ export class EvaluacionesComponent implements OnInit {
     this.postulaciones.update(l => l.map(p => p.id === id ? { ...p, estado } : p));
     const sel = this.postulacionSel();
     if (sel?.id === id) this.postulacionSel.set({ ...sel, estado });
+    // Esto solo se llama cuando una postulación deja de estar PENDIENTE
+    // (se evaluó o se decidió), así que ya no pertenece a la cola.
+    this.colaPendientes.update(l => l.filter(p => p.id !== id));
   }
 
   badge = badgePostulacion;

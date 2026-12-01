@@ -102,7 +102,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/criterios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/documentos/*/verificar",
                                 "/api/documentos/postulacion/*/verificar-todos").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/postulaciones/estado/**").hasRole("ADMIN")
 
                         // Crear/editar programas: antes solo ADMIN, ahora también el
                         // evaluador con PERM_PROGRAMAS_EDITAR (ver Permiso).
@@ -121,6 +120,11 @@ public class SecurityConfig {
                         // permite con cualquiera de los tres "_VER".
                         .requestMatchers(HttpMethod.GET, "/api/postulaciones/programa/**")
                         .hasAnyAuthority("ROLE_ADMIN", "PERM_POSTULANTES_VER", "PERM_BENEFICIARIOS_VER", "PERM_EVALUACIONES_VER")
+                        // Cola de pendientes por calificar en Evaluaciones (ver
+                        // evaluaciones.ts): lista postulaciones de TODOS los programas a la
+                        // vez, así que solo tiene sentido con el permiso de Evaluaciones.
+                        .requestMatchers(HttpMethod.GET, "/api/postulaciones/estado/**")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_EVALUACIONES_VER")
                         // Decidir una postulación (aceptar/rechazar): lo hace tanto
                         // Postulantes/ficha-postulacion como Evaluaciones tras calificar.
                         .requestMatchers(HttpMethod.PATCH, "/api/postulaciones/*/estado")
