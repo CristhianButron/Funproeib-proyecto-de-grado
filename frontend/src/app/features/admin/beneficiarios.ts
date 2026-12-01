@@ -183,7 +183,7 @@ export class BeneficiariosComponent implements OnInit {
 
   programaYaFinalizo(): boolean {
     const p = this.programaSel ? this.programas().find(x => x.id === this.programaSel) : null;
-    return !!p && p.fechaFin < new Date().toISOString().slice(0, 10);
+    return !!p && p.fechaFin <= new Date().toISOString().slice(0, 10);
   }
 
   fechaFinProgramaSel(): string {

@@ -194,7 +194,7 @@ export class FichaBeneficiarioComponent implements OnInit {
 
   programaYaFinalizo(): boolean {
     const p = this.programaSel();
-    return !!p && p.fechaFin < new Date().toISOString().slice(0, 10);
+    return !!p && p.fechaFin <= new Date().toISOString().slice(0, 10);
   }
 
   verificar(d: DocumentoResponse): void {

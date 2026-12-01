@@ -274,6 +274,20 @@ class PostulacionServiceImplTest {
     }
 
     @Test
+    @DisplayName("Permite registrar aprobado/reprobado el mismo día en que el programa finaliza")
+    void registrarAprovechamiento_programaFinalizaHoy_permiteRegistrar() {
+        programa.setFechaFin(LocalDate.now());
+        Postulacion aceptada = Postulacion.builder().id(5L).usuario(usuario).programa(programa)
+                .estado(EstadoPostulacion.ACEPTADA).build();
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(aceptada));
+        when(postulacionRepository.save(any(Postulacion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PostulacionResponse res = service.registrarAprovechamiento(5L, EstadoAprovechamiento.APROBADO);
+
+        assertThat(res.getEstadoAprovechamiento()).isEqualTo(EstadoAprovechamiento.APROBADO);
+    }
+
+    @Test
     @DisplayName("Rechaza registrar aprovechamiento si el programa todavía no finalizó")
     void registrarAprovechamiento_programaEnCurso_lanzaExcepcion() {
         programa.setFechaFin(LocalDate.now().plusMonths(1));
