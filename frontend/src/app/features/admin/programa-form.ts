@@ -10,7 +10,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { ProgramaResponse, ProgramaRequest } from '../../core/models/programa.model';
 import { badgePrograma } from '../../core/utils/estado-colores';
 import { CriterioEvaluacionResponse } from '../../core/models/evaluacion.model';
-import { ReqDocumentoResponse } from '../../core/models/documento.model';
+import { ReqDocumentoResponse, TipoDocumento } from '../../core/models/documento.model';
 import { PreguntaResponse } from '../../core/models/pregunta.model';
 
 type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criterios';
@@ -179,14 +179,19 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
                     <p class="font-semibold text-sm text-on-surface">{{ r.nombreDocumento }}</p>
                     <span class="px-2 py-0.5 rounded-full text-xs font-bold" [class]="r.obligatorio ? 'bg-error-container text-on-error-container' : 'bg-surface-high text-on-surface-variant'">{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
                   </div>
-                  <p class="text-xs text-on-surface-variant mt-1">{{ r.descripcion }} · {{ r.tipoPermitido === 'ENLACE' ? 'Enlace' : 'Archivo' }}</p>
+                  <p class="text-xs text-on-surface-variant mt-1">{{ r.descripcion }} · {{ labelTipoPermitido(r.tipoPermitido) }}</p>
                 </div>
               } @empty { <p class="text-sm text-on-surface-variant italic">Sin requisitos aún.</p> }
             </div>
             <div class="grid grid-cols-2 gap-3 bg-surface rounded-xl border border-outline-variant p-4 max-w-2xl">
               <input [(ngModel)]="nuevoReq.nombreDocumento" class="campo col-span-2" placeholder="Nombre del documento (ej: Hoja de vida)" />
               <input [(ngModel)]="nuevoReq.descripcion" class="campo col-span-2" placeholder="Descripción (opcional)" />
-              <select [(ngModel)]="nuevoReq.tipoPermitido" class="campo"><option value="PDF">Archivo (PDF, Word o imagen)</option><option value="ENLACE">Enlace</option></select>
+              <select [(ngModel)]="nuevoReq.tipoPermitido" class="campo">
+                <option value="PDF">Archivo PDF</option>
+                <option value="WORD">Archivo Word</option>
+                <option value="PNG">Imagen PNG</option>
+                <option value="ENLACE">Enlace</option>
+              </select>
               <select [(ngModel)]="nuevoReq.obligatorio" class="campo"><option [ngValue]="true">Obligatorio</option><option [ngValue]="false">Opcional</option></select>
               <button (click)="agregarReq()" class="col-span-2 py-2.5 rounded-lg bg-primary text-white font-semibold hover:bg-primary-dark transition-colors text-sm flex items-center justify-center gap-1">
                 <span class="material-symbols-outlined text-[18px]">add</span> Agregar requisito
@@ -337,7 +342,7 @@ export class ProgramaFormComponent implements OnInit {
     return n > 0 ? (100 / n).toFixed(2) : '0.00';
   });
 
-  nuevoReq: { nombreDocumento: string; descripcion: string; tipoPermitido: 'PDF' | 'ENLACE'; obligatorio: boolean } =
+  nuevoReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean } =
     { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true };
   nuevaPregunta = '';
 
@@ -400,6 +405,11 @@ export class ProgramaFormComponent implements OnInit {
   }
 
   badgeEstado = badgePrograma;
+
+  labelTipoPermitido(tipo: TipoDocumento): string {
+    const map: Record<TipoDocumento, string> = { PDF: 'Archivo PDF', WORD: 'Archivo Word', PNG: 'Imagen PNG', ENLACE: 'Enlace' };
+    return map[tipo];
+  }
 
   irASeccion(id: SeccionId): void {
     const s = this.secciones.find(x => x.id === id);

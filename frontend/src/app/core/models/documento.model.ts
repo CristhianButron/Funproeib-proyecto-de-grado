@@ -1,4 +1,6 @@
-export type TipoDocumento = 'PDF' | 'ENLACE';
+// PDF, WORD y PNG son los tres formatos de archivo que un requisito puede
+// pedir (uno solo por requisito); ENLACE no es un archivo, es una URL.
+export type TipoDocumento = 'PDF' | 'WORD' | 'PNG' | 'ENLACE';
 
 export interface ReqDocumentoRequest {
   idPrograma: number;
