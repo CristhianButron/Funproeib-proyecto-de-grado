@@ -88,6 +88,30 @@ class UsuarioControllerTest {
     }
 
     @Test
+    @DisplayName("GET /api/usuarios/pagina devuelve el listado paginado con los parámetros recibidos")
+    void listarPaginado_devuelvePagina() throws Exception {
+        PageResponse<UsuarioResponse> pagina = new PageResponse<>(List.of(responseDePrueba()), 1, 20, 21, 2);
+        when(usuarioService.listarPaginado(1, 20, "ana", RolUsuario.POSTULANTE)).thenReturn(pagina);
+
+        mockMvc.perform(get("/api/usuarios/pagina")
+                        .param("pagina", "1").param("tamano", "20")
+                        .param("busqueda", "ana").param("rol", "POSTULANTE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido.length()").value(1))
+                .andExpect(jsonPath("$.totalElementos").value(21))
+                .andExpect(jsonPath("$.totalPaginas").value(2));
+    }
+
+    @Test
+    @DisplayName("GET /api/usuarios/pagina sin parámetros usa los valores por defecto")
+    void listarPaginado_sinParametros_usaDefaults() throws Exception {
+        when(usuarioService.listarPaginado(0, 20, null, null)).thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+
+        mockMvc.perform(get("/api/usuarios/pagina"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("GET /api/usuarios/pendientes-identidad lista las cuentas por verificar")
     void listarPendientesIdentidad_devuelveLista() throws Exception {
         when(usuarioService.listarPendientesIdentidad()).thenReturn(List.of(responseDePrueba()));

@@ -5,6 +5,7 @@ import org.certificaciones.funproeibbackend.dto.ArchivoDescargable;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordObligatorioRequest;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.LoginRequest;
+import org.certificaciones.funproeibbackend.dto.PageResponse;
 import org.certificaciones.funproeibbackend.dto.RestablecerPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioActualizarRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioCrearRequest;
@@ -26,6 +27,7 @@ public interface UsuarioService {
     UsuarioResponse actualizarPerfil(Long id, UsuarioActualizarRequest request);
     UsuarioResponse editarDatosBasicos(Long id, UsuarioEditarBasicoRequest request);
     List<UsuarioResponse> listarTodos();
+    PageResponse<UsuarioResponse> listarPaginado(int pagina, int tamano, String busqueda, RolUsuario rol);
     void verificarCorreo(String token);
     void reenviarVerificacion(String correo);
     void cambiarPassword(CambiarPasswordRequest request);

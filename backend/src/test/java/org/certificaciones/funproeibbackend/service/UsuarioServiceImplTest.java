@@ -395,6 +395,102 @@ class UsuarioServiceImplTest {
     }
 
     @Test
+    @DisplayName("Login con contraseña incorrecta incrementa el contador de intentos fallidos")
+    void login_passwordIncorrecta_incrementaIntentosFallidos() {
+        Usuario usuario = Usuario.builder().id(1L).correo("admin@funproeib.org")
+                .contrasenaHash("HASH").activo(true).intentosFallidos(1).build();
+        LoginRequest req = new LoginRequest();
+        req.setCorreo("admin@funproeib.org");
+        req.setContrasena("malaclave");
+
+        when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("malaclave", "HASH")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.login(req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Te queda(n) 1 intento(s)");
+        assertThat(usuario.getIntentosFallidos()).isEqualTo(2);
+        assertThat(usuario.getBloqueadoHasta()).isNull();
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    @DisplayName("Al tercer intento fallido seguido, la cuenta queda bloqueada")
+    void login_tercerIntentoFallido_bloqueaLaCuenta() {
+        Usuario usuario = Usuario.builder().id(1L).correo("admin@funproeib.org")
+                .contrasenaHash("HASH").activo(true).intentosFallidos(2).build();
+        LoginRequest req = new LoginRequest();
+        req.setCorreo("admin@funproeib.org");
+        req.setContrasena("malaclave");
+
+        when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("malaclave", "HASH")).thenReturn(false);
+
+        assertThatThrownBy(() -> service.login(req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("bloqueada temporalmente");
+        assertThat(usuario.getIntentosFallidos()).isZero();
+        assertThat(usuario.getBloqueadoHasta()).isAfter(LocalDateTime.now());
+    }
+
+    @Test
+    @DisplayName("Login rechazado mientras la cuenta sigue bloqueada, incluso con la contraseña correcta")
+    void login_cuentaBloqueada_rechazaAunConCredencialesCorrectas() {
+        Usuario usuario = Usuario.builder().id(1L).correo("admin@funproeib.org")
+                .contrasenaHash("HASH").activo(true).bloqueadoHasta(LocalDateTime.now().plusMinutes(10)).build();
+        LoginRequest req = new LoginRequest();
+        req.setCorreo("admin@funproeib.org");
+        req.setContrasena("clave1234");
+
+        when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
+
+        assertThatThrownBy(() -> service.login(req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("bloqueada temporalmente");
+        verify(passwordEncoder, never()).matches(any(), any());
+    }
+
+    @Test
+    @DisplayName("Pasado el tiempo de bloqueo, el login vuelve a evaluarse normalmente")
+    void login_bloqueoYaExpirado_vuelveAEvaluarCredenciales() {
+        Usuario usuario = Usuario.builder().id(1L).correo("admin@funproeib.org")
+                .contrasenaHash("HASH").rol(RolUsuario.ADMIN).activo(true).emailVerificado(true).identidadVerificada(true)
+                .intentosFallidos(0).bloqueadoHasta(LocalDateTime.now().minusMinutes(1)).build();
+        LoginRequest req = new LoginRequest();
+        req.setCorreo("admin@funproeib.org");
+        req.setContrasena("clave1234");
+
+        when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
+        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+
+        service.login(req);
+
+        assertThat(usuario.getBloqueadoHasta()).isNull();
+        assertThat(usuario.getIntentosFallidos()).isZero();
+    }
+
+    @Test
+    @DisplayName("Login exitoso después de un intento fallido anterior resetea el contador")
+    void login_exitosoTrasIntentoFallido_reseteaContador() {
+        Usuario usuario = Usuario.builder().id(1L).correo("admin@funproeib.org")
+                .contrasenaHash("HASH").rol(RolUsuario.ADMIN).activo(true).emailVerificado(true).identidadVerificada(true)
+                .intentosFallidos(2).build();
+        LoginRequest req = new LoginRequest();
+        req.setCorreo("admin@funproeib.org");
+        req.setContrasena("clave1234");
+
+        when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
+        when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
+        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+
+        service.login(req);
+
+        assertThat(usuario.getIntentosFallidos()).isZero();
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
     @DisplayName("Verificar correo con token válido marca la cuenta como verificada")
     void verificarCorreo_tokenValido_marcaVerificado() {
         Usuario usuario = Usuario.builder().id(1L).correo("ana@correo.com")

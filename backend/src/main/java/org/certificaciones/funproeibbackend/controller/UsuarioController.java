@@ -6,6 +6,7 @@ import org.certificaciones.funproeibbackend.dto.CambiarPasswordObligatorioReques
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.LoginRequest;
 import org.certificaciones.funproeibbackend.dto.OlvidePasswordRequest;
+import org.certificaciones.funproeibbackend.dto.PageResponse;
 import org.certificaciones.funproeibbackend.dto.ReenviarVerificacionRequest;
 import org.certificaciones.funproeibbackend.dto.RestablecerPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioActualizarRequest;
@@ -74,6 +75,20 @@ public class UsuarioController {
     @GetMapping
     public ResponseEntity<List<UsuarioResponse>> listarTodos() {
         return ResponseEntity.ok(usuarioService.listarTodos());
+    }
+
+    // Distinto de listarTodos(): esta es la que usa la tabla de
+    // UsuariosAdminComponent, que filtra y pagina en la base de datos en vez
+    // de traer a todos los usuarios para filtrar en el navegador.
+    // listarTodos() sigue existiendo porque ListaNegraComponent necesita la
+    // lista completa para buscar a cualquiera.
+    @GetMapping("/pagina")
+    public ResponseEntity<PageResponse<UsuarioResponse>> listarPaginado(
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "20") int tamano,
+            @RequestParam(required = false) String busqueda,
+            @RequestParam(required = false) RolUsuario rol) {
+        return ResponseEntity.ok(usuarioService.listarPaginado(pagina, tamano, busqueda, rol));
     }
 
     // Distinto de /registro (autoregistro de POSTULANTE con carnet): esto es

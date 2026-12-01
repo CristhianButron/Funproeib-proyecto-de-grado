@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from './api.service';
-import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
+import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
 
 @Injectable({ providedIn: 'root' })
 export class UsuarioService {
@@ -29,6 +29,15 @@ export class UsuarioService {
 
   listarTodos(): Observable<UsuarioResponse[]> {
     return this.api.get<UsuarioResponse[]>('/usuarios');
+  }
+
+  // Distinta de listarTodos(): filtra y pagina en el backend en vez de traer
+  // a todos los usuarios para filtrar en el navegador (ver UsuariosAdminComponent).
+  listarPaginado(pagina: number, tamano: number, busqueda?: string, rol?: RolUsuario): Observable<PageResponse<UsuarioResponse>> {
+    const query = new URLSearchParams({ pagina: String(pagina), tamano: String(tamano) });
+    if (busqueda?.trim()) query.set('busqueda', busqueda.trim());
+    if (rol) query.set('rol', rol);
+    return this.api.get<PageResponse<UsuarioResponse>>(`/usuarios/pagina?${query.toString()}`);
   }
 
   // Distinto de registrar(): esto es para que un ADMIN cree una cuenta de
