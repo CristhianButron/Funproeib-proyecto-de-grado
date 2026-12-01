@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
@@ -66,6 +66,41 @@ import { ReqDocumentoResponse } from '../../core/models/documento.model';
       </div>
     </section>
 
+    <!-- Galería: imágenes de relleno hasta cargar fotos reales de la fundación (ver ngOnDestroy/slides) -->
+    <section class="relative overflow-hidden h-72 md:h-96">
+      @for (s of slides; track s.titulo; let i = $index) {
+        <div class="absolute inset-0 transition-opacity duration-700 bg-gradient-to-br flex items-center justify-center text-center px-6"
+          [class]="s.gradiente"
+          [class.opacity-100]="slideActual() === i" [class.opacity-0]="slideActual() !== i"
+          [class.pointer-events-none]="slideActual() !== i">
+          <div class="text-white max-w-xl">
+            <span class="material-symbols-outlined text-5xl opacity-80">{{ s.icono }}</span>
+            <h3 class="mt-3 text-2xl md:text-3xl font-extrabold">{{ s.titulo }}</h3>
+            <p class="mt-2 text-sm md:text-base text-white/85">{{ s.descripcion }}</p>
+          </div>
+        </div>
+      }
+
+      <button type="button" (click)="slideAnterior()" aria-label="Imagen anterior"
+        class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/25 hover:bg-black/40 text-white flex items-center justify-center transition-colors">
+        <span class="material-symbols-outlined">chevron_left</span>
+      </button>
+      <button type="button" (click)="slideSiguiente()" aria-label="Siguiente imagen"
+        class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/25 hover:bg-black/40 text-white flex items-center justify-center transition-colors">
+        <span class="material-symbols-outlined">chevron_right</span>
+      </button>
+
+      <div class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2">
+        @for (s of slides; track s.titulo; let i = $index) {
+          <button type="button" (click)="irASlide(i)" [attr.aria-label]="'Ir a la imagen ' + (i + 1)"
+            class="h-2 rounded-full transition-all"
+            [class.w-6]="slideActual() === i" [class.bg-white]="slideActual() === i"
+            [class.w-2]="slideActual() !== i" [class.bg-white/50]="slideActual() !== i">
+          </button>
+        }
+      </div>
+    </section>
+
     <!-- Características -->
     <section class="max-w-6xl mx-auto px-6 py-12 grid sm:grid-cols-3 gap-6">
       @for (f of caracteristicas; track f.titulo) {
@@ -97,11 +132,11 @@ import { ReqDocumentoResponse } from '../../core/models/documento.model';
         } @else {
           <div class="grid md:grid-cols-3 gap-6">
             @for (p of programasAbiertos(); track p.id) {
-              <a [routerLink]="['/programas', p.id]" class="group rounded-2xl border border-outline-variant overflow-hidden shadow-card hover:shadow-card-hover transition-shadow bg-white flex flex-col">
-                <div class="h-2 bg-gradient-to-r from-primary to-secondary"></div>
+              <a [routerLink]="['/programas', p.id]" class="group rounded-2xl border border-outline-variant overflow-hidden shadow-card hover:shadow-card-hover hover:border-primary/40 hover:-translate-y-1 transition-all duration-300 bg-white flex flex-col">
+                <div class="h-2 group-hover:h-3 bg-gradient-to-r from-primary to-secondary transition-all duration-300"></div>
                 <div class="p-6 flex-1 flex flex-col">
                   <span class="inline-flex items-center gap-1 text-xs font-bold text-secondary uppercase">
-                    <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+                    <span class="material-symbols-outlined text-[16px] group-hover:scale-110 transition-transform">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
                   </span>
                   <h3 class="font-bold text-on-surface text-lg mt-1 group-hover:text-primary transition-colors">{{ p.nombre }}</h3>
                   <div class="mt-4 space-y-3 text-sm text-on-surface-variant flex-1">
@@ -138,20 +173,23 @@ import { ReqDocumentoResponse } from '../../core/models/documento.model';
           <h2 class="text-3xl font-extrabold text-primary-dark">¿Tienes dudas?</h2>
           <p class="text-on-surface-variant mt-2">Escríbenos o llámanos, el equipo organizador te puede ayudar.</p>
         </div>
-        <div class="grid sm:grid-cols-3 gap-6 max-w-4xl mx-auto">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-5xl mx-auto">
           @for (c of contacto; track c.titulo) {
             <div class="bg-white rounded-2xl p-6 border border-outline-variant shadow-card text-center">
               <div class="w-12 h-12 mx-auto rounded-xl bg-primary-fixed text-primary flex items-center justify-center mb-4">
                 <span class="material-symbols-outlined">{{ c.icono }}</span>
               </div>
               <h3 class="font-bold text-on-surface">{{ c.titulo }}</h3>
-              <p class="text-on-surface-variant text-sm mt-1">{{ c.valor }}</p>
+              @for (l of c.lineas; track l.texto) {
+                @if (l.href) {
+                  <p class="text-sm mt-1"><a [href]="l.href" class="text-primary hover:underline">{{ l.texto }}</a></p>
+                } @else {
+                  <p class="text-on-surface-variant text-sm mt-1">{{ l.texto }}</p>
+                }
+              }
             </div>
           }
         </div>
-        <p class="text-center text-xs text-on-surface-variant mt-6">
-          (Datos de contacto de ejemplo: reemplázalos por los reales de FUNPROEIB ANDES antes de publicar.)
-        </p>
       </div>
     </section>
 
@@ -173,7 +211,7 @@ import { ReqDocumentoResponse } from '../../core/models/documento.model';
   </div>
   `,
 })
-export class LandingComponent implements OnInit {
+export class LandingComponent implements OnInit, OnDestroy {
   programas = signal<ProgramaResponse[]>([]);
   cargando = signal(true);
 
@@ -183,11 +221,33 @@ export class LandingComponent implements OnInit {
     { icono: 'workspace_premium', titulo: 'Evaluación transparente', texto: 'Tu postulación es evaluada con criterios estandarizados y públicos.' },
   ];
 
-  // TODO: reemplazar por los datos de contacto reales de Funproeib Andes.
-  contacto = [
-    { icono: 'mail', titulo: 'Correo', valor: 'contacto@funproeib.org' },
-    { icono: 'call', titulo: 'Teléfono', valor: '+591 4 XXXXXXX' },
-    { icono: 'location_on', titulo: 'Dirección', valor: 'Cochabamba, Bolivia' },
+  // Relleno hasta tener fotos reales de la fundación: reemplazar "gradiente"
+  // por una imagen de fondo (ver plantilla) cuando se carguen.
+  slides = [
+    { icono: 'diversity_3', titulo: 'Educación en contextos de multilingüismo', descripcion: 'Formación con pertinencia para comunidades lingüística y culturalmente diversas.', gradiente: 'from-primary to-primary-dark' },
+    { icono: 'auto_stories', titulo: 'Pertinencia intercultural', descripcion: 'Programas pensados desde y para la pluriculturalidad.', gradiente: 'from-secondary to-on-secondary-container' },
+    { icono: 'school', titulo: 'Programas para profesionales de la educación', descripcion: 'Diplomados, cursos y talleres de formación continua.', gradiente: 'from-tertiary to-tertiary-container' },
+    { icono: 'groups', titulo: 'Construyendo pluriculturalidad desde la formación', descripcion: 'Un espacio de encuentro para docentes y comunidades educativas.', gradiente: 'from-primary-dark to-secondary' },
+  ];
+  slideActual = signal(0);
+  private intervaloCarrusel?: ReturnType<typeof setInterval>;
+
+  contacto: { icono: string; titulo: string; lineas: { texto: string; href?: string }[] }[] = [
+    { icono: 'account_balance', titulo: 'FUNPROEIB ANDES', lineas: [
+      { texto: 'Fundación para la Educación en Contextos de Multilingüismo y Pluriculturalidad.' },
+    ] },
+    { icono: 'location_on', titulo: 'Dirección', lineas: [
+      { texto: 'Calle Néstor Morales N° 947' },
+      { texto: '(entre Av. Aniceto Arce y Av. Ramón Rivero – Zona Muyurina)' },
+      { texto: 'Edificio Jade 2° piso' },
+    ] },
+    { icono: 'mail', titulo: 'Correo electrónico', lineas: [
+      { texto: 'fundacion@funproeibandes.org', href: 'mailto:fundacion@funproeibandes.org' },
+    ] },
+    { icono: 'call', titulo: 'Teléfonos', lineas: [
+      { texto: '(591-4) 4530037', href: 'tel:+59144530037' },
+      { texto: '(591) 77940510', href: 'tel:+59177940510' },
+    ] },
   ];
 
   programasAbiertos = signal<ProgramaResponse[]>([]);
@@ -218,5 +278,23 @@ export class LandingComponent implements OnInit {
       },
       error: () => this.cargando.set(false),
     });
+
+    this.intervaloCarrusel = setInterval(() => this.slideSiguiente(), 6000);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.intervaloCarrusel);
+  }
+
+  slideSiguiente(): void {
+    this.slideActual.update(i => (i + 1) % this.slides.length);
+  }
+
+  slideAnterior(): void {
+    this.slideActual.update(i => (i - 1 + this.slides.length) % this.slides.length);
+  }
+
+  irASlide(i: number): void {
+    this.slideActual.set(i);
   }
 }
