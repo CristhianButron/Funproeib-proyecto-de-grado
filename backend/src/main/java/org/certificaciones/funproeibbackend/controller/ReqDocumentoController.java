@@ -23,6 +23,17 @@ public class ReqDocumentoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(reqDocumentoService.crear(request));
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<ReqDocumentoResponse> actualizar(@PathVariable Long id, @Valid @RequestBody ReqDocumentoRequest request) {
+        return ResponseEntity.ok(reqDocumentoService.actualizar(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        reqDocumentoService.eliminar(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/programa/{idPrograma}")
     public ResponseEntity<List<ReqDocumentoResponse>> listarPorPrograma(@PathVariable Long idPrograma) {
         return ResponseEntity.ok(reqDocumentoService.listarPorPrograma(idPrograma));

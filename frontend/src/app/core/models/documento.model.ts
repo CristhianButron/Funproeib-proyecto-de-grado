@@ -33,6 +33,9 @@ export interface DocumentoResponse {
   idReqDocumento: number;
   nombreReqDocumento: string;
   rutaArchivo: string;
+  // Nombre original del archivo (sin el UUID interno); viene undefined para
+  // documentos de tipo ENLACE. Sirve para forzar la descarga con ese nombre.
+  nombreArchivo?: string;
   tipo: TipoDocumento;
   fechaCarga: string;
   verificado: boolean;

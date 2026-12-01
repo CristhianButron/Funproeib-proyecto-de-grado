@@ -48,4 +48,10 @@ public class CriterioEvaluacionController {
     public ResponseEntity<CriterioEvaluacionResponse> cambiarActivo(@PathVariable Long id, @RequestParam boolean activo) {
         return ResponseEntity.ok(criterioService.cambiarActivo(id, activo));
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        criterioService.eliminar(id);
+        return ResponseEntity.noContent().build();
+    }
 }

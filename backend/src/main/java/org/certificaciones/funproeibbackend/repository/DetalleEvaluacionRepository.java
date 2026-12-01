@@ -8,4 +8,6 @@ import java.util.List;
 public interface DetalleEvaluacionRepository extends JpaRepository<DetalleEvaluacion, Long> {
 
     List<DetalleEvaluacion> findByEvaluacionId(Long idEvaluacion);
+
+    boolean existsByCriterioId(Long idCriterio);
 }

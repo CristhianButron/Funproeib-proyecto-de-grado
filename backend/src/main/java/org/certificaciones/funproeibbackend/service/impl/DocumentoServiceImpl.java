@@ -167,13 +167,19 @@ public class DocumentoServiceImpl implements DocumentoService {
             throw new BusinessException("Este documento no tiene un archivo para descargar; es un enlace");
         }
 
-        int separador = documento.getRutaArchivo().indexOf("__");
-        String nombreOriginal = separador >= 0
-                ? documento.getRutaArchivo().substring(separador + 2)
-                : documento.getRutaArchivo();
-
-        return ArchivoUtil.resolverDescargable(uploadsDir, documento.getRutaArchivo(), nombreOriginal,
+        return ArchivoUtil.resolverDescargable(uploadsDir, documento.getRutaArchivo(), nombreOriginalDe(documento),
                 "El archivo ya no está disponible en el servidor", "No se pudo leer el archivo");
+    }
+
+    // El nombre guardado en disco es "<uuid>__<nombre-original-sanitizado>"
+    // (ver subirArchivo); esto recupera la parte legible para mostrarla o
+    // para forzar la descarga con ese nombre en vez del UUID interno.
+    private String nombreOriginalDe(Documento documento) {
+        if (documento.getTipo() == TipoDocumento.ENLACE || documento.getRutaArchivo() == null) {
+            return null;
+        }
+        int separador = documento.getRutaArchivo().indexOf("__");
+        return separador >= 0 ? documento.getRutaArchivo().substring(separador + 2) : documento.getRutaArchivo();
     }
 
     @Override
@@ -261,6 +267,7 @@ public class DocumentoServiceImpl implements DocumentoService {
                 .idReqDocumento(d.getReqDocumento().getId())
                 .nombreReqDocumento(d.getReqDocumento().getNombreDocumento())
                 .rutaArchivo(d.getRutaArchivo())
+                .nombreArchivo(nombreOriginalDe(d))
                 .tipo(d.getTipo())
                 .fechaCarga(d.getFechaCarga())
                 .verificado(d.getVerificado())
