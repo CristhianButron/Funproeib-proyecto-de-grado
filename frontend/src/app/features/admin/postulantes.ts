@@ -6,7 +6,7 @@ import { PostulacionService } from '../../core/services/postulacion.service';
 import { SelectBuscableComponent } from '../../core/components/select-buscable.component';
 import { ProgramaResponse } from '../../core/models/programa.model';
 import { PostulacionResponse } from '../../core/models/postulacion.model';
-import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion } from '../../core/utils/estado-colores';
+import { badgePostulacion, badgePrograma, colorBordePostulacion, colorTextoPostulacion } from '../../core/utils/estado-colores';
 
 @Component({
   selector: 'app-postulantes',
@@ -33,11 +33,44 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion } from '
     </div>
 
     @if (!programaSel) {
-      <div class="text-center py-20 bg-white rounded-xl border border-outline-variant text-on-surface-variant">
-        <span class="material-symbols-outlined text-5xl text-outline-variant">group</span>
-        <p class="mt-3 font-semibold text-on-surface">Selecciona un programa para ver a sus postulantes</p>
-        <p class="text-sm mt-1">Usa el filtro de arriba para elegir una convocatoria.</p>
-      </div>
+      @if (programasConPostulantes().length > 0) {
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-primary">
+            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Programas con postulantes</p>
+            <p class="text-2xl font-extrabold text-primary">{{ programasConPostulantes().length }}</p>
+          </div>
+          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-secondary">
+            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Total de postulantes</p>
+            <p class="text-2xl font-extrabold text-secondary">{{ totalPostulantesGlobal() }}</p>
+          </div>
+        </div>
+
+        <p class="text-sm font-bold text-on-surface-variant uppercase tracking-wide mb-3">Elige una convocatoria</p>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          @for (p of programasConPostulantes(); track p.id) {
+            <button type="button" (click)="onProgramaChange(p.id)"
+              class="text-left bg-white rounded-xl shadow-card hover:shadow-card-hover transition-shadow border border-outline-variant p-5">
+              <div class="flex items-center justify-between mb-2">
+                <span class="inline-flex items-center gap-1 text-xs font-bold uppercase text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold" [class]="badgeEstado(p.estado)">{{ p.estado }}</span>
+              </div>
+              <h3 class="font-bold text-on-surface leading-tight">{{ p.nombre }}</h3>
+              @if (p.edicion) { <p class="text-xs text-on-surface-variant mt-0.5">Edición {{ p.edicion }}</p> }
+              <p class="text-xs text-on-surface-variant mt-2 flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px]">how_to_reg</span> {{ p.totalPostulantes }} postulante{{ p.totalPostulantes === 1 ? '' : 's' }}
+              </p>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="text-center py-20 bg-white rounded-xl border border-outline-variant text-on-surface-variant">
+          <span class="material-symbols-outlined text-5xl text-outline-variant">group</span>
+          <p class="mt-3 font-semibold text-on-surface">Todavía no hay postulantes</p>
+          <p class="text-sm mt-1">Cuando alguien postule a un programa, aparecerá acá para revisar su postulación.</p>
+        </div>
+      }
     } @else {
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         @for (e of resumenEstados(); track e.estado) {
@@ -116,6 +149,18 @@ export class PostulantesComponent implements OnInit {
     return estados.map(estado => ({ estado, cantidad: lista.filter(p => p.estado === estado).length }));
   });
 
+  // Mientras no se eligió programa (ver plantilla): accesos directos a las
+  // convocatorias que ya tienen postulantes, en vez de una pantalla vacía.
+  programasConPostulantes = computed(() =>
+    this.programas()
+      .filter(p => p.totalPostulantes > 0)
+      .sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))
+  );
+
+  totalPostulantesGlobal = computed(() =>
+    this.programasConPostulantes().reduce((suma, p) => suma + p.totalPostulantes, 0)
+  );
+
   constructor(
     private programaService: ProgramaService,
     private postulacionService: PostulacionService,
@@ -150,6 +195,12 @@ export class PostulantesComponent implements OnInit {
   }
 
   badge = badgePostulacion;
+  badgeEstado = badgePrograma;
   colorBorde = colorBordePostulacion;
   colorTexto = colorTextoPostulacion;
+
+  iconoTipo(tipo: string): string {
+    const map: Record<string, string> = { DIPLOMADO: 'school', CURSO: 'menu_book', TALLER: 'construction' };
+    return map[tipo] ?? 'school';
+  }
 }
