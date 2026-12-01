@@ -74,8 +74,10 @@ import { ReqDocumentoResponse } from '../../core/models/documento.model';
           [class.opacity-100]="slideActual() === i" [class.opacity-0]="slideActual() !== i"
           [class.pointer-events-none]="slideActual() !== i">
           <div class="text-white max-w-xl">
-            <span class="material-symbols-outlined text-5xl opacity-80">{{ s.icono }}</span>
-            <h3 class="mt-3 text-2xl md:text-3xl font-extrabold">{{ s.titulo }}</h3>
+            <div class="mx-auto w-20 h-20 md:w-24 md:h-24 rounded-2xl bg-white shadow-lg flex items-center justify-center p-2">
+              <img [src]="s.imagen" alt="FUNPROEIB ANDES" class="w-full h-full object-contain" />
+            </div>
+            <h3 class="mt-4 text-2xl md:text-3xl font-extrabold">{{ s.titulo }}</h3>
             <p class="mt-2 text-sm md:text-base text-white/85">{{ s.descripcion }}</p>
           </div>
         </div>
@@ -223,11 +225,13 @@ export class LandingComponent implements OnInit, OnDestroy {
 
   // Relleno hasta tener fotos reales de la fundación: reemplazar "gradiente"
   // por una imagen de fondo (ver plantilla) cuando se carguen.
+  // "imagen" usa el logo en los 4 slides como relleno; cuando lleguen las
+  // fotos reales de la fundación, basta con cambiar esta ruta por cada una.
   slides = [
-    { icono: 'diversity_3', titulo: 'Educación en contextos de multilingüismo', descripcion: 'Formación con pertinencia para comunidades lingüística y culturalmente diversas.', gradiente: 'from-primary to-primary-dark' },
-    { icono: 'auto_stories', titulo: 'Pertinencia intercultural', descripcion: 'Programas pensados desde y para la pluriculturalidad.', gradiente: 'from-secondary to-on-secondary-container' },
-    { icono: 'school', titulo: 'Programas para profesionales de la educación', descripcion: 'Diplomados, cursos y talleres de formación continua.', gradiente: 'from-tertiary to-tertiary-container' },
-    { icono: 'groups', titulo: 'Construyendo pluriculturalidad desde la formación', descripcion: 'Un espacio de encuentro para docentes y comunidades educativas.', gradiente: 'from-primary-dark to-secondary' },
+    { imagen: 'logo-funproeib.png', titulo: 'Educación en contextos de multilingüismo', descripcion: 'Formación con pertinencia para comunidades lingüística y culturalmente diversas.', gradiente: 'from-primary to-primary-dark' },
+    { imagen: 'logo-funproeib.png', titulo: 'Pertinencia intercultural', descripcion: 'Programas pensados desde y para la pluriculturalidad.', gradiente: 'from-secondary to-on-secondary-container' },
+    { imagen: 'logo-funproeib.png', titulo: 'Programas para profesionales de la educación', descripcion: 'Diplomados, cursos y talleres de formación continua.', gradiente: 'from-tertiary to-tertiary-container' },
+    { imagen: 'logo-funproeib.png', titulo: 'Construyendo pluriculturalidad desde la formación', descripcion: 'Un espacio de encuentro para docentes y comunidades educativas.', gradiente: 'from-primary-dark to-secondary' },
   ];
   slideActual = signal(0);
   private intervaloCarrusel?: ReturnType<typeof setInterval>;
