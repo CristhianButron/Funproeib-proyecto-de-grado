@@ -6,6 +6,7 @@ import org.certificaciones.funproeibbackend.exception.BusinessException;
 import org.certificaciones.funproeibbackend.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.model.CriterioEvaluacion;
 import org.certificaciones.funproeibbackend.repository.CriterioEvaluacionRepository;
+import org.certificaciones.funproeibbackend.repository.DetalleEvaluacionRepository;
 import org.certificaciones.funproeibbackend.service.CriterioEvaluacionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.util.List;
 public class CriterioEvaluacionServiceImpl implements CriterioEvaluacionService {
 
     private final CriterioEvaluacionRepository criterioRepository;
+    private final DetalleEvaluacionRepository detalleEvaluacionRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -85,6 +87,24 @@ public class CriterioEvaluacionServiceImpl implements CriterioEvaluacionService 
         criterio.setActivo(activo);
         criterioRepository.save(criterio);
         return mapToResponse(criterio);
+    }
+
+    // A diferencia de cambiarActivo(false) (ocultarlo de las evaluaciones
+    // nuevas, sin tocar el historial), esto lo borra del todo: solo tiene
+    // sentido para un criterio creado por error que nunca se usó para
+    // calificar a nadie. Si ya tiene evaluaciones, borrarlo dejaría esos
+    // DetalleEvaluacion históricos sin saber a qué criterio correspondían.
+    @Override
+    @Transactional
+    public void eliminar(Long id) {
+        CriterioEvaluacion criterio = buscarCriterio(id);
+        if (detalleEvaluacionRepository.existsByCriterioId(id)) {
+            throw new BusinessException("No se puede eliminar: ya se usó en evaluaciones registradas. Desactívalo en su lugar.");
+        }
+        if (Boolean.TRUE.equals(criterio.getActivo()) && criterioRepository.countByActivoTrue() <= 1) {
+            throw new BusinessException("Debe haber al menos un criterio de evaluación activo");
+        }
+        criterioRepository.delete(criterio);
     }
 
     private CriterioEvaluacion buscarCriterio(Long id) {

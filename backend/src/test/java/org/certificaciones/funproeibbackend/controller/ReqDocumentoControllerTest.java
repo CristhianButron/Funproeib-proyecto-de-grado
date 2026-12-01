@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -47,6 +48,33 @@ class ReqDocumentoControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.nombreDocumento").value("CI"));
+    }
+
+    @Test
+    @DisplayName("PUT /api/req-documentos/{id} actualiza y devuelve 200")
+    void actualizar_devuelve200() throws Exception {
+        when(reqDocumentoService.actualizar(eq(1L), any())).thenReturn(
+                ReqDocumentoResponse.builder().id(1L).idPrograma(2L).nombreDocumento("Cédula").build());
+
+        ReqDocumentoRequest request = new ReqDocumentoRequest();
+        request.setIdPrograma(2L);
+        request.setNombreDocumento("Cédula");
+        request.setTipoPermitido(TipoDocumento.PNG);
+
+        mockMvc.perform(put("/api/req-documentos/1")
+                        .contentType("application/json")
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombreDocumento").value("Cédula"));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/req-documentos/{id} elimina y responde 204")
+    void eliminar_devuelve204() throws Exception {
+        mockMvc.perform(delete("/api/req-documentos/1"))
+                .andExpect(status().isNoContent());
+
+        verify(reqDocumentoService).eliminar(1L);
     }
 
     @Test

@@ -85,6 +85,15 @@ class CriterioEvaluacionControllerTest {
     }
 
     @Test
+    @DisplayName("DELETE /api/criterios/{id} elimina y responde 204")
+    void eliminar_devuelve204() throws Exception {
+        mockMvc.perform(delete("/api/criterios/1"))
+                .andExpect(status().isNoContent());
+
+        verify(criterioService).eliminar(1L);
+    }
+
+    @Test
     @DisplayName("PATCH /api/criterios/{id}/activo cambia el estado activo")
     void cambiarActivo_devuelve200() throws Exception {
         when(criterioService.cambiarActivo(1L, false)).thenReturn(

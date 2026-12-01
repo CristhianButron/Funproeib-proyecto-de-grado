@@ -14,4 +14,15 @@ export class ReqDocumentoService {
   crear(request: ReqDocumentoRequest): Observable<ReqDocumentoResponse> {
     return this.api.post<ReqDocumentoResponse>('/req-documentos', request);
   }
+
+  actualizar(id: number, request: ReqDocumentoRequest): Observable<ReqDocumentoResponse> {
+    return this.api.put<ReqDocumentoResponse>(`/req-documentos/${id}`, request);
+  }
+
+  // El backend rechaza esto si el requisito ya tiene documentos subidos por
+  // algún postulante (ver ReqDocumentoServiceImpl.eliminar): en ese caso solo
+  // queda editarlo.
+  eliminar(id: number): Observable<void> {
+    return this.api.delete<void>(`/req-documentos/${id}`);
+  }
 }

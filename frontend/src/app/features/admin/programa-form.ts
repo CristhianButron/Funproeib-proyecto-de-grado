@@ -175,11 +175,39 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
             <div class="space-y-2 my-6 max-w-2xl">
               @for (r of requisitos(); track r.id) {
                 <div class="rounded-xl border border-outline-variant px-5 py-3">
-                  <div class="flex items-center gap-2">
-                    <p class="font-semibold text-sm text-on-surface">{{ r.nombreDocumento }}</p>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-bold" [class]="r.obligatorio ? 'bg-error-container text-on-error-container' : 'bg-surface-high text-on-surface-variant'">{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
-                  </div>
-                  <p class="text-xs text-on-surface-variant mt-1">{{ r.descripcion }} · {{ labelTipoPermitido(r.tipoPermitido) }}</p>
+                  @if (editandoReqId() === r.id) {
+                    <input [(ngModel)]="edicionReq.nombreDocumento" class="campo mb-2" placeholder="Nombre del documento" />
+                    <input [(ngModel)]="edicionReq.descripcion" class="campo mb-2" placeholder="Descripción (opcional)" />
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                      <select [(ngModel)]="edicionReq.tipoPermitido" class="campo">
+                        <option value="PDF">Archivo PDF</option>
+                        <option value="WORD">Archivo Word</option>
+                        <option value="PNG">Imagen PNG</option>
+                        <option value="ENLACE">Enlace</option>
+                      </select>
+                      <select [(ngModel)]="edicionReq.obligatorio" class="campo"><option [ngValue]="true">Obligatorio</option><option [ngValue]="false">Opcional</option></select>
+                    </div>
+                    <div class="flex gap-2">
+                      <button (click)="guardarEdicionReq(r)" [disabled]="guardandoReq()" class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-dark transition-colors">Guardar</button>
+                      <button (click)="cancelarEdicionReq()" class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-high text-xs font-semibold">Cancelar</button>
+                    </div>
+                  } @else {
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                          <p class="font-semibold text-sm text-on-surface">{{ r.nombreDocumento }}</p>
+                          <span class="px-2 py-0.5 rounded-full text-xs font-bold" [class]="r.obligatorio ? 'bg-error-container text-on-error-container' : 'bg-surface-high text-on-surface-variant'">{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
+                        </div>
+                        <p class="text-xs text-on-surface-variant mt-1">{{ r.descripcion }} · {{ labelTipoPermitido(r.tipoPermitido) }}</p>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button (click)="iniciarEdicionReq(r)" class="px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary-fixed text-xs font-semibold transition-colors">Editar</button>
+                        <button (click)="eliminarReq(r)" class="p-1.5 rounded-lg text-error hover:bg-error-container transition-colors" title="Eliminar requisito" aria-label="Eliminar requisito">
+                          <span class="material-symbols-outlined text-[18px]">delete</span>
+                        </button>
+                      </div>
+                    </div>
+                  }
                 </div>
               } @empty { <p class="text-sm text-on-surface-variant italic">Sin requisitos aún.</p> }
             </div>
@@ -263,6 +291,9 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
                         } @else {
                           <button (click)="activarCriterio(c)" class="px-2.5 py-1.5 rounded-lg text-secondary hover:bg-secondary-light text-xs font-semibold transition-colors">Reactivar</button>
                         }
+                        <button (click)="eliminarCriterio(c)" class="p-1.5 rounded-lg text-error hover:bg-error-container transition-colors" title="Eliminar criterio" aria-label="Eliminar criterio">
+                          <span class="material-symbols-outlined text-[18px]">delete</span>
+                        </button>
                       </div>
                     </div>
                   }
@@ -344,6 +375,10 @@ export class ProgramaFormComponent implements OnInit {
 
   nuevoReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean } =
     { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true };
+  editandoReqId = signal<number | null>(null);
+  edicionReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean } =
+    { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true };
+  guardandoReq = signal(false);
   nuevaPregunta = '';
 
   nombreInvalido = signal(false);
@@ -506,6 +541,44 @@ export class ProgramaFormComponent implements OnInit {
     });
   }
 
+  iniciarEdicionReq(r: ReqDocumentoResponse): void {
+    this.editandoReqId.set(r.id);
+    this.edicionReq = { nombreDocumento: r.nombreDocumento, descripcion: r.descripcion ?? '', tipoPermitido: r.tipoPermitido, obligatorio: r.obligatorio };
+  }
+
+  cancelarEdicionReq(): void {
+    this.editandoReqId.set(null);
+  }
+
+  guardarEdicionReq(r: ReqDocumentoResponse): void {
+    if (!this.edicionReq.nombreDocumento.trim()) { this.notificar('El nombre no puede quedar vacío', true); return; }
+    this.guardandoReq.set(true);
+    this.reqDocService.actualizar(r.id, { idPrograma: r.idPrograma, ...this.edicionReq }).subscribe({
+      next: (actualizado) => {
+        this.guardandoReq.set(false);
+        this.requisitos.update(l => l.map(x => x.id === actualizado.id ? actualizado : x));
+        this.editandoReqId.set(null);
+        this.notificar('Requisito actualizado', false);
+      },
+      error: (err) => { this.guardandoReq.set(false); this.notificar(err.error?.mensaje || 'Error al actualizar el requisito', true); },
+    });
+  }
+
+  async eliminarReq(r: ReqDocumentoResponse): Promise<void> {
+    const confirmado = await this.confirmDialog.confirmar({
+      titulo: 'Eliminar requisito',
+      mensaje: `¿Eliminar el requisito "${r.nombreDocumento}"?`,
+      textoConfirmar: 'Eliminar',
+      peligroso: true,
+    });
+    if (!confirmado) return;
+
+    this.reqDocService.eliminar(r.id).subscribe({
+      next: () => { this.requisitos.update(l => l.filter(x => x.id !== r.id)); this.notificar('Requisito eliminado', false); },
+      error: (err) => this.notificar(err.error?.mensaje || 'No se pudo eliminar el requisito', true),
+    });
+  }
+
   agregarPregunta(): void {
     const idPrograma = this.idPrograma();
     if (!idPrograma || !this.nuevaPregunta.trim()) return;
@@ -591,6 +664,27 @@ export class ProgramaFormComponent implements OnInit {
         this.notificar(`Criterio reactivado. Ahora cada criterio activo vale ${this.valorPorCriterio()} puntos.`, false);
       },
       error: (err) => this.notificar(err.error?.mensaje || 'Error al reactivar el criterio', true),
+    });
+  }
+
+  // A diferencia de desactivarCriterio (lo oculta de evaluaciones nuevas sin
+  // tocar el historial), esto lo borra del todo: el backend lo rechaza si ya
+  // se usó en alguna evaluación (ver CriterioEvaluacionServiceImpl.eliminar).
+  async eliminarCriterio(c: CriterioEvaluacionResponse): Promise<void> {
+    const confirmado = await this.confirmDialog.confirmar({
+      titulo: 'Eliminar criterio',
+      mensaje: `¿Eliminar el criterio "${c.nombreCriterio}"? Solo se puede si nunca se usó para calificar a nadie.`,
+      textoConfirmar: 'Eliminar',
+      peligroso: true,
+    });
+    if (!confirmado) return;
+
+    this.criterioService.eliminar(c.id).subscribe({
+      next: () => {
+        this.criterios.update(l => l.filter(x => x.id !== c.id));
+        this.notificar(`Criterio eliminado. Ahora cada criterio activo vale ${this.valorPorCriterio()} puntos.`, false);
+      },
+      error: (err) => this.notificar(err.error?.mensaje || 'No se pudo eliminar el criterio', true),
     });
   }
 

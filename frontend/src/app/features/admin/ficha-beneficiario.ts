@@ -13,6 +13,7 @@ import { DocumentoResponse } from '../../core/models/documento.model';
 import { UsuarioResponse } from '../../core/models/usuario.model';
 import { ProgramaResponse } from '../../core/models/programa.model';
 import { badgeAprovechamiento } from '../../core/utils/estado-colores';
+import { descargarBlob } from '../../core/utils/descargar-archivo';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
@@ -100,6 +101,11 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                     <button type="button" (click)="verDocumento(d)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
                       <span class="material-symbols-outlined text-[16px]">visibility</span> Ver
                     </button>
+                    @if (d.tipo !== 'ENLACE') {
+                      <button type="button" (click)="descargarDocumento(d)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+                        <span class="material-symbols-outlined text-[16px]">download</span> Descargar
+                      </button>
+                    }
                     @if (d.verificado) {
                       <span class="px-3 py-1 rounded-full text-xs font-bold bg-secondary-light text-on-secondary-container flex items-center gap-1">
                         <span class="material-symbols-outlined text-[16px]">verified</span> Verificado
@@ -233,7 +239,16 @@ export class FichaBeneficiarioComponent implements OnInit {
         window.open(url, '_blank', 'noopener');
         setTimeout(() => URL.revokeObjectURL(url), 60000);
       },
-      error: () => this.notificar('No se pudo abrir el archivo.', true),
+      error: () => this.notificar('No se pudo abrir el archivo.', true)
+    });
+  }
+
+  // A diferencia de "Ver" (abre el archivo en una pestaña nueva), esto
+  // fuerza la descarga con el nombre original del archivo.
+  descargarDocumento(d: DocumentoResponse): void {
+    this.documentoService.obtenerArchivo(d.id).subscribe({
+      next: (blob) => descargarBlob(blob, d.nombreArchivo ?? d.nombreReqDocumento),
+      error: () => this.notificar('No se pudo descargar el archivo.', true),
     });
   }
 

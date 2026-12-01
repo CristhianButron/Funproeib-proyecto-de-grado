@@ -11,4 +11,5 @@ public interface CriterioEvaluacionService {
     CriterioEvaluacionResponse crear(CriterioEvaluacionRequest request);
     CriterioEvaluacionResponse actualizar(Long id, CriterioEvaluacionRequest request);
     CriterioEvaluacionResponse cambiarActivo(Long id, boolean activo);
+    void eliminar(Long id);
 }

@@ -2,9 +2,11 @@ package org.certificaciones.funproeibbackend.service.impl;
 
 import org.certificaciones.funproeibbackend.dto.ReqDocumentoRequest;
 import org.certificaciones.funproeibbackend.dto.ReqDocumentoResponse;
+import org.certificaciones.funproeibbackend.exception.BusinessException;
 import org.certificaciones.funproeibbackend.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.model.Programa;
 import org.certificaciones.funproeibbackend.model.ReqDocumento;
+import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.ReqDocumentoRepository;
 import org.certificaciones.funproeibbackend.service.ReqDocumentoService;
@@ -20,6 +22,7 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
 
     private final ReqDocumentoRepository reqDocumentoRepository;
     private final ProgramaRepository programaRepository;
+    private final DocumentoRepository documentoRepository;
 
     @Override
     @Transactional
@@ -39,11 +42,40 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
     }
 
     @Override
+    @Transactional
+    public ReqDocumentoResponse actualizar(Long id, ReqDocumentoRequest request) {
+        ReqDocumento reqDocumento = buscarReqDocumento(id);
+        reqDocumento.setNombreDocumento(request.getNombreDocumento());
+        reqDocumento.setDescripcion(request.getDescripcion());
+        reqDocumento.setObligatorio(request.getObligatorio());
+        reqDocumento.setTipoPermitido(request.getTipoPermitido());
+        return mapToResponse(reqDocumentoRepository.save(reqDocumento));
+    }
+
+    // No se puede eliminar un requisito que ya tiene documentos subidos: se
+    // perderían los archivos de postulantes que ya cumplieron. En ese caso
+    // solo queda editarlo (p. ej. corregir el nombre o el tipo permitido).
+    @Override
+    @Transactional
+    public void eliminar(Long id) {
+        ReqDocumento reqDocumento = buscarReqDocumento(id);
+        if (documentoRepository.existsByReqDocumentoId(id)) {
+            throw new BusinessException("No se puede eliminar: ya hay postulantes que subieron este documento. Puedes editarlo en su lugar.");
+        }
+        reqDocumentoRepository.delete(reqDocumento);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<ReqDocumentoResponse> listarPorPrograma(Long idPrograma) {
         return reqDocumentoRepository.findByProgramaId(idPrograma).stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    private ReqDocumento buscarReqDocumento(Long id) {
+        return reqDocumentoRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Requisito de documento no encontrado con id: " + id));
     }
 
     private ReqDocumentoResponse mapToResponse(ReqDocumento r) {

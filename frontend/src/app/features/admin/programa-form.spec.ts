@@ -2,18 +2,23 @@ import { of, throwError } from 'rxjs';
 import { ProgramaFormComponent } from './programa-form';
 import { ToastService } from '../../core/services/toast.service';
 import { CriterioEvaluacionResponse } from '../../core/models/evaluacion.model';
+import { ReqDocumentoResponse } from '../../core/models/documento.model';
 
 function criterio(id: number, orden: number, nombreCriterio: string, activo = true): CriterioEvaluacionResponse {
   return { id, orden, nombreCriterio, descripcion: '', activo };
 }
 
+function requisito(id: number, nombreDocumento: string): ReqDocumentoResponse {
+  return { id, idPrograma: 9, nombrePrograma: 'Diplomado EIB', nombreDocumento, descripcion: '', obligatorio: true, tipoPermitido: 'PDF' };
+}
+
 describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
   let component: ProgramaFormComponent;
   let criterioServiceFake: any;
+  let reqDocServiceFake: any;
   const routeFake = { snapshot: { paramMap: { get: () => null } } };
   const routerFake = { navigate: vi.fn() };
   const programaServiceFake = {};
-  const reqDocServiceFake = {};
   const preguntaServiceFake = {};
   const confirmDialogFake = { confirmar: vi.fn() };
 
@@ -27,10 +32,17 @@ describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
       crear: vi.fn(),
       actualizar: vi.fn(),
       cambiarActivo: vi.fn(),
+      eliminar: vi.fn(),
+    };
+    reqDocServiceFake = {
+      listarPorPrograma: vi.fn(() => of([])),
+      crear: vi.fn(),
+      actualizar: vi.fn(),
+      eliminar: vi.fn(),
     };
     component = new ProgramaFormComponent(
       routeFake as any, routerFake as any,
-      programaServiceFake as any, criterioServiceFake, reqDocServiceFake as any, preguntaServiceFake as any,
+      programaServiceFake as any, criterioServiceFake, reqDocServiceFake, preguntaServiceFake as any,
       confirmDialogFake as any, new ToastService(),
     );
     component.ngOnInit();
@@ -120,5 +132,115 @@ describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
     component.activarCriterio(datos[5]);
     expect(criterioServiceFake.cambiarActivo).toHaveBeenCalledWith(datos[5].id, true);
     expect(component.criterios().find(x => x.id === datos[5].id)?.activo).toBe(true);
+  });
+
+  it('eliminarCriterio borra el criterio de la lista si se confirma', async () => {
+    confirmDialogFake.confirmar.mockResolvedValue(true);
+    criterioServiceFake.eliminar.mockReturnValue(of(undefined));
+    const c = component.criterios()[0];
+
+    await component.eliminarCriterio(c);
+
+    expect(criterioServiceFake.eliminar).toHaveBeenCalledWith(c.id);
+    expect(component.criterios().find(x => x.id === c.id)).toBeUndefined();
+  });
+
+  it('eliminarCriterio no hace nada si no se confirma', async () => {
+    confirmDialogFake.confirmar.mockResolvedValue(false);
+    const c = component.criterios()[0];
+
+    await component.eliminarCriterio(c);
+
+    expect(criterioServiceFake.eliminar).not.toHaveBeenCalled();
+  });
+
+  it('eliminarCriterio muestra el error del backend sin modificar la lista si ya se usó', async () => {
+    confirmDialogFake.confirmar.mockResolvedValue(true);
+    criterioServiceFake.eliminar.mockReturnValue(throwError(() => ({ error: { mensaje: 'No se puede eliminar: ya se usó en evaluaciones registradas. Desactívalo en su lugar.' } })));
+    const c = component.criterios()[0];
+
+    await component.eliminarCriterio(c);
+
+    expect(component.mensaje()).toBe('No se puede eliminar: ya se usó en evaluaciones registradas. Desactívalo en su lugar.');
+    expect(component.criterios().find(x => x.id === c.id)).toBeDefined();
+  });
+});
+
+describe('ProgramaFormComponent - CRUD de requisitos de documentos', () => {
+  let component: ProgramaFormComponent;
+  let reqDocServiceFake: any;
+  const routeFake = { snapshot: { paramMap: { get: () => null } } };
+  const routerFake = { navigate: vi.fn() };
+  const programaServiceFake = {};
+  const criterioServiceFake = { listarTodos: vi.fn(() => of([])) };
+  const preguntaServiceFake = {};
+  const confirmDialogFake = { confirmar: vi.fn() };
+
+  beforeEach(() => {
+    reqDocServiceFake = {
+      listarPorPrograma: vi.fn(() => of([])),
+      crear: vi.fn(),
+      actualizar: vi.fn(),
+      eliminar: vi.fn(),
+    };
+    component = new ProgramaFormComponent(
+      routeFake as any, routerFake as any,
+      programaServiceFake as any, criterioServiceFake as any, reqDocServiceFake, preguntaServiceFake as any,
+      confirmDialogFake as any, new ToastService(),
+    );
+    component.ngOnInit();
+    component.requisitos.set([requisito(1, 'Hoja de vida'), requisito(2, 'Carta de motivación')]);
+  });
+
+  it('iniciarEdicionReq precarga el formulario y cancelarEdicionReq lo cierra', () => {
+    const r = component.requisitos()[0];
+    component.iniciarEdicionReq(r);
+    expect(component.editandoReqId()).toBe(r.id);
+    expect(component.edicionReq.nombreDocumento).toBe(r.nombreDocumento);
+    component.cancelarEdicionReq();
+    expect(component.editandoReqId()).toBeNull();
+  });
+
+  it('guardarEdicionReq actualiza el requisito en la lista', () => {
+    const r = component.requisitos()[0];
+    const actualizado = { ...r, nombreDocumento: 'Cédula de identidad' };
+    reqDocServiceFake.actualizar.mockReturnValue(of(actualizado));
+    component.iniciarEdicionReq(r);
+    component.edicionReq.nombreDocumento = 'Cédula de identidad';
+    component.guardarEdicionReq(r);
+    expect(reqDocServiceFake.actualizar).toHaveBeenCalledWith(r.id, { idPrograma: r.idPrograma, ...component.edicionReq });
+    expect(component.requisitos().find(x => x.id === r.id)?.nombreDocumento).toBe('Cédula de identidad');
+    expect(component.editandoReqId()).toBeNull();
+  });
+
+  it('eliminarReq quita el requisito de la lista si se confirma', async () => {
+    confirmDialogFake.confirmar.mockResolvedValue(true);
+    reqDocServiceFake.eliminar.mockReturnValue(of(undefined));
+    const r = component.requisitos()[0];
+
+    await component.eliminarReq(r);
+
+    expect(reqDocServiceFake.eliminar).toHaveBeenCalledWith(r.id);
+    expect(component.requisitos().find(x => x.id === r.id)).toBeUndefined();
+  });
+
+  it('eliminarReq no hace nada si no se confirma', async () => {
+    confirmDialogFake.confirmar.mockResolvedValue(false);
+    const r = component.requisitos()[0];
+
+    await component.eliminarReq(r);
+
+    expect(reqDocServiceFake.eliminar).not.toHaveBeenCalled();
+  });
+
+  it('eliminarReq muestra el error del backend sin modificar la lista si ya tiene documentos subidos', async () => {
+    confirmDialogFake.confirmar.mockResolvedValue(true);
+    reqDocServiceFake.eliminar.mockReturnValue(throwError(() => ({ error: { mensaje: 'No se puede eliminar: ya hay postulantes que subieron este documento. Puedes editarlo en su lugar.' } })));
+    const r = component.requisitos()[0];
+
+    await component.eliminarReq(r);
+
+    expect(component.mensaje()).toBe('No se puede eliminar: ya hay postulantes que subieron este documento. Puedes editarlo en su lugar.');
+    expect(component.requisitos().find(x => x.id === r.id)).toBeDefined();
   });
 });

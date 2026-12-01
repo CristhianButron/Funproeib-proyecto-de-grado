@@ -94,12 +94,14 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/preguntas", "/api/req-documentos").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/preguntas/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/req-documentos/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/preguntas/**", "/api/req-documentos/**").hasRole("ADMIN")
                         .requestMatchers("/api/lista-negra/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/criterios").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/criterios").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/criterios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/criterios/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/criterios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/documentos/*/verificar",
                                 "/api/documentos/postulacion/*/verificar-todos").hasRole("ADMIN")
 

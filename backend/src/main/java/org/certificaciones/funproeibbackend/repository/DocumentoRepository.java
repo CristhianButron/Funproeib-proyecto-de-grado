@@ -10,4 +10,6 @@ public interface DocumentoRepository extends JpaRepository<Documento, Long> {
     List<Documento> findByPostulacionId(Long idPostulacion);
 
     List<Documento> findByPostulacionIdAndVerificadoFalse(Long idPostulacion);
+
+    boolean existsByReqDocumentoId(Long idReqDocumento);
 }

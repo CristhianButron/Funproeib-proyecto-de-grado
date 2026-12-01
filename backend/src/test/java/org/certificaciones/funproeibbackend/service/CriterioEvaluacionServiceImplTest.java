@@ -5,6 +5,7 @@ import org.certificaciones.funproeibbackend.dto.CriterioEvaluacionResponse;
 import org.certificaciones.funproeibbackend.exception.BusinessException;
 import org.certificaciones.funproeibbackend.model.CriterioEvaluacion;
 import org.certificaciones.funproeibbackend.repository.CriterioEvaluacionRepository;
+import org.certificaciones.funproeibbackend.repository.DetalleEvaluacionRepository;
 import org.certificaciones.funproeibbackend.service.impl.CriterioEvaluacionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.*;
 class CriterioEvaluacionServiceImplTest {
 
     @Mock private CriterioEvaluacionRepository criterioRepository;
+    @Mock private DetalleEvaluacionRepository detalleEvaluacionRepository;
     @InjectMocks private CriterioEvaluacionServiceImpl service;
 
     private CriterioEvaluacionRequest request;
@@ -155,6 +157,46 @@ class CriterioEvaluacionServiceImplTest {
 
         assertThat(res.getActivo()).isTrue();
         verify(criterioRepository, never()).countByActivoTrue();
+    }
+
+    @Test
+    @DisplayName("eliminar borra un criterio que nunca se usó en evaluaciones")
+    void eliminar_nuncaUsado_borra() {
+        CriterioEvaluacion criterio = CriterioEvaluacion.builder().id(3L).activo(true).build();
+        when(criterioRepository.findById(3L)).thenReturn(Optional.of(criterio));
+        when(detalleEvaluacionRepository.existsByCriterioId(3L)).thenReturn(false);
+        when(criterioRepository.countByActivoTrue()).thenReturn(6L);
+
+        service.eliminar(3L);
+
+        verify(criterioRepository).delete(criterio);
+    }
+
+    @Test
+    @DisplayName("eliminar rechaza un criterio que ya se usó en evaluaciones")
+    void eliminar_yaUsado_lanzaExcepcion() {
+        CriterioEvaluacion criterio = CriterioEvaluacion.builder().id(3L).activo(true).build();
+        when(criterioRepository.findById(3L)).thenReturn(Optional.of(criterio));
+        when(detalleEvaluacionRepository.existsByCriterioId(3L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.eliminar(3L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("evaluaciones registradas");
+        verify(criterioRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("eliminar rechaza borrar el último criterio activo")
+    void eliminar_ultimoActivo_lanzaExcepcion() {
+        CriterioEvaluacion criterio = CriterioEvaluacion.builder().id(3L).activo(true).build();
+        when(criterioRepository.findById(3L)).thenReturn(Optional.of(criterio));
+        when(detalleEvaluacionRepository.existsByCriterioId(3L)).thenReturn(false);
+        when(criterioRepository.countByActivoTrue()).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.eliminar(3L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("al menos un criterio");
+        verify(criterioRepository, never()).delete(any());
     }
 
     @Test

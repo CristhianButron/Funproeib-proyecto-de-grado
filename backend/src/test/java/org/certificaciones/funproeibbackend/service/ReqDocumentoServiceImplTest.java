@@ -5,7 +5,9 @@ import org.certificaciones.funproeibbackend.dto.ReqDocumentoResponse;
 import org.certificaciones.funproeibbackend.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.model.Programa;
 import org.certificaciones.funproeibbackend.model.ReqDocumento;
+import org.certificaciones.funproeibbackend.exception.BusinessException;
 import org.certificaciones.funproeibbackend.model.enums.TipoDocumento;
+import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.ReqDocumentoRepository;
 import org.certificaciones.funproeibbackend.service.impl.ReqDocumentoServiceImpl;
@@ -22,6 +24,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,12 +34,13 @@ class ReqDocumentoServiceImplTest {
 
     @Mock private ReqDocumentoRepository reqDocumentoRepository;
     @Mock private ProgramaRepository programaRepository;
+    @Mock private DocumentoRepository documentoRepository;
 
     private ReqDocumentoServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new ReqDocumentoServiceImpl(reqDocumentoRepository, programaRepository);
+        service = new ReqDocumentoServiceImpl(reqDocumentoRepository, programaRepository, documentoRepository);
     }
 
     @Test
@@ -74,5 +79,52 @@ class ReqDocumentoServiceImplTest {
         when(reqDocumentoRepository.findByProgramaId(2L)).thenReturn(List.of(r));
 
         assertThat(service.listarPorPrograma(2L)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("actualizar corrige los datos de un requisito existente")
+    void actualizar_corrigeLosDatos() {
+        Programa programa = Programa.builder().id(2L).nombre("Diplomado EIB").build();
+        ReqDocumento existente = ReqDocumento.builder().id(1L).programa(programa)
+                .nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).obligatorio(true).build();
+        when(reqDocumentoRepository.findById(1L)).thenReturn(Optional.of(existente));
+        when(reqDocumentoRepository.save(any(ReqDocumento.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ReqDocumentoRequest request = new ReqDocumentoRequest();
+        request.setIdPrograma(2L);
+        request.setNombreDocumento("Cédula de identidad");
+        request.setTipoPermitido(TipoDocumento.PNG);
+        request.setObligatorio(false);
+
+        ReqDocumentoResponse res = service.actualizar(1L, request);
+
+        assertThat(res.getNombreDocumento()).isEqualTo("Cédula de identidad");
+        assertThat(res.getTipoPermitido()).isEqualTo(TipoDocumento.PNG);
+        assertThat(res.getObligatorio()).isFalse();
+    }
+
+    @Test
+    @DisplayName("eliminar borra un requisito que todavía no tiene documentos subidos")
+    void eliminar_sinDocumentos_borra() {
+        ReqDocumento existente = ReqDocumento.builder().id(1L).nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).build();
+        when(reqDocumentoRepository.findById(1L)).thenReturn(Optional.of(existente));
+        when(documentoRepository.existsByReqDocumentoId(1L)).thenReturn(false);
+
+        service.eliminar(1L);
+
+        verify(reqDocumentoRepository).delete(existente);
+    }
+
+    @Test
+    @DisplayName("eliminar rechaza borrar un requisito que ya tiene documentos subidos")
+    void eliminar_conDocumentos_lanzaExcepcion() {
+        ReqDocumento existente = ReqDocumento.builder().id(1L).nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).build();
+        when(reqDocumentoRepository.findById(1L)).thenReturn(Optional.of(existente));
+        when(documentoRepository.existsByReqDocumentoId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.eliminar(1L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("No se puede eliminar");
+        verify(reqDocumentoRepository, never()).delete(any());
     }
 }

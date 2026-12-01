@@ -114,6 +114,7 @@ class DocumentoServiceImplTest {
         DocumentoResponse res = service.subirArchivo(5L, 7L, archivo);
 
         assertThat(res.getRutaArchivo()).startsWith("postulacion-5/").endsWith("hoja-vida.pdf");
+        assertThat(res.getNombreArchivo()).isEqualTo("hoja-vida.pdf");
         assertThat(carpetaSubidas.resolve(res.getRutaArchivo())).exists();
         verify(completitudService).revisar(5L);
     }

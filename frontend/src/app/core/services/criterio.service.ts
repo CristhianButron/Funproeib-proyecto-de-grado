@@ -26,4 +26,11 @@ export class CriterioService {
   cambiarActivo(id: number, activo: boolean): Observable<CriterioEvaluacionResponse> {
     return this.api.patch<CriterioEvaluacionResponse>(`/criterios/${id}/activo`, { activo: String(activo) });
   }
+
+  // A diferencia de cambiarActivo(false) (ocultarlo sin perder historial),
+  // esto lo borra del todo; el backend lo rechaza si ya se usó en alguna
+  // evaluación (ver CriterioEvaluacionServiceImpl.eliminar).
+  eliminar(id: number): Observable<void> {
+    return this.api.delete<void>(`/criterios/${id}`);
+  }
 }
