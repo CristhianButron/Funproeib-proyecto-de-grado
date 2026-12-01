@@ -66,10 +66,11 @@ public interface PostulacionRepository extends JpaRepository<Postulacion, Long> 
 
     /**
      * Beneficiarios reales: postulaciones ACEPTADAS a programas que ya
-     * finalizaron (fecha_fin ya pasada). Alguien aceptado en un programa que
-     * todavía está en curso no cuenta como beneficiario todavía; alguien
-     * pendiente, rechazado o incompleto nunca cuenta. No es un filtro
-     * opcional: es la definición misma del reporte.
+     * finalizaron (fecha_fin ya pasada, o es hoy: el programa termina al
+     * cierre de ese día, así que ya cuenta como finalizado). Alguien
+     * aceptado en un programa que todavía está en curso no cuenta como
+     * beneficiario todavía; alguien pendiente, rechazado o incompleto nunca
+     * cuenta. No es un filtro opcional: es la definición misma del reporte.
      */
     @Query("SELECT p FROM Postulacion p " +
             "JOIN FETCH p.usuario u " +
@@ -77,7 +78,7 @@ public interface PostulacionRepository extends JpaRepository<Postulacion, Long> 
             "LEFT JOIN u.ciudad c " +
             "LEFT JOIN c.pais pa " +
             "WHERE p.estado = org.certificaciones.funproeibbackend.model.enums.EstadoPostulacion.ACEPTADA " +
-            "AND pr.fechaFin < CURRENT_DATE " +
+            "AND pr.fechaFin <= CURRENT_DATE " +
             "AND (:tipoPrograma IS NULL OR pr.tipo = :tipoPrograma) " +
             "AND (:idPrograma IS NULL OR pr.id = :idPrograma) " +
             "AND (:genero IS NULL OR u.genero = :genero) " +

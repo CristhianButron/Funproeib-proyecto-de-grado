@@ -251,12 +251,14 @@ export class ReportesComponent implements OnInit {
 
   filtro = signal<ReporteFiltro>({});
 
-  // Solo programas ya finalizados pueden tener beneficiarios en este reporte.
+  // Solo programas ya finalizados pueden tener beneficiarios en este reporte
+  // (ver PostulacionRepository.buscarBeneficiarios en el backend: un
+  // programa cuenta como finalizado desde el propio día de su fechaFin).
   programasFiltrados = computed(() => {
     const hoy = new Date().toISOString().slice(0, 10);
     const tipo = this.filtro().tipoPrograma;
     return this.programas()
-      .filter(p => p.fechaFin < hoy)
+      .filter(p => p.fechaFin <= hoy)
       .filter(p => !tipo || p.tipo === tipo);
   });
 

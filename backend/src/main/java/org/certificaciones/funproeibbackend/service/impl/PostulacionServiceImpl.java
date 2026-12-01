@@ -133,11 +133,13 @@ public class PostulacionServiceImpl implements PostulacionService {
         }
 
         // Aprobado/Reprobado son un resultado final, solo tiene sentido una vez
-        // que el programa terminó. Abandono (y volver a Pendiente) puede
-        // ocurrir en cualquier momento, incluso con el programa todavía en curso.
+        // que el programa terminó -incluyendo el propio día de fechaFin, que
+        // es parte del programa, no un día "en curso" más-. Abandono (y volver
+        // a Pendiente) puede ocurrir en cualquier momento, incluso con el
+        // programa todavía en curso.
         boolean esResultadoFinal = estadoAprovechamiento == EstadoAprovechamiento.APROBADO
                 || estadoAprovechamiento == EstadoAprovechamiento.REPROBADO;
-        if (esResultadoFinal && !postulacion.getPrograma().getFechaFin().isBefore(LocalDate.now())) {
+        if (esResultadoFinal && postulacion.getPrograma().getFechaFin().isAfter(LocalDate.now())) {
             throw new BusinessException("No se puede registrar aprobado/reprobado antes de que finalice el programa");
         }
 
