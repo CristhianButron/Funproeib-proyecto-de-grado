@@ -93,38 +93,80 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
             }
 
             @if (evaluacionExistente(); as ev) {
-              <div class="bg-secondary-light text-on-secondary-container rounded-lg p-4 mb-4">
-                <p class="font-bold flex items-center gap-2"><span class="material-symbols-outlined">verified</span> Evaluada</p>
-                <p class="text-sm mt-2">Puntaje total: <span class="font-bold text-xl">{{ ev.puntajeTotal }}</span> / {{ ev.puntajeMaximo }}</p>
-                <div class="mt-3 space-y-1">
-                  @for (d of ev.detalles; track d.id) {
-                    <div class="flex justify-between text-sm"><span>{{ d.nombreCriterio }}</span><span class="font-bold">{{ d.puntaje }}/10</span></div>
-                  }
-                </div>
-                @if (ev.observaciones) { <p class="text-sm mt-2 italic">"{{ ev.observaciones }}"</p> }
-              </div>
-
-              <!-- Decisión final -->
-              @if (ps.estado === 'EVALUADA') {
-                @if (auth.tienePermiso('EVALUACIONES_EDITAR')) {
-                  <p class="text-sm font-bold text-on-surface mb-2">Decisión final</p>
-                  <div class="flex gap-3">
-                    <button (click)="decidir(ps, 'ACEPTADA')" class="flex-1 py-2.5 rounded-lg bg-secondary text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
-                      <span class="material-symbols-outlined">check_circle</span> Aceptar
-                    </button>
-                    <button (click)="decidir(ps, 'RECHAZADA')" class="flex-1 py-2.5 rounded-lg bg-error text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
-                      <span class="material-symbols-outlined">cancel</span> Rechazar
-                    </button>
+              @if (!editandoEvaluacion()) {
+                <div class="bg-secondary-light text-on-secondary-container rounded-lg p-4 mb-4">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="font-bold flex items-center gap-2"><span class="material-symbols-outlined">verified</span> Evaluada</p>
+                    @if (auth.tienePermiso('EVALUACIONES_EDITAR')) {
+                      <button type="button" (click)="iniciarEdicionEvaluacion(ev)" class="text-xs font-bold underline hover:no-underline flex items-center gap-1 shrink-0">
+                        <span class="material-symbols-outlined text-[16px]">edit</span> Editar evaluación
+                      </button>
+                    }
                   </div>
+                  <p class="text-sm mt-2">Puntaje total: <span class="font-bold text-xl">{{ ev.puntajeTotal }}</span> / {{ ev.puntajeMaximo }}</p>
+                  <div class="mt-3 space-y-1">
+                    @for (d of ev.detalles; track d.id) {
+                      <div class="flex justify-between text-sm"><span>{{ d.nombreCriterio }}</span><span class="font-bold">{{ d.puntaje }}/10</span></div>
+                    }
+                  </div>
+                  @if (ev.observaciones) { <p class="text-sm mt-2 italic">"{{ ev.observaciones }}"</p> }
+                </div>
+
+                <!-- Decisión final -->
+                @if (ps.estado === 'EVALUADA') {
+                  @if (auth.tienePermiso('EVALUACIONES_EDITAR')) {
+                    <p class="text-sm font-bold text-on-surface mb-2">Decisión final</p>
+                    <div class="flex gap-3">
+                      <button (click)="decidir(ps, 'ACEPTADA')" class="flex-1 py-2.5 rounded-lg bg-secondary text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined">check_circle</span> Aceptar
+                      </button>
+                      <button (click)="decidir(ps, 'RECHAZADA')" class="flex-1 py-2.5 rounded-lg bg-error text-white font-bold hover:opacity-90 transition-colors flex items-center justify-center gap-2">
+                        <span class="material-symbols-outlined">cancel</span> Rechazar
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="bg-surface-low rounded-lg p-4 text-sm text-on-surface-variant">
+                      Evaluada, pendiente de decisión final por un administrador.
+                    </div>
+                  }
                 } @else {
-                  <div class="bg-surface-low rounded-lg p-4 text-sm text-on-surface-variant">
-                    Evaluada, pendiente de decisión final por un administrador.
+                  <div class="p-3 rounded-lg text-sm font-semibold flex items-center gap-2" [class]="badge(ps.estado)">
+                    <span class="material-symbols-outlined text-[20px]">{{ ps.estado === 'ACEPTADA' ? 'check_circle' : 'cancel' }}</span>
+                    Decisión: {{ ps.estado }}
                   </div>
                 }
               } @else {
-                <div class="p-3 rounded-lg text-sm font-semibold flex items-center gap-2" [class]="badge(ps.estado)">
-                  <span class="material-symbols-outlined text-[20px]">{{ ps.estado === 'ACEPTADA' ? 'check_circle' : 'cancel' }}</span>
-                  Decisión: {{ ps.estado }}
+                <!-- Editar evaluación: corrige los puntajes aunque ya se haya decidido aceptar/rechazar -->
+                <div class="space-y-4">
+                  <p class="text-sm font-bold text-on-surface flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">edit</span> Editando evaluación</p>
+                  @for (c of criterios(); track c.id) {
+                    <div>
+                      <div class="flex items-center justify-between mb-1">
+                        <label class="text-sm font-semibold">{{ c.orden }}. {{ c.nombreCriterio }}</label>
+                        <span class="text-sm font-bold text-primary">{{ puntajes[c.id] || 0 }}/10 <span class="text-on-surface-variant font-normal">(vale hasta {{ valorPorCriterio() }} pts)</span></span>
+                      </div>
+                      @if (c.descripcion) { <p class="text-xs text-on-surface-variant mb-1">{{ c.descripcion }}</p> }
+                      <input type="range" min="1" max="10" [(ngModel)]="puntajes[c.id]" class="w-full accent-primary" />
+                    </div>
+                  }
+                  <div class="flex justify-between items-center pt-2 border-t border-outline-variant text-sm font-bold text-primary-dark">
+                    <span>Puntaje total</span>
+                    <span>{{ puntajeTotalActual() }} / 100</span>
+                  </div>
+                  <div>
+                    <label class="text-sm font-semibold block mb-1">Observaciones</label>
+                    <textarea [(ngModel)]="observaciones" rows="2" class="campo" placeholder="Comentarios de la evaluación..."></textarea>
+                  </div>
+                  <div class="flex gap-3">
+                    <button (click)="cancelarEdicionEvaluacion()" class="flex-1 py-3 rounded-lg font-bold text-on-surface-variant border border-outline-variant hover:bg-surface-low transition-colors">
+                      Cancelar
+                    </button>
+                    <button (click)="guardarEdicionEvaluacion(ps)" [disabled]="guardando()"
+                      class="flex-1 py-3 rounded-lg bg-secondary text-white font-bold hover:opacity-90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
+                      <span class="material-symbols-outlined">save</span>
+                      {{ guardando() ? 'Guardando...' : 'Guardar cambios' }}
+                    </button>
+                  </div>
                 </div>
               }
             } @else if (ps.estado === 'ACEPTADA' || ps.estado === 'RECHAZADA') {
@@ -204,6 +246,7 @@ export class EvaluacionesComponent implements OnInit {
   programaSel: number | null = null;
   postulacionSel = signal<PostulacionResponse | null>(null);
   evaluacionExistente = signal<EvaluacionResponse | null>(null);
+  editandoEvaluacion = signal(false);
   guardando = signal(false);
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
@@ -261,6 +304,7 @@ export class EvaluacionesComponent implements OnInit {
   seleccionar(po: PostulacionResponse): void {
     this.postulacionSel.set(po);
     this.evaluacionExistente.set(null);
+    this.editandoEvaluacion.set(false);
     this.respuestas.set([]);
     this.documentos.set([]);
     this.requisitos.set([]);
@@ -309,6 +353,39 @@ export class EvaluacionesComponent implements OnInit {
         this.notificar('Evaluación registrada. Puntaje: ' + ev.puntajeTotal + '/' + ev.puntajeMaximo, false);
       },
       error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'Error al evaluar', true); },
+    });
+  }
+
+  // A diferencia de evaluar() (que solo se puede usar una vez, con la
+  // postulación en PENDIENTE), esto corrige una evaluación ya registrada:
+  // funciona aunque la postulación ya esté EVALUADA, ACEPTADA o RECHAZADA.
+  iniciarEdicionEvaluacion(ev: EvaluacionResponse): void {
+    this.puntajes = {};
+    this.criterios().forEach(c => {
+      const detalle = ev.detalles.find(d => d.idCriterio === c.id);
+      this.puntajes[c.id] = detalle?.puntaje ?? 5;
+    });
+    this.observaciones = ev.observaciones ?? '';
+    this.editandoEvaluacion.set(true);
+  }
+
+  cancelarEdicionEvaluacion(): void {
+    this.editandoEvaluacion.set(false);
+  }
+
+  guardarEdicionEvaluacion(po: PostulacionResponse): void {
+    const idEvaluador = this.auth.usuario()?.id;
+    if (!idEvaluador) return;
+    this.guardando.set(true);
+    const detalles = this.criterios().map(c => ({ idCriterio: c.id, puntaje: this.puntajes[c.id] || 1 }));
+    this.evaluacionService.actualizar(po.id, { idPostulacion: po.id, idEvaluador, observaciones: this.observaciones, detalles }).subscribe({
+      next: (ev) => {
+        this.guardando.set(false);
+        this.editandoEvaluacion.set(false);
+        this.evaluacionExistente.set(ev);
+        this.notificar('Evaluación actualizada. Puntaje: ' + ev.puntajeTotal + '/' + ev.puntajeMaximo, false);
+      },
+      error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'Error al actualizar la evaluación', true); },
     });
   }
 

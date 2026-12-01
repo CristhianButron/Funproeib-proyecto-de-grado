@@ -228,4 +228,65 @@ class EvaluacionServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("más de una vez");
     }
+
+    @Test
+    @DisplayName("actualizar corrige los puntajes de una evaluación ya guardada, aunque la postulación esté EVALUADA")
+    void actualizar_postulacionEvaluada_recalculaPuntaje() {
+        postulacion.setEstado(EstadoPostulacion.EVALUADA);
+        Evaluacion existente = Evaluacion.builder().id(100L).postulacion(postulacion).evaluador(evaluador).build();
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(evaluacionRepository.findByPostulacionId(5L)).thenReturn(Optional.of(existente));
+        when(detalleRepository.findByEvaluacionId(100L)).thenReturn(List.of());
+        mockCriteriosCompletos();
+        when(usuarioRepository.findById(9L)).thenReturn(Optional.of(evaluador));
+        when(evaluacionRepository.save(any(Evaluacion.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(detalleRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        EvaluacionResponse res = service.actualizar(5L, request);
+
+        assertThat(res.getPuntajeTotal()).isEqualByComparingTo("75.00");
+        verify(detalleRepository).deleteAll(List.of());
+        verify(postulacionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizar también funciona si la postulación ya fue ACEPTADA o RECHAZADA")
+    void actualizar_postulacionAceptada_permiteCorregir() {
+        postulacion.setEstado(EstadoPostulacion.ACEPTADA);
+        Evaluacion existente = Evaluacion.builder().id(100L).postulacion(postulacion).evaluador(evaluador).build();
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(evaluacionRepository.findByPostulacionId(5L)).thenReturn(Optional.of(existente));
+        when(detalleRepository.findByEvaluacionId(100L)).thenReturn(List.of());
+        mockCriteriosCompletos();
+        when(usuarioRepository.findById(9L)).thenReturn(Optional.of(evaluador));
+        when(evaluacionRepository.save(any(Evaluacion.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(detalleRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        EvaluacionResponse res = service.actualizar(5L, request);
+
+        assertThat(res.getPuntajeTotal()).isEqualByComparingTo("75.00");
+    }
+
+    @Test
+    @DisplayName("actualizar rechaza una postulación que todavía no fue evaluada (PENDIENTE)")
+    void actualizar_postulacionPendiente_lanzaExcepcion() {
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+
+        assertThatThrownBy(() -> service.actualizar(5L, request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ya evaluada, aceptada o rechazada");
+        verify(evaluacionRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizar rechaza si la postulación nunca tuvo una evaluación registrada")
+    void actualizar_sinEvaluacionPrevia_lanzaExcepcion() {
+        postulacion.setEstado(EstadoPostulacion.EVALUADA);
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(evaluacionRepository.findByPostulacionId(5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.actualizar(5L, request))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("todavía no tiene una evaluación");
+    }
 }
