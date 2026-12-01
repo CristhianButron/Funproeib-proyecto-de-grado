@@ -127,7 +127,56 @@ class DocumentoServiceImplTest {
 
         assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo))
                 .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("no permitido");
+                .hasMessageContaining("solo acepta archivos PDF");
+        verify(documentoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Rechaza un .docx si el requisito pide específicamente PDF")
+    void subirArchivo_requisitoPdfRecibeDocx_lanzaExcepcion() {
+        MockMultipartFile archivo = new MockMultipartFile("archivo", "hoja-vida.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "x".getBytes());
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
+
+        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("solo acepta archivos PDF");
+        verify(documentoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Sube un .docx cuando el requisito pide Word, y guarda el documento con tipo WORD")
+    void subirArchivo_requisitoWord_aceptaDocxYGuardaTipoWord() {
+        ReqDocumento reqWord = ReqDocumento.builder().id(9L).programa(programa)
+                .nombreDocumento("Carta de motivación").obligatorio(true)
+                .tipoPermitido(TipoDocumento.WORD).build();
+        byte[] docxValido = new byte[]{0x50, 0x4B, 0x03, 0x04};
+        MockMultipartFile archivo = new MockMultipartFile("archivo", "motivacion.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", docxValido);
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(reqDocumentoRepository.findById(9L)).thenReturn(Optional.of(reqWord));
+        ArgumentCaptor<Documento> captor = ArgumentCaptor.forClass(Documento.class);
+        when(documentoRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.subirArchivo(5L, 9L, archivo);
+
+        assertThat(captor.getValue().getTipo()).isEqualTo(TipoDocumento.WORD);
+    }
+
+    @Test
+    @DisplayName("Rechaza un .pdf si el requisito pide específicamente PNG")
+    void subirArchivo_requisitoPng_rechazaPdf() {
+        ReqDocumento reqPng = ReqDocumento.builder().id(10L).programa(programa)
+                .nombreDocumento("Foto carnet").obligatorio(true)
+                .tipoPermitido(TipoDocumento.PNG).build();
+        MockMultipartFile archivo = new MockMultipartFile("archivo", "foto.pdf", "application/pdf", PDF_VALIDO);
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(reqDocumentoRepository.findById(10L)).thenReturn(Optional.of(reqPng));
+
+        assertThatThrownBy(() -> service.subirArchivo(5L, 10L, archivo))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("solo acepta imágenes PNG");
         verify(documentoRepository, never()).save(any());
     }
 

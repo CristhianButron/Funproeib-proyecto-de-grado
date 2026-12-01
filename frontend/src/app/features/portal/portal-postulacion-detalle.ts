@@ -71,10 +71,10 @@ import { badgePostulacion } from '../../core/utils/estado-colores';
                       }
                     </div>
                   } @else if (esEditable()) {
-                    @if (req.tipoPermitido === 'PDF') {
+                    @if (req.tipoPermitido !== 'ENLACE') {
                       <div>
                         <div class="flex items-center gap-2">
-                          <input type="file" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg" (change)="archivoSeleccionado($event, req)" class="text-xs w-48" />
+                          <input type="file" [attr.accept]="acceptPara(req.tipoPermitido)" (change)="archivoSeleccionado($event, req)" class="text-xs w-48" />
                           <button (click)="subirArchivo(req)" [disabled]="subiendo[req.id]"
                             class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-dark transition-colors disabled:opacity-50">
                             {{ subiendo[req.id] ? 'Subiendo...' : 'Subir' }}
@@ -334,7 +334,16 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   }
 
   labelTipo(tipo: string): string {
-    return tipo === 'ENLACE' ? 'Enlace' : 'Archivo (PDF, Word o imagen)';
+    const map: Record<string, string> = { PDF: 'Archivo PDF', WORD: 'Archivo Word', PNG: 'Imagen PNG', ENLACE: 'Enlace' };
+    return map[tipo] ?? tipo;
+  }
+
+  // El <input type="file"> solo debe dejar elegir el formato que este
+  // requisito en concreto pide (ver DocumentoServiceImpl.subirArchivo en el
+  // backend, que además valida el contenido real del archivo, no solo esto).
+  acceptPara(tipo: string): string {
+    const map: Record<string, string> = { PDF: '.pdf', WORD: '.doc,.docx', PNG: '.png' };
+    return map[tipo] ?? '';
   }
 
   iniciarEdicion(q: PreguntaResponse): void {

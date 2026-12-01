@@ -37,13 +37,15 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DocumentoServiceImpl implements DocumentoService {
 
-    private static final Map<String, String> EXTENSIONES_PERMITIDAS = Map.of(
-            "pdf", "application/pdf",
-            "doc", "application/msword",
-            "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "png", "image/png",
-            "jpg", "image/jpeg",
-            "jpeg", "image/jpeg"
+    // Un ReqDocumento pide exactamente uno de estos tres formatos (ver
+    // TipoDocumento): el postulante solo puede subir el que corresponda a
+    // ESE requisito en concreto, no cualquiera de los tres.
+    private static final Map<TipoDocumento, Map<String, String>> EXTENSIONES_POR_TIPO = Map.of(
+            TipoDocumento.PDF, Map.of("pdf", "application/pdf"),
+            TipoDocumento.WORD, Map.of(
+                    "doc", "application/msword",
+                    "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+            TipoDocumento.PNG, Map.of("png", "image/png")
     );
     private static final long TAMANO_MAXIMO_BYTES = 10L * 1024 * 1024;
 
@@ -94,7 +96,7 @@ public class DocumentoServiceImpl implements DocumentoService {
         ReqDocumento reqDocumento = reqDocumentoRepository.findById(idReqDocumento)
                 .orElseThrow(() -> new ResourceNotFoundException("Requisito de documento no encontrado con id: " + idReqDocumento));
 
-        if (reqDocumento.getTipoPermitido() != TipoDocumento.PDF) {
+        if (reqDocumento.getTipoPermitido() == TipoDocumento.ENLACE) {
             throw new BusinessException("Este requisito espera un enlace, no un archivo. Usa el campo de enlace.");
         }
 
@@ -105,12 +107,15 @@ public class DocumentoServiceImpl implements DocumentoService {
             throw new BusinessException("El archivo supera el tamaño máximo permitido (10MB)");
         }
 
+        Map<String, String> extensionesPermitidas = EXTENSIONES_POR_TIPO.get(reqDocumento.getTipoPermitido());
         String nombreOriginal = StringUtils.cleanPath(
                 archivo.getOriginalFilename() == null || archivo.getOriginalFilename().isBlank()
                         ? "archivo" : archivo.getOriginalFilename());
         String extension = ArchivoUtil.obtenerExtension(nombreOriginal);
-        if (!EXTENSIONES_PERMITIDAS.containsKey(extension)) {
-            throw new BusinessException("Tipo de archivo no permitido. Formatos aceptados: PDF, DOC, DOCX, PNG, JPG");
+        if (!extensionesPermitidas.containsKey(extension)) {
+            String archivoRecibido = extension.isBlank() ? "no tiene extensión" : "es ." + extension;
+            throw new BusinessException("Este requisito solo acepta " + descripcionFormato(reqDocumento.getTipoPermitido())
+                    + ". El archivo que subiste " + archivoRecibido);
         }
 
         try {
@@ -139,7 +144,7 @@ public class DocumentoServiceImpl implements DocumentoService {
                     .postulacion(postulacion)
                     .reqDocumento(reqDocumento)
                     .rutaArchivo("postulacion-" + idPostulacion + "/" + nombreGuardado)
-                    .tipo(TipoDocumento.PDF)
+                    .tipo(reqDocumento.getTipoPermitido())
                     .fechaCarga(LocalDate.now())
                     .verificado(false)
                     .build();
@@ -158,7 +163,7 @@ public class DocumentoServiceImpl implements DocumentoService {
         Documento documento = documentoRepository.findById(idDocumento)
                 .orElseThrow(() -> new ResourceNotFoundException("Documento no encontrado con id: " + idDocumento));
 
-        if (documento.getTipo() != TipoDocumento.PDF || documento.getRutaArchivo() == null) {
+        if (documento.getTipo() == TipoDocumento.ENLACE || documento.getRutaArchivo() == null) {
             throw new BusinessException("Este documento no tiene un archivo para descargar; es un enlace");
         }
 
@@ -205,7 +210,7 @@ public class DocumentoServiceImpl implements DocumentoService {
 
         Long idPostulacion = documento.getPostulacion().getId();
 
-        if (documento.getTipo() == TipoDocumento.PDF && documento.getRutaArchivo() != null) {
+        if (documento.getTipo() != TipoDocumento.ENLACE && documento.getRutaArchivo() != null) {
             try {
                 Path raiz = Paths.get(uploadsDir).toAbsolutePath().normalize();
                 Path ruta = raiz.resolve(documento.getRutaArchivo()).normalize();
@@ -233,6 +238,15 @@ public class DocumentoServiceImpl implements DocumentoService {
         }
         documentos.forEach(d -> d.setVerificado(true));
         documentoRepository.saveAll(documentos);
+    }
+
+    private String descripcionFormato(TipoDocumento tipo) {
+        return switch (tipo) {
+            case PDF -> "archivos PDF (.pdf)";
+            case WORD -> "archivos Word (.doc, .docx)";
+            case PNG -> "imágenes PNG (.png)";
+            case ENLACE -> "un enlace";
+        };
     }
 
     private String sanitizar(String nombreArchivo) {
