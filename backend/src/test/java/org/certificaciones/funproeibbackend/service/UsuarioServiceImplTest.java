@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.service;
 
+import org.certificaciones.funproeibbackend.dto.AdminCambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.ArchivoDescargable;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.LoginRequest;
@@ -708,6 +709,38 @@ class UsuarioServiceImplTest {
         assertThatThrownBy(() -> service.actualizarPermisos(1L, EnumSet.of(Permiso.PROGRAMAS_EDITAR)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("EVALUADOR");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("cambiarPasswordAdmin fija la nueva contraseña y limpia el cambio obligatorio")
+    void cambiarPasswordAdmin_evaluador_cambiaLaContrasena() {
+        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR)
+                .contrasenaHash("HASH_VIEJO").debeCambiarPassword(true).build();
+        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
+        when(passwordEncoder.encode("Nueva@1234")).thenReturn("HASH_NUEVO");
+
+        AdminCambiarPasswordRequest req = new AdminCambiarPasswordRequest();
+        req.setContrasenaNueva("Nueva@1234");
+        service.cambiarPasswordAdmin(4L, req);
+
+        assertThat(evaluador.getContrasenaHash()).isEqualTo("HASH_NUEVO");
+        assertThat(evaluador.getDebeCambiarPassword()).isFalse();
+        verify(usuarioRepository).save(evaluador);
+    }
+
+    @Test
+    @DisplayName("cambiarPasswordAdmin rechaza aplicarse a una cuenta ADMIN")
+    void cambiarPasswordAdmin_admin_lanzaExcepcion() {
+        Usuario admin = Usuario.builder().id(1L).rol(RolUsuario.ADMIN).contrasenaHash("HASH").build();
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        AdminCambiarPasswordRequest req = new AdminCambiarPasswordRequest();
+        req.setContrasenaNueva("Nueva@1234");
+
+        assertThatThrownBy(() -> service.cambiarPasswordAdmin(1L, req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("administrador");
         verify(usuarioRepository, never()).save(any());
     }
 

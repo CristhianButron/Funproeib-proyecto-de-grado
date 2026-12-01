@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.service;
 
+import org.certificaciones.funproeibbackend.dto.AdminCambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.ArchivoDescargable;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordObligatorioRequest;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
@@ -31,6 +32,7 @@ public interface UsuarioService {
     void cambiarPasswordObligatorio(CambiarPasswordObligatorioRequest request);
     void solicitarRecuperacionPassword(String correo);
     void restablecerPassword(RestablecerPasswordRequest request);
+    void cambiarPasswordAdmin(Long id, AdminCambiarPasswordRequest request);
     UsuarioResponse cambiarRol(Long id, RolUsuario nuevoRol);
     UsuarioResponse cambiarActivo(Long id, boolean activo);
     UsuarioResponse actualizarPermisos(Long id, Set<Permiso> permisos);

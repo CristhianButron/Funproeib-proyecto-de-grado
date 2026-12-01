@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.controller;
 
+import org.certificaciones.funproeibbackend.dto.AdminCambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.ArchivoDescargable;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordObligatorioRequest;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
@@ -143,6 +144,15 @@ public class UsuarioController {
     @PatchMapping("/{id}/activo")
     public ResponseEntity<UsuarioResponse> cambiarActivo(@PathVariable Long id, @RequestParam boolean activo) {
         return ResponseEntity.ok(usuarioService.cambiarActivo(id, activo));
+    }
+
+    // Para cuando un EVALUADOR o POSTULANTE olvidó su contraseña y no puede
+    // usar /olvide-password (ver UsuarioServiceImpl.cambiarPasswordAdmin):
+    // rechaza cuentas ADMIN del lado del servicio.
+    @PatchMapping("/{id}/contrasena")
+    public ResponseEntity<Void> cambiarPasswordAdmin(@PathVariable Long id, @Valid @RequestBody AdminCambiarPasswordRequest request) {
+        usuarioService.cambiarPasswordAdmin(id, request);
+        return ResponseEntity.noContent().build();
     }
 
     // Solo tiene efecto si el usuario tiene rol EVALUADOR (ver

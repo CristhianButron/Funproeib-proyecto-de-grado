@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.service.impl;
 
+import org.certificaciones.funproeibbackend.dto.AdminCambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.ArchivoDescargable;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordObligatorioRequest;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
@@ -401,6 +402,26 @@ public class UsuarioServiceImpl implements UsuarioService {
         // puede usar este atajo para cambiarse la contraseña sin la actual.
         if (!Boolean.TRUE.equals(usuario.getDebeCambiarPassword())) {
             throw new BusinessException("Esta operación es solo para el cambio de contraseña obligatorio del primer ingreso");
+        }
+
+        usuario.setContrasenaHash(passwordEncoder.encode(request.getContrasenaNueva()));
+        usuario.setDebeCambiarPassword(false);
+        usuarioRepository.save(usuario);
+    }
+
+    // A diferencia de cambiarPassword/restablecerPassword, esto lo dispara un
+    // ADMIN desde el panel (para cuando alguien olvidó su contraseña y no
+    // puede pedir el enlace de recuperación, p. ej. porque ya no tiene
+    // acceso a ese correo): no pide la actual, y la persona puede usar la
+    // nueva de inmediato, sin el cambio obligatorio del primer ingreso. Para
+    // otro ADMIN no aplica: que un admin pueda fijarle una contraseña a otro
+    // sin que lo sepa sería tomar control de su cuenta.
+    @Override
+    @Transactional
+    public void cambiarPasswordAdmin(Long id, AdminCambiarPasswordRequest request) {
+        Usuario usuario = buscarUsuario(id);
+        if (usuario.getRol() == RolUsuario.ADMIN) {
+            throw new BusinessException("No se puede cambiar la contraseña de otro administrador desde este panel");
         }
 
         usuario.setContrasenaHash(passwordEncoder.encode(request.getContrasenaNueva()));
