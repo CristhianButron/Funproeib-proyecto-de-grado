@@ -87,28 +87,34 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/programas", "/api/programas/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/req-documentos/programa/*").permitAll()
 
-                        // Solo administrador: gestión de usuarios, catálogos y reportes.
-                        .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/usuarios/pendientes-identidad").hasRole("ADMIN")
+                        // Solo administrador: gestión de usuarios, lista negra y
+                        // verificación de documentos.
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/usuarios/pagina", "/api/usuarios/pendientes-identidad").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
                                 "/api/usuarios/*/permisos", "/api/usuarios/*/identidad/**", "/api/usuarios/*/contrasena").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/preguntas", "/api/req-documentos").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/req-documentos/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/preguntas/**", "/api/req-documentos/**").hasRole("ADMIN")
                         .requestMatchers("/api/lista-negra/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/criterios").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/criterios").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/criterios/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/criterios/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/criterios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/documentos/*/verificar",
                                 "/api/documentos/postulacion/*/verificar-todos").hasRole("ADMIN")
 
                         // Crear/editar programas: antes solo ADMIN, ahora también el
-                        // evaluador con PERM_PROGRAMAS_EDITAR (ver Permiso).
-                        .requestMatchers(HttpMethod.POST, "/api/programas").hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
-                        .requestMatchers(HttpMethod.PUT, "/api/programas/**").hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
+                        // evaluador con PERM_PROGRAMAS_EDITAR (ver Permiso). Preguntas,
+                        // requisitos de documento y criterios son parte del mismo
+                        // formulario de programa (ver programa-form.ts), así que van con
+                        // el mismo permiso: si no, un evaluador con PROGRAMAS_EDITAR podría
+                        // entrar al formulario pero le rebotaría un 403 al tocar sus
+                        // secciones de Requisitos/Preguntas/Criterios.
+                        .requestMatchers(HttpMethod.POST, "/api/programas", "/api/preguntas", "/api/req-documentos", "/api/criterios")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
+                        .requestMatchers(HttpMethod.PUT, "/api/programas/**", "/api/req-documentos/**", "/api/criterios/**")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
+                        .requestMatchers(HttpMethod.PATCH, "/api/criterios/**")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
+                        .requestMatchers(HttpMethod.DELETE, "/api/preguntas/**", "/api/req-documentos/**", "/api/criterios/**")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
+                        .requestMatchers(HttpMethod.GET, "/api/criterios")
+                        .hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
 
                         // Administrador o evaluador con el permiso puntual de cada sección
                         // (ver Permiso/JwtAuthenticationFilter): revisión/decisión de

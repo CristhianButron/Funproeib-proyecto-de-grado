@@ -25,9 +25,13 @@ describe('UsuariosAdminComponent', () => {
     usuarioFake({ id: 3, nombre: 'Carla', nombreCompleto: 'Carla Funproeib', correo: 'admin@funproeib.org', ci: '3333', rol: 'ADMIN' }),
   ];
 
+  function paginaFake(contenido: UsuarioResponse[], overrides: Record<string, unknown> = {}) {
+    return { contenido, pagina: 0, tamano: 20, totalElementos: contenido.length, totalPaginas: 1, ...overrides };
+  }
+
   beforeEach(() => {
     usuarioServiceFake = {
-      listarTodos: vi.fn(() => of(listaInicial)),
+      listarPaginado: vi.fn(() => of(paginaFake(listaInicial))),
       cambiarRol: vi.fn(),
       cambiarActivo: vi.fn(),
       eliminar: vi.fn(),
@@ -41,33 +45,49 @@ describe('UsuariosAdminComponent', () => {
     component.ngOnInit();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('carga la lista de usuarios al iniciar', () => {
-    expect(usuarioServiceFake.listarTodos).toHaveBeenCalled();
+    expect(usuarioServiceFake.listarPaginado).toHaveBeenCalledWith(0, 20, '', undefined);
     expect(component.usuarios().length).toBe(3);
+    expect(component.totalElementos()).toBe(3);
     expect(component.cargando()).toBe(false);
   });
 
-  it('filtra por texto de búsqueda (nombre, correo o CI)', () => {
-    component.busqueda = 'beto';
-    expect(component.usuariosFiltrados().map(u => u.id)).toEqual([2]);
+  it('onBuscarChange espera antes de volver a consultar y reinicia a la página 0', () => {
+    vi.useFakeTimers();
+    component.pagina.set(2);
+    usuarioServiceFake.listarPaginado.mockClear();
 
-    component.busqueda = 'admin@funproeib.org';
-    expect(component.usuariosFiltrados().map(u => u.id)).toEqual([3]);
+    component.onBuscarChange('beto');
+    expect(usuarioServiceFake.listarPaginado).not.toHaveBeenCalled();
 
-    component.busqueda = '1111';
-    expect(component.usuariosFiltrados().map(u => u.id)).toEqual([1]);
+    vi.advanceTimersByTime(400);
+    expect(usuarioServiceFake.listarPaginado).toHaveBeenCalledWith(0, 20, 'beto', undefined);
   });
 
-  it('filtra por rol', () => {
-    component.busqueda = '';
-    component.filtroRol = 'EVALUADOR';
-    expect(component.usuariosFiltrados().map(u => u.id)).toEqual([2]);
+  it('onFiltroRolChange consulta de inmediato con el rol elegido', () => {
+    usuarioServiceFake.listarPaginado.mockClear();
+
+    component.onFiltroRolChange('EVALUADOR');
+
+    expect(usuarioServiceFake.listarPaginado).toHaveBeenCalledWith(0, 20, '', 'EVALUADOR');
   });
 
-  it('combina búsqueda y filtro de rol', () => {
-    component.busqueda = 'ana';
-    component.filtroRol = 'ADMIN';
-    expect(component.usuariosFiltrados()).toEqual([]);
+  it('irAPagina no hace nada fuera de rango, pero sí recarga dentro de rango', () => {
+    usuarioServiceFake.listarPaginado.mockReturnValue(of(paginaFake(listaInicial, { totalPaginas: 2 })));
+    component.cargar();
+    usuarioServiceFake.listarPaginado.mockClear();
+
+    component.irAPagina(-1);
+    component.irAPagina(5);
+    expect(usuarioServiceFake.listarPaginado).not.toHaveBeenCalled();
+
+    component.irAPagina(1);
+    expect(component.pagina()).toBe(1);
+    expect(usuarioServiceFake.listarPaginado).toHaveBeenCalledWith(1, 20, '', undefined);
   });
 
   it('esUsuarioActual detecta al usuario logueado', () => {
@@ -123,6 +143,7 @@ describe('UsuariosAdminComponent', () => {
   it('eliminar quita al usuario de la lista si se confirma', async () => {
     confirmDialogFake.confirmar.mockResolvedValue(true);
     usuarioServiceFake.eliminar.mockReturnValue(of(undefined));
+    usuarioServiceFake.listarPaginado.mockReturnValue(of(paginaFake(listaInicial.filter(u => u.id !== 1))));
 
     await component.eliminar(listaInicial[0]);
 

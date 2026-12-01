@@ -12,6 +12,15 @@ export type Permiso =
   | 'EVALUACIONES_VER' | 'EVALUACIONES_EDITAR'
   | 'REPORTES_VER';
 
+// Respuesta del backend para listados paginados (ver UsuariosAdminComponent).
+export interface PageResponse<T> {
+  contenido: T[];
+  pagina: number;
+  tamano: number;
+  totalElementos: number;
+  totalPaginas: number;
+}
+
 export interface UsuarioRegistroRequest {
   nombre: string;
   apellidoPaterno: string;

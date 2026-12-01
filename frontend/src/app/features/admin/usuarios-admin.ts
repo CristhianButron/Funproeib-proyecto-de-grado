@@ -8,6 +8,9 @@ import { ToastService } from '../../core/services/toast.service';
 import { PasswordRequisitosComponent } from '../../core/components/password-requisitos.component';
 import { Permiso, RolUsuario, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioResponse } from '../../core/models/usuario.model';
 
+const TAMANO_PAGINA = 20;
+const DEBOUNCE_BUSQUEDA_MS = 400;
+
 interface FilaPermiso {
   titulo: string;
   ver: Permiso;
@@ -49,8 +52,8 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
 
     <div class="bg-white rounded-xl shadow-card border border-outline-variant p-4 mb-6 flex flex-wrap items-center gap-3">
       <span class="material-symbols-outlined text-primary">search</span>
-      <input [(ngModel)]="busqueda" class="campo max-w-xs" placeholder="Buscar por nombre, correo o CI..." />
-      <select [(ngModel)]="filtroRol" class="campo max-w-[200px]">
+      <input [ngModel]="busqueda" (ngModelChange)="onBuscarChange($event)" class="campo max-w-xs" placeholder="Buscar por nombre, correo o CI..." />
+      <select [ngModel]="filtroRol" (ngModelChange)="onFiltroRolChange($event)" class="campo max-w-[200px]">
         <option value="">Todos los roles</option>
         <option value="ADMIN">Administrador</option>
         <option value="EVALUADOR">Evaluador</option>
@@ -76,7 +79,7 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
             </tr>
           </thead>
           <tbody class="divide-y divide-outline-variant">
-            @for (u of usuariosFiltrados(); track u.id) {
+            @for (u of usuarios(); track u.id) {
               <tr class="hover:bg-surface-low transition-colors">
                 <td class="px-6 py-4">
                   <p class="font-semibold text-sm text-on-surface">{{ u.nombreCompleto }}{{ esUsuarioActual(u) ? ' (tú)' : '' }}</p>
@@ -137,6 +140,22 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
             }
           </tbody>
         </table>
+        </div>
+        <div class="flex items-center justify-between gap-3 px-6 py-3 border-t border-outline-variant text-sm text-on-surface-variant">
+          <span>{{ totalElementos() }} usuario{{ totalElementos() === 1 ? '' : 's' }} en total</span>
+          @if (totalPaginas() > 1) {
+            <div class="flex items-center gap-3">
+              <button (click)="irAPagina(pagina() - 1)" [disabled]="pagina() === 0"
+                class="px-3 py-1.5 rounded-lg font-semibold hover:bg-surface-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                Anterior
+              </button>
+              <span>Página {{ pagina() + 1 }} de {{ totalPaginas() }}</span>
+              <button (click)="irAPagina(pagina() + 1)" [disabled]="pagina() + 1 >= totalPaginas()"
+                class="px-3 py-1.5 rounded-lg font-semibold hover:bg-surface-high transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                Siguiente
+              </button>
+            </div>
+          }
         </div>
       }
     </div>
@@ -357,18 +376,10 @@ export class UsuariosAdminComponent implements OnInit {
 
   busqueda = '';
   filtroRol: RolUsuario | '' = '';
-
-  usuariosFiltrados(): UsuarioResponse[] {
-    const texto = this.busqueda.trim().toLowerCase();
-    return this.usuarios().filter(u => {
-      const coincideTexto = !texto
-        || u.nombreCompleto.toLowerCase().includes(texto)
-        || u.correo.toLowerCase().includes(texto)
-        || u.ci.includes(texto);
-      const coincideRol = !this.filtroRol || u.rol === this.filtroRol;
-      return coincideTexto && coincideRol;
-    });
-  }
+  pagina = signal(0);
+  totalPaginas = signal(0);
+  totalElementos = signal(0);
+  private busquedaTimeout?: ReturnType<typeof setTimeout>;
 
   constructor(
     private usuarioService: UsuarioService,
@@ -384,10 +395,34 @@ export class UsuariosAdminComponent implements OnInit {
 
   cargar(): void {
     this.cargando.set(true);
-    this.usuarioService.listarTodos().subscribe({
-      next: (d) => { this.usuarios.set(d); this.cargando.set(false); },
+    this.usuarioService.listarPaginado(this.pagina(), TAMANO_PAGINA, this.busqueda, this.filtroRol || undefined).subscribe({
+      next: (res) => {
+        this.usuarios.set(res.contenido);
+        this.totalPaginas.set(res.totalPaginas);
+        this.totalElementos.set(res.totalElementos);
+        this.cargando.set(false);
+      },
       error: () => { this.cargando.set(false); this.notificar('No se pudo cargar la lista de usuarios. Intenta de nuevo en unos segundos.', true); },
     });
+  }
+
+  irAPagina(pagina: number): void {
+    if (pagina < 0 || pagina >= this.totalPaginas()) return;
+    this.pagina.set(pagina);
+    this.cargar();
+  }
+
+  // Debounce simple para no disparar una consulta por cada tecla.
+  onBuscarChange(valor: string): void {
+    this.busqueda = valor;
+    clearTimeout(this.busquedaTimeout);
+    this.busquedaTimeout = setTimeout(() => { this.pagina.set(0); this.cargar(); }, DEBOUNCE_BUSQUEDA_MS);
+  }
+
+  onFiltroRolChange(valor: RolUsuario | ''): void {
+    this.filtroRol = valor;
+    this.pagina.set(0);
+    this.cargar();
   }
 
   esUsuarioActual(u: UsuarioResponse): boolean {
@@ -441,7 +476,8 @@ export class UsuariosAdminComponent implements OnInit {
       next: (creado) => {
         this.guardando.set(false);
         this.modalCrear.set(false);
-        this.usuarios.update(l => [creado, ...l]);
+        this.pagina.set(0);
+        this.cargar();
         this.notificar(`Cuenta de ${creado.nombreCompleto} creada. Se le envió la contraseña temporal por correo.`, false);
       },
       error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'No se pudo crear el usuario', true); },
@@ -561,7 +597,7 @@ export class UsuariosAdminComponent implements OnInit {
 
     this.usuarioService.eliminar(u.id).subscribe({
       next: () => {
-        this.usuarios.update(l => l.filter(x => x.id !== u.id));
+        this.cargar();
         this.notificar(`Cuenta de ${u.nombreCompleto} eliminada.`, false);
       },
       error: (err) => this.notificar(err.error?.mensaje || 'No se pudo eliminar la cuenta', true),

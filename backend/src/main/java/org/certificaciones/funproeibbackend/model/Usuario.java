@@ -76,6 +76,17 @@ public class Usuario {
     @Builder.Default
     private Boolean debeCambiarPassword = false;
 
+    // --- Bloqueo temporal por intentos fallidos de login (ver
+    // UsuarioServiceImpl.login) ---
+
+    // Nullable: las cuentas creadas antes de este cambio quedan en NULL, por
+    // eso login() siempre debe tratar null como 0 en vez de asumirlo.
+    @Column(name = "intentos_fallidos")
+    private Integer intentosFallidos;
+
+    @Column(name = "bloqueado_hasta")
+    private LocalDateTime bloqueadoHasta;
+
     // --- Recuperación de contraseña olvidada ---
 
     @Column(name = "token_recuperacion", length = 100)

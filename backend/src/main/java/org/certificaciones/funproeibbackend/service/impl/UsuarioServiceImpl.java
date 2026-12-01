@@ -5,6 +5,7 @@ import org.certificaciones.funproeibbackend.dto.ArchivoDescargable;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordObligatorioRequest;
 import org.certificaciones.funproeibbackend.dto.CambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.LoginRequest;
+import org.certificaciones.funproeibbackend.dto.PageResponse;
 import org.certificaciones.funproeibbackend.dto.RestablecerPasswordRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioActualizarRequest;
 import org.certificaciones.funproeibbackend.dto.UsuarioCrearRequest;
@@ -33,6 +34,9 @@ import org.certificaciones.funproeibbackend.util.CorreoDesechableValidator;
 import org.certificaciones.funproeibbackend.util.TipoArchivoValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +49,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
@@ -241,14 +246,47 @@ public class UsuarioServiceImpl implements UsuarioService {
         }
     }
 
+    // Después de MAX_INTENTOS_FALLIDOS_LOGIN seguidos con la contraseña
+    // incorrecta, la cuenta queda bloqueada por MINUTOS_BLOQUEO_LOGIN: evita
+    // que alguien pruebe contraseñas al voleo contra una cuenta ajena.
+    private static final int MAX_INTENTOS_FALLIDOS_LOGIN = 3;
+    private static final long MINUTOS_BLOQUEO_LOGIN = 15;
+
     @Override
-    @Transactional(readOnly = true)
+    // Sin readOnly: tiene que poder persistir el contador de intentos
+    // fallidos y el bloqueo. noRollbackFor es necesario porque, si no, el
+    // BusinessException de "credenciales incorrectas" (lanzado a propósito
+    // en esta misma transacción) revertiría ese mismo guardado.
+    @Transactional(noRollbackFor = BusinessException.class)
     public UsuarioResponse login(LoginRequest request) {
         Usuario usuario = usuarioRepository.findByCorreo(request.getCorreo())
                 .orElseThrow(() -> new BusinessException("Correo o contraseña incorrectos"));
 
+        if (usuario.getBloqueadoHasta() != null) {
+            if (usuario.getBloqueadoHasta().isAfter(LocalDateTime.now())) {
+                long minutosRestantes = Math.max(1, Duration.between(LocalDateTime.now(), usuario.getBloqueadoHasta()).toMinutes());
+                throw new BusinessException("Cuenta bloqueada temporalmente por demasiados intentos fallidos. Vuelve a intentar en " + minutosRestantes + " minuto(s).");
+            }
+            usuario.setBloqueadoHasta(null);
+            usuario.setIntentosFallidos(0);
+        }
+
         if (!passwordEncoder.matches(request.getContrasena(), usuario.getContrasenaHash())) {
-            throw new BusinessException("Correo o contraseña incorrectos");
+            int intentos = (usuario.getIntentosFallidos() == null ? 0 : usuario.getIntentosFallidos()) + 1;
+            if (intentos >= MAX_INTENTOS_FALLIDOS_LOGIN) {
+                usuario.setIntentosFallidos(0);
+                usuario.setBloqueadoHasta(LocalDateTime.now().plusMinutes(MINUTOS_BLOQUEO_LOGIN));
+                usuarioRepository.save(usuario);
+                throw new BusinessException("Cuenta bloqueada temporalmente por demasiados intentos fallidos. Vuelve a intentar en " + MINUTOS_BLOQUEO_LOGIN + " minutos.");
+            }
+            usuario.setIntentosFallidos(intentos);
+            usuarioRepository.save(usuario);
+            throw new BusinessException("Correo o contraseña incorrectos. Te queda(n) " + (MAX_INTENTOS_FALLIDOS_LOGIN - intentos) + " intento(s) antes de que se bloquee la cuenta.");
+        }
+
+        if (usuario.getIntentosFallidos() != null && usuario.getIntentosFallidos() > 0) {
+            usuario.setIntentosFallidos(0);
+            usuarioRepository.save(usuario);
         }
 
         if (!Boolean.TRUE.equals(usuario.getEmailVerificado())) {
@@ -335,6 +373,15 @@ public class UsuarioServiceImpl implements UsuarioService {
         return usuarioRepository.findAllConUbicacion().stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<UsuarioResponse> listarPaginado(int pagina, int tamano, String busqueda, RolUsuario rol) {
+        String patron = StringUtils.hasText(busqueda) ? "%" + busqueda.trim().toLowerCase() + "%" : null;
+        Pageable pageable = PageRequest.of(Math.max(pagina, 0), Math.min(Math.max(tamano, 1), 100),
+                Sort.by("apellidoPaterno", "nombre"));
+        return PageResponse.de(usuarioRepository.buscarPaginado(rol, patron, pageable).map(this::mapToResponse));
     }
 
     @Override
