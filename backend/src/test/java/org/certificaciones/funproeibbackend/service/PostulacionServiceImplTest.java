@@ -14,19 +14,27 @@ import org.certificaciones.funproeibbackend.repository.ListaNegraRepository;
 import org.certificaciones.funproeibbackend.repository.PostulacionRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.impl.PostulacionServiceImpl;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,6 +49,11 @@ class PostulacionServiceImplTest {
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private ProgramaRepository programaRepository;
     @Mock private ListaNegraRepository listaNegraRepository;
+    // CALLS_REAL_METHODS: sin autenticación en el contexto de la prueba, el
+    // comportamiento real es "no restringe nada" (ver AccesoProgramaService),
+    // así que las pruebas que no son específicamente de esta restricción
+    // siguen funcionando igual que antes de que existiera.
+    @Mock(answer = Answers.CALLS_REAL_METHODS) private AccesoProgramaService accesoPrograma;
 
     @InjectMocks private PostulacionServiceImpl service;
 
@@ -329,5 +342,67 @@ class PostulacionServiceImplTest {
 
         assertThat(res.getEstado()).isEqualTo(EstadoPostulacion.INCOMPLETA);
         verify(postulacionRepository, never()).findByUsuarioIdAndEstadoAndProgramaTipo(any(), any(), any());
+    }
+
+    // --- Restricción por programas asignados a un evaluador (ver AccesoProgramaService) ---
+
+    @AfterEach
+    void limpiarContextoSeguridad() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void autenticarComoEvaluador(Set<Long> programasAsignados) {
+        var auth = new UsernamePasswordAuthenticationToken(
+                "9", null, List.of(new SimpleGrantedAuthority("ROLE_EVALUADOR")));
+        auth.setDetails(programasAsignados);
+        SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    @Test
+    @DisplayName("listarPorPrograma rechaza a un evaluador restringido a otros programas")
+    void listarPorPrograma_evaluadorSinAcceso_lanzaExcepcion() {
+        autenticarComoEvaluador(Set.of(5L));
+
+        assertThatThrownBy(() -> service.listarPorPrograma(2L))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(postulacionRepository, never()).findByProgramaId(any());
+    }
+
+    @Test
+    @DisplayName("listarPorPrograma permite a un evaluador restringido ver su propio programa asignado")
+    void listarPorPrograma_evaluadorConAcceso_permite() {
+        autenticarComoEvaluador(Set.of(2L));
+        when(postulacionRepository.findByProgramaId(2L)).thenReturn(List.of());
+
+        assertThat(service.listarPorPrograma(2L)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("listarPorEstado recorta la cola a los programas asignados de un evaluador restringido")
+    void listarPorEstado_evaluadorRestringido_filtraPorProgramasAsignados() {
+        Programa otroPrograma = Programa.builder().id(7L).build();
+        Postulacion deSuPrograma = Postulacion.builder().id(1L).usuario(usuario).programa(programa)
+                .estado(EstadoPostulacion.PENDIENTE).estadoAprovechamiento("PENDIENTE").build();
+        Postulacion deOtroPrograma = Postulacion.builder().id(2L).usuario(usuario).programa(otroPrograma)
+                .estado(EstadoPostulacion.PENDIENTE).estadoAprovechamiento("PENDIENTE").build();
+        when(postulacionRepository.findByEstado(EstadoPostulacion.PENDIENTE)).thenReturn(List.of(deSuPrograma, deOtroPrograma));
+        autenticarComoEvaluador(Set.of(2L));
+
+        List<PostulacionResponse> res = service.listarPorEstado(EstadoPostulacion.PENDIENTE);
+
+        assertThat(res).extracting(PostulacionResponse::getId).containsExactly(1L);
+    }
+
+    @Test
+    @DisplayName("cambiarEstado rechaza a un evaluador restringido a otros programas")
+    void cambiarEstado_evaluadorSinAcceso_lanzaExcepcion() {
+        Postulacion postulacion = Postulacion.builder().id(1L).usuario(usuario).programa(programa)
+                .estado(EstadoPostulacion.PENDIENTE).estadoAprovechamiento("PENDIENTE").build();
+        when(postulacionRepository.findById(1L)).thenReturn(Optional.of(postulacion));
+        autenticarComoEvaluador(Set.of(5L));
+
+        assertThatThrownBy(() -> service.cambiarEstado(1L, EstadoPostulacion.ACEPTADA))
+                .isInstanceOf(AccessDeniedException.class);
+        verify(postulacionRepository, never()).save(any());
     }
 }

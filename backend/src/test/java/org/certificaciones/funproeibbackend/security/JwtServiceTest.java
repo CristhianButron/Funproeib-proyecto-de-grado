@@ -25,7 +25,7 @@ class JwtServiceTest {
     @DisplayName("Un token con permisos devuelve exactamente esos permisos al validar")
     void generarYValidar_conPermisos_devuelveLosMismosPermisos() {
         Set<Permiso> permisos = EnumSet.of(Permiso.POSTULANTES_VER, Permiso.PROGRAMAS_EDITAR);
-        String token = jwtService.generarToken(10L, RolUsuario.EVALUADOR, permisos);
+        String token = jwtService.generarToken(10L, RolUsuario.EVALUADOR, permisos, Set.of());
 
         JwtService.DatosToken datos = jwtService.validar(token).orElseThrow();
 
@@ -37,11 +37,31 @@ class JwtServiceTest {
     @Test
     @DisplayName("Un token sin permisos (ADMIN/POSTULANTE) devuelve un conjunto vacío al validar")
     void generarYValidar_sinPermisos_devuelveConjuntoVacio() {
-        String token = jwtService.generarToken(1L, RolUsuario.ADMIN, Set.of());
+        String token = jwtService.generarToken(1L, RolUsuario.ADMIN, Set.of(), Set.of());
 
         JwtService.DatosToken datos = jwtService.validar(token).orElseThrow();
 
         assertThat(datos.permisos()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Un token con programas asignados devuelve exactamente esos ids al validar")
+    void generarYValidar_conProgramasAsignados_devuelveLosMismosIds() {
+        String token = jwtService.generarToken(10L, RolUsuario.EVALUADOR, Set.of(), Set.of(3L, 7L));
+
+        JwtService.DatosToken datos = jwtService.validar(token).orElseThrow();
+
+        assertThat(datos.programasAsignados()).containsExactlyInAnyOrder(3L, 7L);
+    }
+
+    @Test
+    @DisplayName("Un token sin programas asignados devuelve un conjunto vacío al validar")
+    void generarYValidar_sinProgramasAsignados_devuelveConjuntoVacio() {
+        String token = jwtService.generarToken(1L, RolUsuario.ADMIN, Set.of(), Set.of());
+
+        JwtService.DatosToken datos = jwtService.validar(token).orElseThrow();
+
+        assertThat(datos.programasAsignados()).isEmpty();
     }
 
     @Test

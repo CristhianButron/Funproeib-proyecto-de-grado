@@ -35,6 +35,11 @@ public class UsuarioResponse {
     // UsuarioServiceImpl.permisosEfectivos), no el crudo guardado en BD.
     private Set<Permiso> permisos;
 
+    // Solo tiene valores reales para EVALUADOR. Es el conjunto CRUDO (no un
+    // "efectivo" con default): vacío significa literalmente "sin
+    // restricción, ve todos los programas" (ver Usuario.programasAsignados).
+    private Set<Long> programasAsignados;
+
     // Solo viene con valor en la respuesta de login; en el resto de los
     // endpoints (perfil, listados, etc.) queda null y no se usa.
     private String token;

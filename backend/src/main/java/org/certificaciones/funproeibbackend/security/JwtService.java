@@ -40,14 +40,16 @@ public class JwtService {
         this.expiracionMinutos = expiracionMinutos;
     }
 
-    public String generarToken(Long idUsuario, RolUsuario rol, Set<Permiso> permisos) {
+    public String generarToken(Long idUsuario, RolUsuario rol, Set<Permiso> permisos, Set<Long> programasAsignados) {
         Date ahora = new Date();
         Date expira = new Date(ahora.getTime() + expiracionMinutos * 60_000);
         String permisosClaim = permisos.stream().map(Enum::name).collect(Collectors.joining(","));
+        String programasClaim = programasAsignados.stream().map(String::valueOf).collect(Collectors.joining(","));
         return Jwts.builder()
                 .subject(String.valueOf(idUsuario))
                 .claim("rol", rol.name())
                 .claim("permisos", permisosClaim)
+                .claim("programas", programasClaim)
                 .issuedAt(ahora)
                 .expiration(expira)
                 .signWith(clave)
@@ -62,7 +64,8 @@ public class JwtService {
             Long idUsuario = Long.valueOf(claims.getSubject());
             RolUsuario rol = RolUsuario.valueOf(claims.get("rol", String.class));
             Set<Permiso> permisos = parsearPermisos(claims.get("permisos", String.class));
-            return Optional.of(new DatosToken(idUsuario, rol, permisos));
+            Set<Long> programasAsignados = parsearProgramas(claims.get("programas", String.class));
+            return Optional.of(new DatosToken(idUsuario, rol, permisos, programasAsignados));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
@@ -77,6 +80,15 @@ public class JwtService {
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Permiso.class)));
     }
 
-    public record DatosToken(Long idUsuario, RolUsuario rol, Set<Permiso> permisos) {
+    private Set<Long> parsearProgramas(String claim) {
+        if (claim == null || claim.isBlank()) {
+            return Set.of();
+        }
+        return Arrays.stream(claim.split(","))
+                .map(Long::valueOf)
+                .collect(Collectors.toSet());
+    }
+
+    public record DatosToken(Long idUsuario, RolUsuario rol, Set<Permiso> permisos, Set<Long> programasAsignados) {
     }
 }

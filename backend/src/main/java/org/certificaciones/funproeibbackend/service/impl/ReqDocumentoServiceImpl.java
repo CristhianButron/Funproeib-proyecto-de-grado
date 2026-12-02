@@ -9,6 +9,7 @@ import org.certificaciones.funproeibbackend.model.ReqDocumento;
 import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.ReqDocumentoRepository;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.ReqDocumentoService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,10 +24,12 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
     private final ReqDocumentoRepository reqDocumentoRepository;
     private final ProgramaRepository programaRepository;
     private final DocumentoRepository documentoRepository;
+    private final AccesoProgramaService accesoPrograma;
 
     @Override
     @Transactional
     public ReqDocumentoResponse crear(ReqDocumentoRequest request) {
+        accesoPrograma.verificarAcceso(request.getIdPrograma());
         Programa programa = programaRepository.findById(request.getIdPrograma())
                 .orElseThrow(() -> new ResourceNotFoundException("Programa no encontrado con id: " + request.getIdPrograma()));
 
@@ -45,6 +48,7 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
     @Transactional
     public ReqDocumentoResponse actualizar(Long id, ReqDocumentoRequest request) {
         ReqDocumento reqDocumento = buscarReqDocumento(id);
+        accesoPrograma.verificarAcceso(reqDocumento.getPrograma().getId());
         reqDocumento.setNombreDocumento(request.getNombreDocumento());
         reqDocumento.setDescripcion(request.getDescripcion());
         reqDocumento.setObligatorio(request.getObligatorio());
@@ -59,6 +63,7 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
     @Transactional
     public void eliminar(Long id) {
         ReqDocumento reqDocumento = buscarReqDocumento(id);
+        accesoPrograma.verificarAcceso(reqDocumento.getPrograma().getId());
         if (documentoRepository.existsByReqDocumentoId(id)) {
             throw new BusinessException("No se puede eliminar: ya hay postulantes que subieron este documento. Puedes editarlo en su lugar.");
         }

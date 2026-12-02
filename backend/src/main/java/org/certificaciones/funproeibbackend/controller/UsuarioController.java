@@ -178,6 +178,14 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.actualizarPermisos(id, permisos));
     }
 
+    // Igual que actualizarPermisos, pero para restringir a un evaluador a
+    // solo ciertos programas (ver Usuario.programasAsignados y
+    // AccesoProgramaService): vacío = sin restricción, ve todos.
+    @PatchMapping("/{id}/programas-asignados")
+    public ResponseEntity<UsuarioResponse> actualizarProgramasAsignados(@PathVariable Long id, @RequestParam(required = false) Set<Long> programas) {
+        return ResponseEntity.ok(usuarioService.actualizarProgramasAsignados(id, programas));
+    }
+
     @GetMapping("/{id}/carnet/anverso")
     public ResponseEntity<Resource> carnetAnverso(@PathVariable Long id) {
         return servirCarnet(usuarioService.obtenerCarnet(id, true));

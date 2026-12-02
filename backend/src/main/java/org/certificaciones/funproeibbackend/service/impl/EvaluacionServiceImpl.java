@@ -21,6 +21,7 @@ import org.certificaciones.funproeibbackend.repository.EvaluacionRepository;
 import org.certificaciones.funproeibbackend.repository.PostulacionRepository;
 import org.certificaciones.funproeibbackend.repository.ReqDocumentoRepository;
 import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.EvaluacionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -50,12 +51,14 @@ public class EvaluacionServiceImpl implements EvaluacionService {
     private final CriterioEvaluacionRepository criterioRepository;
     private final ReqDocumentoRepository reqDocumentoRepository;
     private final DocumentoRepository documentoRepository;
+    private final AccesoProgramaService accesoPrograma;
 
     @Override
     @Transactional
     public EvaluacionResponse evaluar(EvaluacionRequest request) {
         Postulacion postulacion = postulacionRepository.findById(request.getIdPostulacion())
                 .orElseThrow(() -> new ResourceNotFoundException("Postulación no encontrada con id: " + request.getIdPostulacion()));
+        accesoPrograma.verificarAcceso(postulacion.getPrograma().getId());
 
         if (!postulacion.getEstado().equals(EstadoPostulacion.PENDIENTE)) {
             throw new BusinessException("Solo se pueden evaluar postulaciones en estado PENDIENTE");
@@ -99,6 +102,7 @@ public class EvaluacionServiceImpl implements EvaluacionService {
     public EvaluacionResponse obtenerPorPostulacion(Long idPostulacion) {
         Evaluacion evaluacion = evaluacionRepository.findByPostulacionId(idPostulacion)
                 .orElseThrow(() -> new ResourceNotFoundException("No existe evaluación para la postulación con id: " + idPostulacion));
+        accesoPrograma.verificarAcceso(evaluacion.getPostulacion().getPrograma().getId());
 
         List<DetalleEvaluacion> detalles = detalleRepository.findByEvaluacionId(evaluacion.getId());
         return buildResponse(evaluacion, detalles);
@@ -115,6 +119,7 @@ public class EvaluacionServiceImpl implements EvaluacionService {
     public EvaluacionResponse actualizar(Long idPostulacion, EvaluacionRequest request) {
         Postulacion postulacion = postulacionRepository.findById(idPostulacion)
                 .orElseThrow(() -> new ResourceNotFoundException("Postulación no encontrada con id: " + idPostulacion));
+        accesoPrograma.verificarAcceso(postulacion.getPrograma().getId());
 
         if (postulacion.getEstado() == EstadoPostulacion.PENDIENTE
                 || postulacion.getEstado() == EstadoPostulacion.INCOMPLETA

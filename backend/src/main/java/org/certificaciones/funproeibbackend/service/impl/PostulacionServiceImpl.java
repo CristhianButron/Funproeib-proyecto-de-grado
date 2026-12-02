@@ -15,6 +15,7 @@ import org.certificaciones.funproeibbackend.repository.ListaNegraRepository;
 import org.certificaciones.funproeibbackend.repository.PostulacionRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.PostulacionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,6 +33,7 @@ public class PostulacionServiceImpl implements PostulacionService {
     private final UsuarioRepository usuarioRepository;
     private final ProgramaRepository programaRepository;
     private final ListaNegraRepository listaNegraRepository;
+    private final AccesoProgramaService accesoPrograma;
 
     @Value("${app.contacto.telefono}")
     private String telefonoContacto;
@@ -88,12 +90,15 @@ public class PostulacionServiceImpl implements PostulacionService {
     @Override
     @Transactional(readOnly = true)
     public PostulacionResponse obtenerPorId(Long id) {
-        return mapToResponse(buscarPostulacion(id));
+        Postulacion postulacion = buscarPostulacion(id);
+        accesoPrograma.verificarAcceso(postulacion.getPrograma().getId());
+        return mapToResponse(postulacion);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<PostulacionResponse> listarPorPrograma(Long idPrograma) {
+        accesoPrograma.verificarAcceso(idPrograma);
         return postulacionRepository.findByProgramaId(idPrograma).stream()
                 .map(this::mapToResponse)
                 .toList();
@@ -110,15 +115,19 @@ public class PostulacionServiceImpl implements PostulacionService {
     @Override
     @Transactional(readOnly = true)
     public List<PostulacionResponse> listarPorEstado(EstadoPostulacion estado) {
-        return postulacionRepository.findByEstado(estado).stream()
-                .map(this::mapToResponse)
-                .toList();
+        // Transversal a todos los programas (la cola de pendientes por
+        // calificar de Evaluaciones): se recorta a los asignados en vez de
+        // rechazar de plano, porque no hay un único idPrograma que validar.
+        return accesoPrograma.filtrarPorAsignacion(
+                postulacionRepository.findByEstado(estado), p -> p.getPrograma().getId()
+        ).stream().map(this::mapToResponse).toList();
     }
 
     @Override
     @Transactional
     public PostulacionResponse cambiarEstado(Long id, EstadoPostulacion nuevoEstado) {
         Postulacion postulacion = buscarPostulacion(id);
+        accesoPrograma.verificarAcceso(postulacion.getPrograma().getId());
         postulacion.setEstado(nuevoEstado);
         return mapToResponse(postulacionRepository.save(postulacion));
     }
@@ -127,6 +136,7 @@ public class PostulacionServiceImpl implements PostulacionService {
     @Transactional
     public PostulacionResponse registrarAprovechamiento(Long id, EstadoAprovechamiento estadoAprovechamiento) {
         Postulacion postulacion = buscarPostulacion(id);
+        accesoPrograma.verificarAcceso(postulacion.getPrograma().getId());
 
         if (postulacion.getEstado() != EstadoPostulacion.ACEPTADA) {
             throw new BusinessException("Solo se puede registrar el aprovechamiento de postulaciones ACEPTADAS");

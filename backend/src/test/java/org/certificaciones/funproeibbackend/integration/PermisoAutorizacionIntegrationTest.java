@@ -64,7 +64,7 @@ class PermisoAutorizacionIntegrationTest {
     }
 
     private String tokenPara(Long idUsuario, Set<Permiso> permisos) {
-        return "Bearer " + jwtService.generarToken(idUsuario, RolUsuario.EVALUADOR, permisos);
+        return "Bearer " + jwtService.generarToken(idUsuario, RolUsuario.EVALUADOR, permisos, Set.of());
     }
 
     @Test

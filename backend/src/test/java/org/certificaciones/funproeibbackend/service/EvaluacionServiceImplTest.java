@@ -7,11 +7,13 @@ import org.certificaciones.funproeibbackend.exception.BusinessException;
 import org.certificaciones.funproeibbackend.model.*;
 import org.certificaciones.funproeibbackend.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.repository.*;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.impl.EvaluacionServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -40,6 +42,9 @@ class EvaluacionServiceImplTest {
     // vacuamente y no afecta a los tests existentes de esta clase.
     @Mock private ReqDocumentoRepository reqDocumentoRepository;
     @Mock private DocumentoRepository documentoRepository;
+    // CALLS_REAL_METHODS: sin autenticación en el contexto de la prueba, el
+    // comportamiento real es "no restringe nada" (ver AccesoProgramaService).
+    @Mock(answer = Answers.CALLS_REAL_METHODS) private AccesoProgramaService accesoPrograma;
 
     @InjectMocks private EvaluacionServiceImpl service;
 
@@ -288,5 +293,30 @@ class EvaluacionServiceImplTest {
         assertThatThrownBy(() -> service.actualizar(5L, request))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("todavía no tiene una evaluación");
+    }
+
+    // --- Restricción por programas asignados a un evaluador (ver AccesoProgramaService) ---
+
+    @org.junit.jupiter.api.AfterEach
+    void limpiarContextoSeguridad() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
+    private void autenticarComoEvaluador(java.util.Set<Long> programasAsignados) {
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                "9", null, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EVALUADOR")));
+        auth.setDetails(programasAsignados);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    @Test
+    @DisplayName("evaluar rechaza a un evaluador restringido a otros programas")
+    void evaluar_evaluadorSinAcceso_lanzaExcepcion() {
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        autenticarComoEvaluador(java.util.Set.of(99L));
+
+        assertThatThrownBy(() -> service.evaluar(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(evaluacionRepository, never()).save(any());
     }
 }

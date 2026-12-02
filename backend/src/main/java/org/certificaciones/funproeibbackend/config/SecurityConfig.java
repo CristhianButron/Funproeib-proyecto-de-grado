@@ -91,7 +91,8 @@ public class SecurityConfig {
                         // verificación de documentos.
                         .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/usuarios/pagina", "/api/usuarios/pendientes-identidad").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
-                                "/api/usuarios/*/permisos", "/api/usuarios/*/identidad/**", "/api/usuarios/*/contrasena").hasRole("ADMIN")
+                                "/api/usuarios/*/permisos", "/api/usuarios/*/programas-asignados",
+                                "/api/usuarios/*/identidad/**", "/api/usuarios/*/contrasena").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
                         .requestMatchers("/api/lista-negra/**").hasRole("ADMIN")

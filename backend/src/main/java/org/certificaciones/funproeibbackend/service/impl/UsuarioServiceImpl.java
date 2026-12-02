@@ -16,6 +16,7 @@ import org.certificaciones.funproeibbackend.exception.BusinessException;
 import org.certificaciones.funproeibbackend.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.model.Ciudad;
 import org.certificaciones.funproeibbackend.model.Postulacion;
+import org.certificaciones.funproeibbackend.model.Programa;
 import org.certificaciones.funproeibbackend.model.Usuario;
 import org.certificaciones.funproeibbackend.model.enums.NivelEducativo;
 import org.certificaciones.funproeibbackend.model.enums.Permiso;
@@ -24,6 +25,7 @@ import org.certificaciones.funproeibbackend.repository.CiudadRepository;
 import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.repository.EvaluacionRepository;
 import org.certificaciones.funproeibbackend.repository.PostulacionRepository;
+import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.RespuestaPostulacionRepository;
 import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
 import org.certificaciones.funproeibbackend.security.JwtService;
@@ -55,6 +57,7 @@ import java.time.LocalDateTime;
 import java.time.Period;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -95,6 +98,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final DocumentoRepository documentoRepository;
     private final RespuestaPostulacionRepository respuestaPostulacionRepository;
     private final EvaluacionRepository evaluacionRepository;
+    private final ProgramaRepository programaRepository;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Value("${app.uploads.dir:uploads}")
@@ -192,6 +196,8 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .debeCambiarPassword(true)
                 .permisos(request.getRol() == RolUsuario.EVALUADOR && request.getPermisos() != null && !request.getPermisos().isEmpty()
                         ? EnumSet.copyOf(request.getPermisos()) : EnumSet.noneOf(Permiso.class))
+                .programasAsignados(request.getRol() == RolUsuario.EVALUADOR
+                        ? new HashSet<>(validarProgramasExisten(request.getProgramasAsignados())) : new HashSet<>())
                 .build();
 
         Usuario guardado = usuarioRepository.save(usuario);
@@ -302,7 +308,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         }
 
         UsuarioResponse response = mapToResponse(usuario);
-        response.setToken(jwtService.generarToken(usuario.getId(), usuario.getRol(), permisosEfectivos(usuario)));
+        response.setToken(jwtService.generarToken(usuario.getId(), usuario.getRol(), permisosEfectivos(usuario), programasAsignadosEfectivos(usuario)));
         return response;
     }
 
@@ -546,6 +552,32 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
+    @Transactional
+    public UsuarioResponse actualizarProgramasAsignados(Long id, Set<Long> programas) {
+        Usuario usuario = buscarUsuario(id);
+        if (usuario.getRol() != RolUsuario.EVALUADOR) {
+            throw new BusinessException("Los programas asignados solo aplican a cuentas con rol EVALUADOR");
+        }
+        usuario.setProgramasAsignados(new HashSet<>(validarProgramasExisten(programas)));
+        usuarioRepository.save(usuario);
+        return mapToResponse(usuario);
+    }
+
+    // Vacío/null = sin restricción (ver Usuario.programasAsignados); si no,
+    // cada id tiene que corresponder a un programa real.
+    private Set<Long> validarProgramasExisten(Set<Long> programas) {
+        Set<Long> solicitados = programas == null ? Set.of() : programas;
+        if (solicitados.isEmpty()) {
+            return solicitados;
+        }
+        List<Long> idsExistentes = programaRepository.findAllById(solicitados).stream().map(Programa::getId).toList();
+        if (idsExistentes.size() != solicitados.size()) {
+            throw new BusinessException("Hay un programa que no existe entre los que intentas asignar");
+        }
+        return solicitados;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public ArchivoDescargable obtenerCarnet(Long id, boolean anverso) {
         Usuario usuario = buscarUsuario(id);
@@ -665,6 +697,15 @@ public class UsuarioServiceImpl implements UsuarioService {
         return usuario.getPermisos().isEmpty() ? PERMISOS_DEFAULT_EVALUADOR : usuario.getPermisos();
     }
 
+    // A diferencia de permisosEfectivos, acá un conjunto vacío NO tiene un
+    // default que lo reemplace: significa "sin restricción" (ve todos los
+    // programas), que es justamente el comportamiento de siempre. Por eso
+    // no hace falta una constante PROGRAMAS_DEFAULT: el "default" ya es el
+    // conjunto vacío tal cual.
+    private Set<Long> programasAsignadosEfectivos(Usuario usuario) {
+        return usuario.getRol() == RolUsuario.EVALUADOR ? usuario.getProgramasAsignados() : Set.of();
+    }
+
     // Solo quien cursó/cursa secundaria puede no tener carrera todavía; para
     // cualquier otro nivel educativo, al menos una carrera u ocupación es
     // obligatoria (usado tanto al registrarse como al editar el perfil).
@@ -723,6 +764,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .identidadVerificada(usuario.getIdentidadVerificada())
                 .debeCambiarPassword(usuario.getDebeCambiarPassword())
                 .permisos(permisosEfectivos(usuario))
+                .programasAsignados(usuario.getRol() == RolUsuario.EVALUADOR ? usuario.getProgramasAsignados() : Set.of())
                 .genero(usuario.getGenero())
                 .fechaNacimiento(usuario.getFechaNacimiento())
                 .edad(edad)

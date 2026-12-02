@@ -38,6 +38,7 @@ public interface UsuarioService {
     UsuarioResponse cambiarRol(Long id, RolUsuario nuevoRol);
     UsuarioResponse cambiarActivo(Long id, boolean activo);
     UsuarioResponse actualizarPermisos(Long id, Set<Permiso> permisos);
+    UsuarioResponse actualizarProgramasAsignados(Long id, Set<Long> programas);
     ArchivoDescargable obtenerCarnet(Long id, boolean anverso);
     List<UsuarioResponse> listarPendientesIdentidad();
     UsuarioResponse verificarIdentidad(Long id);
