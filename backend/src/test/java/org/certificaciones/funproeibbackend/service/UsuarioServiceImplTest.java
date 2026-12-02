@@ -13,6 +13,7 @@ import org.certificaciones.funproeibbackend.exception.BusinessException;
 import org.certificaciones.funproeibbackend.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.model.Ciudad;
 import org.certificaciones.funproeibbackend.model.Postulacion;
+import org.certificaciones.funproeibbackend.model.Programa;
 import org.certificaciones.funproeibbackend.model.Usuario;
 import org.certificaciones.funproeibbackend.model.enums.NivelEducativo;
 import org.certificaciones.funproeibbackend.model.enums.Permiso;
@@ -21,6 +22,7 @@ import org.certificaciones.funproeibbackend.repository.CiudadRepository;
 import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.repository.EvaluacionRepository;
 import org.certificaciones.funproeibbackend.repository.PostulacionRepository;
+import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.RespuestaPostulacionRepository;
 import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
 import org.certificaciones.funproeibbackend.security.JwtService;
@@ -41,6 +43,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -65,6 +68,7 @@ class UsuarioServiceImplTest {
     @Mock private DocumentoRepository documentoRepository;
     @Mock private RespuestaPostulacionRepository respuestaPostulacionRepository;
     @Mock private EvaluacionRepository evaluacionRepository;
+    @Mock private ProgramaRepository programaRepository;
 
     @InjectMocks private UsuarioServiceImpl service;
 
@@ -334,7 +338,7 @@ class UsuarioServiceImplTest {
 
         when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("admin12345", "HASH")).thenReturn(true);
-        when(jwtService.generarToken(eq(1L), eq(RolUsuario.ADMIN), any())).thenReturn("fake-token");
+        when(jwtService.generarToken(eq(1L), eq(RolUsuario.ADMIN), any(), any())).thenReturn("fake-token");
 
         UsuarioResponse res = service.login(req);
 
@@ -391,7 +395,7 @@ class UsuarioServiceImplTest {
         assertThatThrownBy(() -> service.login(req))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("revisión");
-        verify(jwtService, never()).generarToken(any(), any(), any());
+        verify(jwtService, never()).generarToken(any(), any(), any(), any());
     }
 
     @Test
@@ -462,7 +466,7 @@ class UsuarioServiceImplTest {
 
         when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
-        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+        when(jwtService.generarToken(any(), any(), any(), any())).thenReturn("tok");
 
         service.login(req);
 
@@ -482,7 +486,7 @@ class UsuarioServiceImplTest {
 
         when(usuarioRepository.findByCorreo("admin@funproeib.org")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
-        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+        when(jwtService.generarToken(any(), any(), any(), any())).thenReturn("tok");
 
         service.login(req);
 
@@ -766,6 +770,63 @@ class UsuarioServiceImplTest {
     }
 
     @Test
+    @DisplayName("crear un EVALUADOR con programas asignados los guarda tal cual")
+    void crear_evaluadorConProgramasAsignados_losGuardaTalCual() {
+        UsuarioCrearRequest req = new UsuarioCrearRequest();
+        req.setNombre("Eva"); req.setApellidoPaterno("Luadora"); req.setCorreo("eva5@correo.com");
+        req.setCi("5555558"); req.setRol(RolUsuario.EVALUADOR);
+        req.setProgramasAsignados(Set.of(2L, 3L));
+
+        when(usuarioRepository.existsByCorreo("eva5@correo.com")).thenReturn(false);
+        when(usuarioRepository.existsByCi("5555558")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
+        when(programaRepository.findAllById(Set.of(2L, 3L)))
+                .thenReturn(List.of(Programa.builder().id(2L).build(), Programa.builder().id(3L).build()));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.crear(req);
+
+        assertThat(res.getProgramasAsignados()).containsExactlyInAnyOrder(2L, 3L);
+    }
+
+    @Test
+    @DisplayName("crear un ADMIN ignora cualquier programa asignado que venga en la petición")
+    void crear_admin_ignoraProgramasAsignados() {
+        UsuarioCrearRequest req = new UsuarioCrearRequest();
+        req.setNombre("Ad"); req.setApellidoPaterno("Min2"); req.setCorreo("admin3@correo.com");
+        req.setCi("5555559"); req.setRol(RolUsuario.ADMIN);
+        req.setProgramasAsignados(Set.of(2L));
+
+        when(usuarioRepository.existsByCorreo("admin3@correo.com")).thenReturn(false);
+        when(usuarioRepository.existsByCi("5555559")).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.crear(req);
+
+        assertThat(res.getProgramasAsignados()).isEmpty();
+        verify(programaRepository, never()).findAllById(any());
+    }
+
+    @Test
+    @DisplayName("crear un EVALUADOR con un id de programa inexistente lanza excepción")
+    void crear_evaluadorConProgramaInexistente_lanzaExcepcion() {
+        UsuarioCrearRequest req = new UsuarioCrearRequest();
+        req.setNombre("Eva"); req.setApellidoPaterno("Luadora"); req.setCorreo("eva6@correo.com");
+        req.setCi("5555560"); req.setRol(RolUsuario.EVALUADOR);
+        req.setProgramasAsignados(Set.of(99L));
+
+        when(usuarioRepository.existsByCorreo("eva6@correo.com")).thenReturn(false);
+        when(usuarioRepository.existsByCi("5555560")).thenReturn(false);
+        when(programaRepository.findAllById(Set.of(99L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.crear(req))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("no existe");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
     @DisplayName("crear un ADMIN ignora cualquier permiso que venga en la petición")
     void crear_admin_ignoraPermisos() {
         UsuarioCrearRequest req = new UsuarioCrearRequest();
@@ -806,6 +867,60 @@ class UsuarioServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("EVALUADOR");
         verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizarProgramasAsignados reemplaza el conjunto guardado de un EVALUADOR")
+    void actualizarProgramasAsignados_evaluador_reemplazaElConjunto() {
+        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR)
+                .programasAsignados(new HashSet<>(Set.of(1L))).build();
+        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
+        when(programaRepository.findAllById(Set.of(2L, 3L)))
+                .thenReturn(List.of(Programa.builder().id(2L).build(), Programa.builder().id(3L).build()));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.actualizarProgramasAsignados(4L, Set.of(2L, 3L));
+
+        assertThat(res.getProgramasAsignados()).containsExactlyInAnyOrder(2L, 3L);
+    }
+
+    @Test
+    @DisplayName("actualizarProgramasAsignados rechaza aplicarse a una cuenta que no es EVALUADOR")
+    void actualizarProgramasAsignados_noEvaluador_lanzaExcepcion() {
+        Usuario admin = Usuario.builder().id(1L).rol(RolUsuario.ADMIN).build();
+        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> service.actualizarProgramasAsignados(1L, Set.of(2L)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("EVALUADOR");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizarProgramasAsignados rechaza un id de programa que no existe")
+    void actualizarProgramasAsignados_programaInexistente_lanzaExcepcion() {
+        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR).build();
+        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
+        when(programaRepository.findAllById(Set.of(99L))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.actualizarProgramasAsignados(4L, Set.of(99L)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("no existe");
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizarProgramasAsignados con un conjunto vacío deja al evaluador sin restricción")
+    void actualizarProgramasAsignados_vacio_dejaSinRestriccion() {
+        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR)
+                .programasAsignados(new HashSet<>(Set.of(1L))).build();
+        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
+        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UsuarioResponse res = service.actualizarProgramasAsignados(4L, Set.of());
+
+        assertThat(res.getProgramasAsignados()).isEmpty();
+        verify(programaRepository, never()).findAllById(any());
     }
 
     @Test
@@ -852,7 +967,7 @@ class UsuarioServiceImplTest {
 
         when(usuarioRepository.findByCorreo("eva3@correo.com")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
-        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+        when(jwtService.generarToken(any(), any(), any(), any())).thenReturn("tok");
 
         service.login(req);
 
@@ -860,7 +975,7 @@ class UsuarioServiceImplTest {
                 Permiso.POSTULANTES_VER, Permiso.POSTULANTES_EDITAR,
                 Permiso.BENEFICIARIOS_VER, Permiso.BENEFICIARIOS_EDITAR,
                 Permiso.EVALUACIONES_VER, Permiso.EVALUACIONES_EDITAR,
-                Permiso.REPORTES_VER)));
+                Permiso.REPORTES_VER)), any());
     }
 
     @Test
@@ -876,11 +991,11 @@ class UsuarioServiceImplTest {
 
         when(usuarioRepository.findByCorreo("eva4@correo.com")).thenReturn(Optional.of(usuario));
         when(passwordEncoder.matches("clave1234", "HASH")).thenReturn(true);
-        when(jwtService.generarToken(any(), any(), any())).thenReturn("tok");
+        when(jwtService.generarToken(any(), any(), any(), any())).thenReturn("tok");
 
         service.login(req);
 
-        verify(jwtService).generarToken(eq(7L), eq(RolUsuario.EVALUADOR), eq(Set.of(Permiso.PROGRAMAS_VER)));
+        verify(jwtService).generarToken(eq(7L), eq(RolUsuario.EVALUADOR), eq(Set.of(Permiso.PROGRAMAS_VER)), any());
     }
 
     @Test

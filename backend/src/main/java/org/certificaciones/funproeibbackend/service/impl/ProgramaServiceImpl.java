@@ -9,6 +9,7 @@ import org.certificaciones.funproeibbackend.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.model.enums.EstadoPrograma;
 import org.certificaciones.funproeibbackend.repository.PostulacionRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.ProgramaService;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -30,6 +31,7 @@ public class ProgramaServiceImpl implements ProgramaService {
 
     private final ProgramaRepository programaRepository;
     private final PostulacionRepository postulacionRepository;
+    private final AccesoProgramaService accesoPrograma;
 
     @Override
     @Transactional
@@ -61,7 +63,11 @@ public class ProgramaServiceImpl implements ProgramaService {
     @Override
     @Transactional(readOnly = true)
     public List<ProgramaResponse> listarTodos() {
-        List<Programa> programas = programaRepository.findAll();
+        // Para un evaluador restringido a ciertos programas (ver
+        // AccesoProgramaService), recorta la lista a esos; para cualquier
+        // otro caller (público, postulante, admin, evaluador sin
+        // restricción) la deja intacta -este mismo endpoint es público-.
+        List<Programa> programas = accesoPrograma.filtrarPorAsignacion(programaRepository.findAll(), Programa::getId);
         if (programas.isEmpty()) {
             return List.of();
         }
@@ -88,6 +94,7 @@ public class ProgramaServiceImpl implements ProgramaService {
     @Transactional
     public ProgramaResponse actualizar(Long id, ProgramaRequest request) {
         Programa programa = buscarPrograma(id);
+        accesoPrograma.verificarAcceso(id);
 
         validarFechas(request.getFechaInicio(), request.getFechaFin(), "La fecha de fin no puede ser anterior a hoy");
 
@@ -107,6 +114,7 @@ public class ProgramaServiceImpl implements ProgramaService {
     @Transactional
     public ProgramaResponse cambiarEstado(Long id, String nuevoEstado) {
         Programa programa = buscarPrograma(id);
+        accesoPrograma.verificarAcceso(id);
         EstadoPrograma estado;
         try {
             estado = EstadoPrograma.valueOf(nuevoEstado.toUpperCase());

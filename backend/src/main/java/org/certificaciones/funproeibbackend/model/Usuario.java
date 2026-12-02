@@ -168,6 +168,16 @@ public class Usuario {
     @Builder.Default
     private Set<Permiso> permisos = new HashSet<>();
 
+    // Solo tiene efecto cuando rol == EVALUADOR: un conjunto vacío significa
+    // "sin restricción" (ve todos los programas, el comportamiento de
+    // siempre), así que un evaluador existente no se ve afectado hasta que
+    // un admin le asigne programas puntuales (ver AccesoProgramaService).
+    @ElementCollection(fetch = FetchType.LAZY)
+    @CollectionTable(name = "usuario_programa_asignado", joinColumns = @JoinColumn(name = "id_usuario"))
+    @Column(name = "id_programa")
+    @Builder.Default
+    private Set<Long> programasAsignados = new HashSet<>();
+
     /**
      * Nombre completo derivado (no persistido) para mostrar en listados y
      * reportes sin duplicar el dato en la base.

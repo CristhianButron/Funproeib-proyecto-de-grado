@@ -81,7 +81,7 @@ class PostulacionAprovechamientoIntegrationTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
         Usuario admin = usuarioRepository.findByCorreo("admin@funproeib.org").orElseThrow();
-        tokenAdmin = "Bearer " + jwtService.generarToken(admin.getId(), admin.getRol(), Set.of());
+        tokenAdmin = "Bearer " + jwtService.generarToken(admin.getId(), admin.getRol(), Set.of(), Set.of());
     }
 
     private Long idCiudadLaPaz() {

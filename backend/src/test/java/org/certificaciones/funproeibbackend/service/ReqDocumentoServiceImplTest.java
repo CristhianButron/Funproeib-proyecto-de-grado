@@ -10,11 +10,13 @@ import org.certificaciones.funproeibbackend.model.enums.TipoDocumento;
 import org.certificaciones.funproeibbackend.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
 import org.certificaciones.funproeibbackend.repository.ReqDocumentoRepository;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.impl.ReqDocumentoServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -35,12 +37,13 @@ class ReqDocumentoServiceImplTest {
     @Mock private ReqDocumentoRepository reqDocumentoRepository;
     @Mock private ProgramaRepository programaRepository;
     @Mock private DocumentoRepository documentoRepository;
+    @Mock(answer = Answers.CALLS_REAL_METHODS) private AccesoProgramaService accesoPrograma;
 
     private ReqDocumentoServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new ReqDocumentoServiceImpl(reqDocumentoRepository, programaRepository, documentoRepository);
+        service = new ReqDocumentoServiceImpl(reqDocumentoRepository, programaRepository, documentoRepository, accesoPrograma);
     }
 
     @Test
@@ -106,7 +109,8 @@ class ReqDocumentoServiceImplTest {
     @Test
     @DisplayName("eliminar borra un requisito que todavía no tiene documentos subidos")
     void eliminar_sinDocumentos_borra() {
-        ReqDocumento existente = ReqDocumento.builder().id(1L).nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).build();
+        Programa programa = Programa.builder().id(2L).build();
+        ReqDocumento existente = ReqDocumento.builder().id(1L).programa(programa).nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).build();
         when(reqDocumentoRepository.findById(1L)).thenReturn(Optional.of(existente));
         when(documentoRepository.existsByReqDocumentoId(1L)).thenReturn(false);
 
@@ -118,7 +122,8 @@ class ReqDocumentoServiceImplTest {
     @Test
     @DisplayName("eliminar rechaza borrar un requisito que ya tiene documentos subidos")
     void eliminar_conDocumentos_lanzaExcepcion() {
-        ReqDocumento existente = ReqDocumento.builder().id(1L).nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).build();
+        Programa programa = Programa.builder().id(2L).build();
+        ReqDocumento existente = ReqDocumento.builder().id(1L).programa(programa).nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).build();
         when(reqDocumentoRepository.findById(1L)).thenReturn(Optional.of(existente));
         when(documentoRepository.existsByReqDocumentoId(1L)).thenReturn(true);
 
@@ -126,5 +131,52 @@ class ReqDocumentoServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("No se puede eliminar");
         verify(reqDocumentoRepository, never()).delete(any());
+    }
+
+    // --- Restricción por programas asignados a un evaluador (ver AccesoProgramaService) ---
+
+    @org.junit.jupiter.api.AfterEach
+    void limpiarContextoSeguridad() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
+    private void autenticarComoEvaluador(java.util.Set<Long> programasAsignados) {
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                "9", null, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EVALUADOR")));
+        auth.setDetails(programasAsignados);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    @Test
+    @DisplayName("crear rechaza a un evaluador restringido a otros programas")
+    void crear_evaluadorSinAcceso_lanzaExcepcion() {
+        ReqDocumentoRequest request = new ReqDocumentoRequest();
+        request.setIdPrograma(2L);
+        request.setNombreDocumento("CI");
+        request.setTipoPermitido(TipoDocumento.PDF);
+        autenticarComoEvaluador(java.util.Set.of(5L));
+
+        assertThatThrownBy(() -> service.crear(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(reqDocumentoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("actualizar rechaza a un evaluador restringido a otros programas")
+    void actualizar_evaluadorSinAcceso_lanzaExcepcion() {
+        Programa programa = Programa.builder().id(2L).build();
+        ReqDocumento existente = ReqDocumento.builder().id(1L).programa(programa)
+                .nombreDocumento("CI").tipoPermitido(TipoDocumento.PDF).build();
+        when(reqDocumentoRepository.findById(1L)).thenReturn(Optional.of(existente));
+        autenticarComoEvaluador(java.util.Set.of(5L));
+
+        ReqDocumentoRequest request = new ReqDocumentoRequest();
+        request.setIdPrograma(2L);
+        request.setNombreDocumento("Otro nombre");
+        request.setTipoPermitido(TipoDocumento.PDF);
+
+        assertThatThrownBy(() -> service.actualizar(1L, request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(reqDocumentoRepository, never()).save(any());
     }
 }

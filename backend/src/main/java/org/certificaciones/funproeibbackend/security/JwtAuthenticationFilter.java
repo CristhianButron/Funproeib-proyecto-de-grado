@@ -24,6 +24,11 @@ import java.util.List;
  * "PERM_<permiso>" por cada permiso del token -solo EVALUADOR los trae-). Si
  * no viene token, o es inválido, simplemente sigue sin autenticar — es
  * SecurityConfig quien decide después si esa ruta necesitaba estarlo.
+ *
+ * Los programas asignados (también solo EVALUADOR) no son una autoridad de
+ * ruta -son datos para filtrar/validar id por id dentro de cada servicio,
+ * ver AccesoProgramaService-, así que van en "details" del Authentication en
+ * vez de como GrantedAuthority.
  */
 @Component
 @RequiredArgsConstructor
@@ -46,6 +51,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 datos.permisos().forEach(permiso -> authorities.add(new SimpleGrantedAuthority("PERM_" + permiso.name())));
                 var auth = new UsernamePasswordAuthenticationToken(
                         String.valueOf(datos.idUsuario()), null, authorities);
+                auth.setDetails(datos.programasAsignados());
                 SecurityContextHolder.getContext().setAuthentication(auth);
             });
         }

@@ -78,7 +78,7 @@ class DocumentoRespuestaAutorizacionIntegrationTest {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).apply(springSecurity()).build();
 
         Usuario admin = usuarioRepository.findByCorreo("admin@funproeib.org").orElseThrow();
-        tokenAdmin = "Bearer " + jwtService.generarToken(admin.getId(), admin.getRol(), Set.of());
+        tokenAdmin = "Bearer " + jwtService.generarToken(admin.getId(), admin.getRol(), Set.of(), Set.of());
 
         Ciudad ciudad = ciudadRepository.findFirstByNombreIgnoreCaseAndPaisNombreIgnoreCase("La Paz", "Bolivia")
                 .orElseThrow();
@@ -91,7 +91,7 @@ class DocumentoRespuestaAutorizacionIntegrationTest {
                 .rol(RolUsuario.POSTULANTE).fechaRegistro(LocalDate.now())
                 .activo(true).emailVerificado(true).identidadVerificada(true)
                 .ciudad(ciudad).build()).getId();
-        tokenA = "Bearer " + jwtService.generarToken(idUsuarioA, RolUsuario.POSTULANTE, Set.of());
+        tokenA = "Bearer " + jwtService.generarToken(idUsuarioA, RolUsuario.POSTULANTE, Set.of(), Set.of());
 
         Long idUsuarioB = usuarioRepository.save(Usuario.builder()
                 .nombre("Postulante").apellidoPaterno("B")
@@ -100,7 +100,7 @@ class DocumentoRespuestaAutorizacionIntegrationTest {
                 .rol(RolUsuario.POSTULANTE).fechaRegistro(LocalDate.now())
                 .activo(true).emailVerificado(true).identidadVerificada(true)
                 .ciudad(ciudad).build()).getId();
-        tokenB = "Bearer " + jwtService.generarToken(idUsuarioB, RolUsuario.POSTULANTE, Set.of());
+        tokenB = "Bearer " + jwtService.generarToken(idUsuarioB, RolUsuario.POSTULANTE, Set.of(), Set.of());
 
         String bodyPrograma = mockMvc.perform(post("/api/programas").header("Authorization", tokenAdmin)
                         .contentType("application/json")

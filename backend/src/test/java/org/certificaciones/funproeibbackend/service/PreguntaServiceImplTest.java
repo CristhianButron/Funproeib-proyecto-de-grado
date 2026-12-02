@@ -7,11 +7,13 @@ import org.certificaciones.funproeibbackend.model.PreguntaPostulacion;
 import org.certificaciones.funproeibbackend.model.Programa;
 import org.certificaciones.funproeibbackend.repository.PreguntaPostulacionRepository;
 import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
+import org.certificaciones.funproeibbackend.security.AccesoProgramaService;
 import org.certificaciones.funproeibbackend.service.impl.PreguntaServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Answers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -29,12 +31,13 @@ class PreguntaServiceImplTest {
 
     @Mock private PreguntaPostulacionRepository preguntaRepository;
     @Mock private ProgramaRepository programaRepository;
+    @Mock(answer = Answers.CALLS_REAL_METHODS) private AccesoProgramaService accesoPrograma;
 
     private PreguntaServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new PreguntaServiceImpl(preguntaRepository, programaRepository);
+        service = new PreguntaServiceImpl(preguntaRepository, programaRepository, accesoPrograma);
     }
 
     @Test
@@ -95,19 +98,61 @@ class PreguntaServiceImplTest {
     @Test
     @DisplayName("Eliminar borra la pregunta si existe")
     void eliminar_existente_borra() {
-        when(preguntaRepository.existsById(1L)).thenReturn(true);
+        Programa programa = Programa.builder().id(2L).build();
+        PreguntaPostulacion pregunta = PreguntaPostulacion.builder().id(1L).programa(programa).build();
+        when(preguntaRepository.findById(1L)).thenReturn(Optional.of(pregunta));
 
         service.eliminar(1L);
 
-        verify(preguntaRepository).deleteById(1L);
+        verify(preguntaRepository).delete(pregunta);
     }
 
     @Test
     @DisplayName("Rechaza eliminar una pregunta que no existe")
     void eliminar_inexistente_lanzaExcepcion() {
-        when(preguntaRepository.existsById(1L)).thenReturn(false);
+        when(preguntaRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.eliminar(1L)).isInstanceOf(ResourceNotFoundException.class);
-        verify(preguntaRepository, never()).deleteById(any());
+        verify(preguntaRepository, never()).delete(any());
+    }
+
+    // --- Restricción por programas asignados a un evaluador (ver AccesoProgramaService) ---
+
+    @org.junit.jupiter.api.AfterEach
+    void limpiarContextoSeguridad() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+    }
+
+    private void autenticarComoEvaluador(java.util.Set<Long> programasAsignados) {
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                "9", null, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_EVALUADOR")));
+        auth.setDetails(programasAsignados);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(auth);
+    }
+
+    @Test
+    @DisplayName("crear rechaza a un evaluador restringido a otros programas")
+    void crear_evaluadorSinAcceso_lanzaExcepcion() {
+        PreguntaRequest request = new PreguntaRequest();
+        request.setIdPrograma(2L);
+        request.setEnunciado("¿Por qué te interesa?");
+        autenticarComoEvaluador(java.util.Set.of(5L));
+
+        assertThatThrownBy(() -> service.crear(request))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(preguntaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("eliminar rechaza a un evaluador restringido a otros programas")
+    void eliminar_evaluadorSinAcceso_lanzaExcepcion() {
+        Programa programa = Programa.builder().id(2L).build();
+        PreguntaPostulacion pregunta = PreguntaPostulacion.builder().id(1L).programa(programa).build();
+        when(preguntaRepository.findById(1L)).thenReturn(Optional.of(pregunta));
+        autenticarComoEvaluador(java.util.Set.of(5L));
+
+        assertThatThrownBy(() -> service.eliminar(1L))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(preguntaRepository, never()).delete(any());
     }
 }
