@@ -39,6 +39,7 @@ describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
   const programaServiceFake = {};
   const preguntaServiceFake = {};
   const usuarioServiceFake = {};
+  const authFake = { esAdmin: () => true };
   const confirmDialogFake = { confirmar: vi.fn() };
 
   function seisCriterios(): CriterioEvaluacionResponse[] {
@@ -61,7 +62,7 @@ describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
     };
     component = new ProgramaFormComponent(
       routeFake as any, routerFake as any,
-      programaServiceFake as any, criterioServiceFake, reqDocServiceFake, preguntaServiceFake as any, usuarioServiceFake as any,
+      programaServiceFake as any, criterioServiceFake, reqDocServiceFake, preguntaServiceFake as any, usuarioServiceFake as any, authFake as any,
       confirmDialogFake as any, new ToastService(),
     );
     component.ngOnInit();
@@ -194,6 +195,7 @@ describe('ProgramaFormComponent - CRUD de requisitos de documentos', () => {
   const criterioServiceFake = { listarTodos: vi.fn(() => of([])) };
   const preguntaServiceFake = {};
   const usuarioServiceFake = {};
+  const authFake = { esAdmin: () => true };
   const confirmDialogFake = { confirmar: vi.fn() };
 
   beforeEach(() => {
@@ -205,7 +207,7 @@ describe('ProgramaFormComponent - CRUD de requisitos de documentos', () => {
     };
     component = new ProgramaFormComponent(
       routeFake as any, routerFake as any,
-      programaServiceFake as any, criterioServiceFake as any, reqDocServiceFake, preguntaServiceFake as any, usuarioServiceFake as any,
+      programaServiceFake as any, criterioServiceFake as any, reqDocServiceFake, preguntaServiceFake as any, usuarioServiceFake as any, authFake as any,
       confirmDialogFake as any, new ToastService(),
     );
     component.ngOnInit();
@@ -274,6 +276,7 @@ describe('ProgramaFormComponent - Evaluadores asignados', () => {
   const criterioServiceFake = { listarTodos: vi.fn(() => of([])) };
   const reqDocServiceFake = { listarPorPrograma: vi.fn(() => of([])) };
   const preguntaServiceFake = { listarPorPrograma: vi.fn(() => of([])) };
+  const authAdminFake = { esAdmin: () => true };
   const confirmDialogFake = { confirmar: vi.fn() };
 
   beforeEach(() => {
@@ -287,10 +290,37 @@ describe('ProgramaFormComponent - Evaluadores asignados', () => {
     };
     component = new ProgramaFormComponent(
       routeFake as any, routerFake as any,
-      programaServiceFake, criterioServiceFake as any, reqDocServiceFake as any, preguntaServiceFake as any, usuarioServiceFake,
+      programaServiceFake, criterioServiceFake as any, reqDocServiceFake as any, preguntaServiceFake as any, usuarioServiceFake, authAdminFake as any,
       confirmDialogFake as any, new ToastService(),
     );
     component.ngOnInit();
+  });
+
+  it('un evaluador (no admin) no ve la sección de Evaluadores asignados en el menú', () => {
+    const authEvaluadorFake = { esAdmin: () => false };
+    const otro = new ProgramaFormComponent(
+      routeFake as any, routerFake as any,
+      programaServiceFake, criterioServiceFake as any, reqDocServiceFake as any, preguntaServiceFake as any, usuarioServiceFake, authEvaluadorFake as any,
+      confirmDialogFake as any, new ToastService(),
+    );
+    otro.ngOnInit();
+
+    expect(otro.secciones.some(s => s.id === 'evaluadores')).toBe(false);
+    expect(otro.secciones.length).toBe(component.secciones.length - 1);
+  });
+
+  it('irASeccion no deja entrar a "evaluadores" si no es admin, aunque se llame directo', () => {
+    const authEvaluadorFake = { esAdmin: () => false };
+    const otro = new ProgramaFormComponent(
+      routeFake as any, routerFake as any,
+      programaServiceFake, criterioServiceFake as any, reqDocServiceFake as any, preguntaServiceFake as any, usuarioServiceFake, authEvaluadorFake as any,
+      confirmDialogFake as any, new ToastService(),
+    );
+    otro.ngOnInit();
+
+    otro.irASeccion('evaluadores');
+
+    expect(otro.seccionActiva()).not.toBe('evaluadores');
   });
 
   it('carga la lista de evaluadores y cuáles están asignados al programa', () => {

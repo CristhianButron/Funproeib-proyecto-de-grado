@@ -6,6 +6,7 @@ import { CriterioService } from '../../core/services/criterio.service';
 import { ReqDocumentoService } from '../../core/services/reqdoc.service';
 import { PreguntaService } from '../../core/services/pregunta.service';
 import { UsuarioService } from '../../core/services/usuario.service';
+import { AuthService } from '../../core/services/auth.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ProgramaResponse, ProgramaRequest } from '../../core/models/programa.model';
@@ -370,7 +371,13 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
 export class ProgramaFormComponent implements OnInit {
   hoy = new Date().toISOString().slice(0, 10);
 
-  secciones: { id: SeccionId; titulo: string; icono: string; requiereId: boolean }[] = [
+  // Quién puede entrar a "Evaluadores asignados" se decide acá, no solo
+  // ocultando el botón del menú: también evita que alguien llegue ahí a
+  // mano con ?paso=evaluadores (irASeccion/ngOnInit solo aceptan un id que
+  // esté en `secciones`). El backend igual lo rechaza con 403 si se
+  // saltara esto (ver SecurityConfig: ese endpoint es ADMIN-only, distinto
+  // de PERM_PROGRAMAS_EDITAR), pero así ni se le muestra la opción.
+  private readonly todasLasSecciones: { id: SeccionId; titulo: string; icono: string; requiereId: boolean }[] = [
     { id: 'datos', titulo: 'Datos generales', icono: 'edit_note', requiereId: false },
     { id: 'descripcion', titulo: 'Descripción pública', icono: 'description', requiereId: false },
     { id: 'requisitos', titulo: 'Requisitos de documentos', icono: 'fact_check', requiereId: true },
@@ -378,6 +385,7 @@ export class ProgramaFormComponent implements OnInit {
     { id: 'criterios', titulo: 'Criterios de evaluación', icono: 'checklist', requiereId: true },
     { id: 'evaluadores', titulo: 'Evaluadores asignados', icono: 'groups', requiereId: true },
   ];
+  secciones: { id: SeccionId; titulo: string; icono: string; requiereId: boolean }[] = [];
   seccionActiva = signal<SeccionId>('datos');
 
   idPrograma = signal<number | null>(null);
@@ -431,11 +439,15 @@ export class ProgramaFormComponent implements OnInit {
     private reqDocService: ReqDocumentoService,
     private preguntaService: PreguntaService,
     private usuarioService: UsuarioService,
+    private auth: AuthService,
     private confirmDialog: ConfirmDialogService,
     private toast: ToastService,
   ) {
     this.mensaje = toast.mensaje;
     this.mensajeError = toast.esError;
+    this.secciones = this.auth.esAdmin()
+      ? this.todasLasSecciones
+      : this.todasLasSecciones.filter(s => s.id !== 'evaluadores');
   }
 
   ngOnInit(): void {
@@ -479,7 +491,7 @@ export class ProgramaFormComponent implements OnInit {
 
   irASeccion(id: SeccionId): void {
     const s = this.secciones.find(x => x.id === id);
-    if (s?.requiereId && !this.idPrograma()) return;
+    if (!s || (s.requiereId && !this.idPrograma())) return;
     this.seccionActiva.set(id);
   }
 
