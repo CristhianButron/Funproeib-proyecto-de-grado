@@ -69,7 +69,7 @@ import { ReqDocumentoResponse } from '../../core/models/documento.model';
     <!-- Galería: solo imágenes. Por ahora el logo se repite como relleno en
          los 4 slides (ver "slides" más abajo); al llegar las fotos reales de
          la fundación basta con cambiar la ruta "imagen" de cada una. -->
-    <section class="relative overflow-hidden h-72 md:h-96 bg-tertiary">
+    <section class="relative overflow-hidden h-96 md:h-[32rem] bg-tertiary">
       @for (s of slides; track s.imagen + $index; let i = $index) {
         <img [src]="s.imagen" alt="" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
           [class.opacity-100]="slideActual() === i" [class.opacity-0]="slideActual() !== i"
@@ -216,12 +216,10 @@ export class LandingComponent implements OnInit, OnDestroy {
     { icono: 'workspace_premium', titulo: 'Evaluación transparente', texto: 'Tu postulación es evaluada con criterios estandarizados y públicos.' },
   ];
 
-  // Relleno hasta tener fotos reales: el logo se repite en los 4 slides, basta cambiar esta lista cuando lleguen.
   slides = [
-    { imagen: 'logo-funproeib.png' },
-    { imagen: 'logo-funproeib.png' },
-    { imagen: 'logo-funproeib.png' },
-    { imagen: 'logo-funproeib.png' },
+    { imagen: 'carrusel-1.webp' },
+    { imagen: 'carrusel-2.webp' },
+    { imagen: 'carrusel-3.webp' },
   ];
   slideActual = signal(0);
   private intervaloCarrusel?: ReturnType<typeof setInterval>;
