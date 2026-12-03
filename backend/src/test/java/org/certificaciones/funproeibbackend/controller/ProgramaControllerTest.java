@@ -7,6 +7,7 @@ import org.certificaciones.funproeibbackend.dto.ProgramaResponse;
 import org.certificaciones.funproeibbackend.model.enums.EstadoPrograma;
 import org.certificaciones.funproeibbackend.model.enums.TipoPrograma;
 import org.certificaciones.funproeibbackend.service.ProgramaService;
+import org.certificaciones.funproeibbackend.service.UsuarioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,12 +34,14 @@ class ProgramaControllerTest {
 
     private MockMvc mockMvc;
     private ProgramaService programaService;
+    private UsuarioService usuarioService;
     private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
     @BeforeEach
     void setUp() {
         programaService = mock(ProgramaService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new ProgramaController(programaService)).build();
+        usuarioService = mock(UsuarioService.class);
+        mockMvc = MockMvcBuilders.standaloneSetup(new ProgramaController(programaService, usuarioService)).build();
     }
 
     private ProgramaRequest requestValido() {
@@ -108,5 +111,26 @@ class ProgramaControllerTest {
         mockMvc.perform(patch("/api/programas/1/estado").param("estado", "ABIERTO"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estado").value("ABIERTO"));
+    }
+
+    @Test
+    @DisplayName("GET /api/programas/{id}/evaluadores-asignados lista los evaluadores del programa")
+    void evaluadoresAsignados_devuelveLista() throws Exception {
+        when(usuarioService.evaluadoresAsignadosDePrograma(1L))
+                .thenReturn(List.of(org.certificaciones.funproeibbackend.dto.UsuarioResponse.builder().id(9L).nombreCompleto("Eva Luadora").build()));
+
+        mockMvc.perform(get("/api/programas/1/evaluadores-asignados"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nombreCompleto").value("Eva Luadora"));
+    }
+
+    @Test
+    @DisplayName("PATCH /api/programas/{id}/evaluadores-asignados actualiza y devuelve 204")
+    void actualizarEvaluadoresAsignados_devuelve204() throws Exception {
+        mockMvc.perform(patch("/api/programas/1/evaluadores-asignados").param("evaluadores", "9", "10"))
+                .andExpect(status().isNoContent());
+
+        verify(usuarioService).actualizarEvaluadoresDePrograma(1L, java.util.Set.of(9L, 10L));
     }
 }

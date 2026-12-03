@@ -66,4 +66,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     List<Usuario> findByNivelEducativo(NivelEducativo nivelEducativo);
 
     List<Usuario> findByAutoidentificacionEtnica(String autoidentificacionEtnica);
+
+    // Para la sección "Evaluadores asignados" del formulario de programa
+    // (ver UsuarioServiceImpl.evaluadoresAsignadosDePrograma): el lado
+    // inverso de Usuario.programasAsignados, que es un @ElementCollection
+    // (no se puede navegar directo con "findByProgramasAsignadosContaining"
+    // sin un JOIN explícito en JPQL).
+    @Query("SELECT u FROM Usuario u JOIN u.programasAsignados p WHERE p = :idPrograma AND u.rol = 'EVALUADOR'")
+    List<Usuario> findEvaluadoresAsignadosA(@Param("idPrograma") Long idPrograma);
 }

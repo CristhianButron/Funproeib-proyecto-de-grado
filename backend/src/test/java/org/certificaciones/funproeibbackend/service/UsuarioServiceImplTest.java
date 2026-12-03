@@ -770,63 +770,6 @@ class UsuarioServiceImplTest {
     }
 
     @Test
-    @DisplayName("crear un EVALUADOR con programas asignados los guarda tal cual")
-    void crear_evaluadorConProgramasAsignados_losGuardaTalCual() {
-        UsuarioCrearRequest req = new UsuarioCrearRequest();
-        req.setNombre("Eva"); req.setApellidoPaterno("Luadora"); req.setCorreo("eva5@correo.com");
-        req.setCi("5555558"); req.setRol(RolUsuario.EVALUADOR);
-        req.setProgramasAsignados(Set.of(2L, 3L));
-
-        when(usuarioRepository.existsByCorreo("eva5@correo.com")).thenReturn(false);
-        when(usuarioRepository.existsByCi("5555558")).thenReturn(false);
-        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
-        when(programaRepository.findAllById(Set.of(2L, 3L)))
-                .thenReturn(List.of(Programa.builder().id(2L).build(), Programa.builder().id(3L).build()));
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        UsuarioResponse res = service.crear(req);
-
-        assertThat(res.getProgramasAsignados()).containsExactlyInAnyOrder(2L, 3L);
-    }
-
-    @Test
-    @DisplayName("crear un ADMIN ignora cualquier programa asignado que venga en la petición")
-    void crear_admin_ignoraProgramasAsignados() {
-        UsuarioCrearRequest req = new UsuarioCrearRequest();
-        req.setNombre("Ad"); req.setApellidoPaterno("Min2"); req.setCorreo("admin3@correo.com");
-        req.setCi("5555559"); req.setRol(RolUsuario.ADMIN);
-        req.setProgramasAsignados(Set.of(2L));
-
-        when(usuarioRepository.existsByCorreo("admin3@correo.com")).thenReturn(false);
-        when(usuarioRepository.existsByCi("5555559")).thenReturn(false);
-        when(passwordEncoder.encode(anyString())).thenReturn("HASH");
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        UsuarioResponse res = service.crear(req);
-
-        assertThat(res.getProgramasAsignados()).isEmpty();
-        verify(programaRepository, never()).findAllById(any());
-    }
-
-    @Test
-    @DisplayName("crear un EVALUADOR con un id de programa inexistente lanza excepción")
-    void crear_evaluadorConProgramaInexistente_lanzaExcepcion() {
-        UsuarioCrearRequest req = new UsuarioCrearRequest();
-        req.setNombre("Eva"); req.setApellidoPaterno("Luadora"); req.setCorreo("eva6@correo.com");
-        req.setCi("5555560"); req.setRol(RolUsuario.EVALUADOR);
-        req.setProgramasAsignados(Set.of(99L));
-
-        when(usuarioRepository.existsByCorreo("eva6@correo.com")).thenReturn(false);
-        when(usuarioRepository.existsByCi("5555560")).thenReturn(false);
-        when(programaRepository.findAllById(Set.of(99L))).thenReturn(List.of());
-
-        assertThatThrownBy(() -> service.crear(req))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("no existe");
-        verify(usuarioRepository, never()).save(any());
-    }
-
-    @Test
     @DisplayName("crear un ADMIN ignora cualquier permiso que venga en la petición")
     void crear_admin_ignoraPermisos() {
         UsuarioCrearRequest req = new UsuarioCrearRequest();
@@ -870,57 +813,73 @@ class UsuarioServiceImplTest {
     }
 
     @Test
-    @DisplayName("actualizarProgramasAsignados reemplaza el conjunto guardado de un EVALUADOR")
-    void actualizarProgramasAsignados_evaluador_reemplazaElConjunto() {
-        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR)
-                .programasAsignados(new HashSet<>(Set.of(1L))).build();
-        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
-        when(programaRepository.findAllById(Set.of(2L, 3L)))
-                .thenReturn(List.of(Programa.builder().id(2L).build(), Programa.builder().id(3L).build()));
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+    @DisplayName("evaluadoresAsignadosDePrograma devuelve los evaluadores que ya tienen ese programa")
+    void evaluadoresAsignadosDePrograma_devuelveLista() {
+        Usuario evaluador = Usuario.builder().id(9L).rol(RolUsuario.EVALUADOR).nombre("Eva").apellidoPaterno("Luadora").build();
+        when(programaRepository.existsById(2L)).thenReturn(true);
+        when(usuarioRepository.findEvaluadoresAsignadosA(2L)).thenReturn(List.of(evaluador));
 
-        UsuarioResponse res = service.actualizarProgramasAsignados(4L, Set.of(2L, 3L));
+        List<UsuarioResponse> res = service.evaluadoresAsignadosDePrograma(2L);
 
-        assertThat(res.getProgramasAsignados()).containsExactlyInAnyOrder(2L, 3L);
+        assertThat(res).hasSize(1);
+        assertThat(res.get(0).getId()).isEqualTo(9L);
     }
 
     @Test
-    @DisplayName("actualizarProgramasAsignados rechaza aplicarse a una cuenta que no es EVALUADOR")
-    void actualizarProgramasAsignados_noEvaluador_lanzaExcepcion() {
-        Usuario admin = Usuario.builder().id(1L).rol(RolUsuario.ADMIN).build();
-        when(usuarioRepository.findById(1L)).thenReturn(Optional.of(admin));
+    @DisplayName("evaluadoresAsignadosDePrograma rechaza un programa que no existe")
+    void evaluadoresAsignadosDePrograma_programaInexistente_lanzaExcepcion() {
+        when(programaRepository.existsById(99L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.actualizarProgramasAsignados(1L, Set.of(2L)))
+        assertThatThrownBy(() -> service.evaluadoresAsignadosDePrograma(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("actualizarEvaluadoresDePrograma agrega el programa a los nuevos y lo quita a los que ya no vienen")
+    void actualizarEvaluadoresDePrograma_agregaYQuita() {
+        Usuario yaAsignado = Usuario.builder().id(5L).rol(RolUsuario.EVALUADOR).programasAsignados(new HashSet<>(Set.of(2L))).build();
+        Usuario nuevo = Usuario.builder().id(9L).rol(RolUsuario.EVALUADOR).programasAsignados(new HashSet<>()).build();
+        when(programaRepository.existsById(2L)).thenReturn(true);
+        when(usuarioRepository.findAllById(Set.of(9L))).thenReturn(List.of(nuevo));
+        when(usuarioRepository.findEvaluadoresAsignadosA(2L)).thenReturn(List.of(yaAsignado));
+
+        service.actualizarEvaluadoresDePrograma(2L, Set.of(9L));
+
+        assertThat(yaAsignado.getProgramasAsignados()).doesNotContain(2L);
+        assertThat(nuevo.getProgramasAsignados()).contains(2L);
+    }
+
+    @Test
+    @DisplayName("actualizarEvaluadoresDePrograma rechaza un usuario que no existe o no es EVALUADOR")
+    void actualizarEvaluadoresDePrograma_usuarioInvalido_lanzaExcepcion() {
+        when(programaRepository.existsById(2L)).thenReturn(true);
+        when(usuarioRepository.findAllById(Set.of(1L))).thenReturn(List.of(Usuario.builder().id(1L).rol(RolUsuario.ADMIN).build()));
+
+        assertThatThrownBy(() -> service.actualizarEvaluadoresDePrograma(2L, Set.of(1L)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("EVALUADOR");
-        verify(usuarioRepository, never()).save(any());
     }
 
     @Test
-    @DisplayName("actualizarProgramasAsignados rechaza un id de programa que no existe")
-    void actualizarProgramasAsignados_programaInexistente_lanzaExcepcion() {
-        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR).build();
-        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
-        when(programaRepository.findAllById(Set.of(99L))).thenReturn(List.of());
+    @DisplayName("actualizarEvaluadoresDePrograma rechaza un programa que no existe")
+    void actualizarEvaluadoresDePrograma_programaInexistente_lanzaExcepcion() {
+        when(programaRepository.existsById(99L)).thenReturn(false);
 
-        assertThatThrownBy(() -> service.actualizarProgramasAsignados(4L, Set.of(99L)))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("no existe");
-        verify(usuarioRepository, never()).save(any());
+        assertThatThrownBy(() -> service.actualizarEvaluadoresDePrograma(99L, Set.of(9L)))
+                .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
-    @DisplayName("actualizarProgramasAsignados con un conjunto vacío deja al evaluador sin restricción")
-    void actualizarProgramasAsignados_vacio_dejaSinRestriccion() {
-        Usuario evaluador = Usuario.builder().id(4L).rol(RolUsuario.EVALUADOR)
-                .programasAsignados(new HashSet<>(Set.of(1L))).build();
-        when(usuarioRepository.findById(4L)).thenReturn(Optional.of(evaluador));
-        when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
+    @DisplayName("actualizarEvaluadoresDePrograma con un conjunto vacío deja el programa sin evaluadores")
+    void actualizarEvaluadoresDePrograma_vacio_quitaATodos() {
+        Usuario yaAsignado = Usuario.builder().id(5L).rol(RolUsuario.EVALUADOR).programasAsignados(new HashSet<>(Set.of(2L))).build();
+        when(programaRepository.existsById(2L)).thenReturn(true);
+        when(usuarioRepository.findAllById(Set.<Long>of())).thenReturn(List.of());
+        when(usuarioRepository.findEvaluadoresAsignadosA(2L)).thenReturn(List.of(yaAsignado));
 
-        UsuarioResponse res = service.actualizarProgramasAsignados(4L, Set.of());
+        service.actualizarEvaluadoresDePrograma(2L, Set.of());
 
-        assertThat(res.getProgramasAsignados()).isEmpty();
-        verify(programaRepository, never()).findAllById(any());
+        assertThat(yaAsignado.getProgramasAsignados()).isEmpty();
     }
 
     @Test

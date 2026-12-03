@@ -5,10 +5,8 @@ import { UsuarioService } from '../../core/services/usuario.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ProgramaService } from '../../core/services/programa.service';
 import { PasswordRequisitosComponent } from '../../core/components/password-requisitos.component';
 import { Permiso, RolUsuario, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioResponse } from '../../core/models/usuario.model';
-import { ProgramaResponse } from '../../core/models/programa.model';
 
 const TAMANO_PAGINA = 20;
 const DEBOUNCE_BUSQUEDA_MS = 400;
@@ -233,21 +231,6 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
                   }
                 </div>
               </div>
-              <div class="col-span-2">
-                <label class="block text-sm font-semibold mb-2">Programas asignados</label>
-                <p class="text-xs text-on-surface-variant mb-2">Sin marcar ninguno, el evaluador ve todos los programas (sin restricción).</p>
-                <div class="rounded-lg border border-outline-variant divide-y divide-outline-variant overflow-hidden max-h-40 overflow-y-auto">
-                  @for (p of programas(); track p.id) {
-                    <label class="flex items-center gap-2 px-3 py-2 text-sm bg-white cursor-pointer hover:bg-surface-low">
-                      <input type="checkbox" [checked]="tieneProgramaAsignado(formCrear.programasAsignados!, p.id)"
-                        (change)="alternarProgramaAsignado(formCrear.programasAsignados!, p.id)" />
-                      {{ p.nombre }}
-                    </label>
-                  } @empty {
-                    <p class="px-3 py-2 text-xs text-on-surface-variant italic">No hay programas creados todavía.</p>
-                  }
-                </div>
-              </div>
             }
           </div>
         </div>
@@ -313,21 +296,6 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
                         }
                       </div>
                     </div>
-                  }
-                </div>
-              </div>
-              <div class="col-span-2">
-                <label class="block text-sm font-semibold mb-2">Programas asignados</label>
-                <p class="text-xs text-on-surface-variant mb-2">Sin marcar ninguno, el evaluador ve todos los programas (sin restricción).</p>
-                <div class="rounded-lg border border-outline-variant divide-y divide-outline-variant overflow-hidden max-h-40 overflow-y-auto">
-                  @for (p of programas(); track p.id) {
-                    <label class="flex items-center gap-2 px-3 py-2 text-sm bg-white cursor-pointer hover:bg-surface-low">
-                      <input type="checkbox" [checked]="tieneProgramaAsignado(programasEditar, p.id)"
-                        (change)="alternarProgramaAsignado(programasEditar, p.id)" />
-                      {{ p.nombre }}
-                    </label>
-                  } @empty {
-                    <p class="px-3 py-2 text-xs text-on-surface-variant italic">No hay programas creados todavía.</p>
                   }
                 </div>
               </div>
@@ -399,8 +367,6 @@ export class UsuariosAdminComponent implements OnInit {
   usuarioEditando = signal<UsuarioResponse | null>(null);
   formEditar: UsuarioEditarBasicoRequest = { nombre: '', apellidoPaterno: '', apellidoMaterno: '', ci: '', ciExtension: '' };
   permisosEditar: Permiso[] = [];
-  programasEditar: number[] = [];
-  programas = signal<ProgramaResponse[]>([]);
 
   usuarioCambiandoPassword = signal<UsuarioResponse | null>(null);
   nuevaPasswordAdmin = '';
@@ -420,16 +386,12 @@ export class UsuariosAdminComponent implements OnInit {
     private auth: AuthService,
     private confirmDialog: ConfirmDialogService,
     private toast: ToastService,
-    private programaService: ProgramaService,
   ) {
     this.mensaje = toast.mensaje;
     this.mensajeError = toast.esError;
   }
 
-  ngOnInit(): void {
-    this.cargar();
-    this.programaService.listarTodos().subscribe(p => this.programas.set(p));
-  }
+  ngOnInit(): void { this.cargar(); }
 
   cargar(): void {
     this.cargando.set(true);
@@ -468,17 +430,7 @@ export class UsuariosAdminComponent implements OnInit {
   }
 
   private crearVacio(): UsuarioCrearRequest {
-    return { nombre: '', apellidoPaterno: '', apellidoMaterno: '', correo: '', ci: '', ciExtension: '', rol: 'EVALUADOR', permisos: [...PERMISOS_DEFAULT_EVALUADOR], programasAsignados: [] };
-  }
-
-  tieneProgramaAsignado(lista: number[], idPrograma: number): boolean {
-    return lista.includes(idPrograma);
-  }
-
-  alternarProgramaAsignado(lista: number[], idPrograma: number): void {
-    const idx = lista.indexOf(idPrograma);
-    if (idx !== -1) lista.splice(idx, 1);
-    else lista.push(idPrograma);
+    return { nombre: '', apellidoPaterno: '', apellidoMaterno: '', correo: '', ci: '', ciExtension: '', rol: 'EVALUADOR', permisos: [...PERMISOS_DEFAULT_EVALUADOR] };
   }
 
   tienePermiso(lista: Permiso[], permiso: Permiso): boolean {
@@ -537,9 +489,6 @@ export class UsuariosAdminComponent implements OnInit {
     // u.permisos ya viene resuelto por el backend (permisosEfectivos): si nunca
     // se configuró, ya trae los defaults marcados, no un array vacío.
     this.permisosEditar = [...(u.permisos ?? [])];
-    // A diferencia de permisos, acá sí viene tal cual (sin default):
-    // vacío significa literalmente "sin restricción".
-    this.programasEditar = [...(u.programasAsignados ?? [])];
     this.usuarioEditando.set(u);
   }
 
@@ -558,12 +507,7 @@ export class UsuariosAdminComponent implements OnInit {
           return;
         }
         this.usuarioService.actualizarPermisos(u.id, this.permisosEditar).subscribe({
-          next: () => {
-            this.usuarioService.actualizarProgramasAsignados(u.id, this.programasEditar).subscribe({
-              next: (conTodo) => this.finalizarEdicion(conTodo),
-              error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'Los permisos se guardaron, pero no se pudieron actualizar los programas asignados', true); },
-            });
-          },
+          next: (conPermisos) => this.finalizarEdicion(conPermisos),
           error: (err) => { this.guardando.set(false); this.notificar(err.error?.mensaje || 'Los datos se guardaron, pero no se pudieron actualizar los permisos', true); },
         });
       },
