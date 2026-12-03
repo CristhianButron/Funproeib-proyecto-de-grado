@@ -66,10 +66,8 @@ import { ReqDocumentoResponse } from '../../core/models/documento.model';
       </div>
     </section>
 
-    <!-- Galería: solo imágenes. Por ahora el logo se repite como relleno en
-         los 4 slides (ver "slides" más abajo); al llegar las fotos reales de
-         la fundación basta con cambiar la ruta "imagen" de cada una. -->
-    <section class="relative overflow-hidden h-96 md:h-[32rem] bg-tertiary">
+    <!-- Galería de fotos de la fundación -->
+    <section class="relative overflow-hidden h-[28rem] md:h-[42rem] bg-tertiary">
       @for (s of slides; track s.imagen + $index; let i = $index) {
         <img [src]="s.imagen" alt="" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-700"
           [class.opacity-100]="slideActual() === i" [class.opacity-0]="slideActual() !== i"
