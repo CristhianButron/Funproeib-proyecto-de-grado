@@ -8,11 +8,7 @@ import lombok.Data;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Datos que cada usuario puede editar de su propio perfil. No incluye correo
- * (cambiarlo requeriría una nueva verificación) ni contraseña (tiene su
- * propio flujo en CambiarPasswordRequest).
- */
+// Datos del propio perfil; no incluye correo (necesitaría nueva verificación) ni contraseña (ver CambiarPasswordRequest).
 @Data
 public class UsuarioActualizarRequest {
 

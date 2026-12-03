@@ -21,22 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Siembra el catálogo de países y ciudades (divisiones administrativas de
- * primer nivel: departamento/provincia/estado, según el país) usado por el
- * selector en cascada del registro de postulantes y los filtros de reportes.
- *
- * Los datos vienen de src/main/resources/geodata/{countries,states}.json,
- * un extracto del dataset abierto countries-states-cities-database (dr5hn,
- * licencia ODbL — ver geodata/NOTICE.md), no de una lista escrita a mano.
- *
- * Corre antes que DataInitializer (que crea el usuario admin referenciando
- * una ciudad).
- *
- * A diferencia de DataInitializer, este SÍ debe correr en todos los
- * entornos (no tiene @Profile): no siembra credenciales, sino catálogo que
- * necesita el selector de ubicación del registro en producción también.
- */
+// Siembra países/ciudades desde geodata/{countries,states}.json (dataset dr5hn, ver NOTICE.md); corre en todos los entornos, antes que DataInitializer.
 @Component
 @Order(1)
 @RequiredArgsConstructor

@@ -10,12 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
-/**
- * Envía correos reales solo cuando app.mail.enabled=true y hay un JavaMailSender
- * configurado (spring.mail.host presente). Mientras no haya SMTP configurado
- * (por ejemplo en desarrollo), el correo se escribe en el log para poder seguir
- * el flujo sin depender de un proveedor real.
- */
+// Envía correos reales solo con app.mail.enabled=true y SMTP configurado; si no, el correo se escribe en el log.
 @Service
 public class EmailServiceImpl implements EmailService {
 

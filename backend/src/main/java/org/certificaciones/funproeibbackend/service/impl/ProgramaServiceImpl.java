@@ -63,17 +63,13 @@ public class ProgramaServiceImpl implements ProgramaService {
     @Override
     @Transactional(readOnly = true)
     public List<ProgramaResponse> listarTodos() {
-        // Para un evaluador restringido a ciertos programas (ver
-        // AccesoProgramaService), recorta la lista a esos; para cualquier
-        // otro caller (público, postulante, admin, evaluador sin
-        // restricción) la deja intacta -este mismo endpoint es público-.
+        // Recorta a los programas asignados si el evaluador está restringido (ver AccesoProgramaService); este endpoint es público.
         List<Programa> programas = accesoPrograma.filtrarPorAsignacion(programaRepository.findAll(), Programa::getId);
         if (programas.isEmpty()) {
             return List.of();
         }
 
-        // Una consulta agrupada por cada conteo (en vez de 2 por programa):
-        // evita el N+1 que tenía mapToResponse al llamarse una vez por fila.
+        // Una consulta agrupada por conteo (en vez de 2 por programa) evita el N+1.
         List<Long> ids = programas.stream().map(Programa::getId).toList();
         Map<Long, Long> totalPostulantes = agruparPorPrograma(postulacionRepository.contarPorPrograma(ids));
         Map<Long, Long> totalBeneficiarios = agruparPorPrograma(
@@ -121,9 +117,7 @@ public class ProgramaServiceImpl implements ProgramaService {
         } catch (IllegalArgumentException e) {
             throw new BusinessException("Estado no válido: " + nuevoEstado);
         }
-        // Encontramos programas que quedaban ABIERTO/ACTIVO con su fecha de fin
-        // ya vencida (el cierre automático nocturno -ver ProgramaEstadoScheduler-
-        // los agarra recién al otro día). Esto lo bloquea en el momento.
+        // Bloquea en el momento; el cierre automático nocturno (ProgramaEstadoScheduler) recién lo agarraría al otro día.
         if ((estado == EstadoPrograma.ABIERTO || estado == EstadoPrograma.ACTIVO)
                 && programa.getFechaFin().isBefore(LocalDate.now())) {
             throw new BusinessException("No se puede abrir/activar un programa cuya fecha de fin ya pasó");

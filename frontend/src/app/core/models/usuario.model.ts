@@ -3,8 +3,7 @@ export type Genero = 'MASCULINO' | 'FEMENINO' | 'OTRO' | 'PREFIERO_NO_INDICAR';
 export type NivelEducativo = 'SECUNDARIA' | 'TECNICO_MEDIO' | 'TECNICO_SUPERIOR' | 'LICENCIATURA' | 'ESPECIALIZACION' | 'MAESTRIA' | 'DOCTORADO';
 export type EstadoCivil = 'SOLTERO' | 'CASADO' | 'DIVORCIADO' | 'VIUDO' | 'UNION_LIBRE';
 
-// Solo aplica a cuentas EVALUADOR: lo que un ADMIN puede otorgarle sección
-// por sección (ver Permiso en el backend).
+// Solo aplica a cuentas EVALUADOR: lo que un ADMIN puede otorgarle sección por sección.
 export type Permiso =
   | 'POSTULANTES_VER' | 'POSTULANTES_EDITAR'
   | 'BENEFICIARIOS_VER' | 'BENEFICIARIOS_EDITAR'
@@ -100,11 +99,9 @@ export interface UsuarioResponse {
   emailVerificado?: boolean;
   identidadVerificada?: boolean;
   debeCambiarPassword?: boolean;
-  // Solo tiene valores reales para EVALUADOR; ya viene resuelto (si nunca
-  // se configuró, el backend ya lo rellenó con los permisos por defecto).
+  // Solo con valores reales para EVALUADOR; ya viene resuelto con los permisos por defecto si nunca se configuró.
   permisos?: Permiso[];
-  // Ídem, pero SIN un default: vacío significa literalmente "sin
-  // restricción, ve todos los programas" (ver Usuario.programasAsignados).
+  // Ídem, pero sin default: vacío significa literalmente "sin restricción, ve todos los programas".
   programasAsignados?: number[];
   genero: Genero;
   fechaNacimiento: string;
@@ -124,9 +121,7 @@ export interface UsuarioResponse {
   provinciaNacimiento?: string;
   direccionDomicilio?: string;
   carreras?: string[];
-  // Solo viene con valor en la respuesta de login; en el resto de los
-  // endpoints (perfil, listados, etc.) no viene y hay que conservar el
-  // que ya se tenía guardado en sesión.
+  // Solo viene con valor en la respuesta de login; en el resto hay que conservar el que ya se tenía en sesión.
   token?: string;
 }
 
@@ -154,9 +149,7 @@ export interface CambiarPasswordObligatorioRequest {
   contrasenaNueva: string;
 }
 
-// Solo ADMIN, y solo contra cuentas EVALUADOR/POSTULANTE (ver
-// UsuarioServiceImpl.cambiarPasswordAdmin en el backend): para cuando la
-// persona olvidó su contraseña. No pide la actual.
+// Solo ADMIN contra EVALUADOR/POSTULANTE, para cuando la persona olvidó su contraseña; no pide la actual.
 export interface AdminCambiarPasswordRequest {
   contrasenaNueva: string;
 }

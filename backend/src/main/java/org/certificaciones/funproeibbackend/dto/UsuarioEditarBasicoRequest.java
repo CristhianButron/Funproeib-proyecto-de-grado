@@ -3,12 +3,7 @@ package org.certificaciones.funproeibbackend.dto;
 import jakarta.validation.constraints.*;
 import lombok.Data;
 
-/**
- * Edición rápida de datos básicos desde el panel de administración (Usuarios):
- * a diferencia de UsuarioActualizarRequest (perfil completo del postulante,
- * usado por "Mi perfil"), este cubre solo nombre/apellidos/CI y sirve para
- * cualquier rol, incluyendo cuentas de staff sin perfil de postulante.
- */
+// Edición rápida desde el panel admin: solo nombre/apellidos/CI, sirve para cualquier rol (a diferencia de UsuarioActualizarRequest).
 @Data
 public class UsuarioEditarBasicoRequest {
 

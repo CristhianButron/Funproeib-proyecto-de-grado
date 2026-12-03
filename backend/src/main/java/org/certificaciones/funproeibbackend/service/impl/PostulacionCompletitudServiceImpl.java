@@ -31,10 +31,7 @@ public class PostulacionCompletitudServiceImpl implements PostulacionCompletitud
         if (postulacion == null) {
             return;
         }
-        // Una vez evaluada/aceptada/rechazada/bloqueada, la decisión ya está
-        // tomada: borrar o volver a subir un documento después no debe
-        // reabrir la postulación. Solo se recalcula mientras sigue en
-        // trámite (INCOMPLETA o PENDIENTE).
+        // Una decisión ya tomada no se reabre: solo se recalcula mientras sigue en trámite (INCOMPLETA o PENDIENTE).
         if (postulacion.getEstado() != EstadoPostulacion.INCOMPLETA
                 && postulacion.getEstado() != EstadoPostulacion.PENDIENTE) {
             return;
@@ -62,8 +59,7 @@ public class PostulacionCompletitudServiceImpl implements PostulacionCompletitud
                 postulacionRepository.save(postulacion);
             }
         } else if (postulacion.getEstado() != EstadoPostulacion.INCOMPLETA) {
-            // Se eliminó un documento (o quedó sin respuesta) que hacía
-            // falta: vuelve a INCOMPLETA hasta que se complete de nuevo.
+            // Se eliminó algo que hacía falta: vuelve a INCOMPLETA hasta que se complete de nuevo.
             postulacion.setEstado(EstadoPostulacion.INCOMPLETA);
             postulacionRepository.save(postulacion);
         }

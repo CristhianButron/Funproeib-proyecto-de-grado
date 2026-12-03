@@ -71,8 +71,7 @@ export class CambiarPasswordObligatorioComponent {
 
   constructor(private fb: FormBuilder, private auth: AuthService, private router: Router) {
     this.form = this.fb.group({
-      // Sin contraseña actual: la persona la escribió hace unos segundos
-      // para entrar a esta misma pantalla (ver AuthService.cambiarPasswordObligatorio).
+      // Sin contraseña actual: la persona la escribió hace unos segundos para entrar a esta misma pantalla.
       contrasenaNueva: ['', [Validators.required, Validators.minLength(8), Validators.pattern(/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).+$/)]],
       confirmarContrasena: ['', Validators.required],
     });

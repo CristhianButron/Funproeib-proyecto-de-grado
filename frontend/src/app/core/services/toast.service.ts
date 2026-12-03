@@ -2,11 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 const DURACION_DEFECTO_MS = 4000;
 
-/**
- * Notificación flotante compartida (ver ToastComponent, montado una sola vez
- * en el componente raíz) en vez de que cada página mantenga su propia señal
- * de mensaje + temporizador.
- */
+// Notificación flotante compartida (ToastComponent), en vez de que cada página mantenga su propia señal + temporizador.
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   readonly mensaje = signal<string | null>(null);

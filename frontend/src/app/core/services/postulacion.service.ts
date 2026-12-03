@@ -23,8 +23,7 @@ export class PostulacionService {
     return this.api.get<PostulacionResponse[]>(`/postulaciones/programa/${idPrograma}`);
   }
 
-  // De todos los programas a la vez, no de uno en particular (ver
-  // evaluaciones.ts: la cola de pendientes por calificar).
+  // De todos los programas a la vez (la cola de pendientes por calificar en evaluaciones.ts).
   listarPorEstado(estado: EstadoPostulacion): Observable<PostulacionResponse[]> {
     return this.api.get<PostulacionResponse[]>(`/postulaciones/estado/${estado}`);
   }

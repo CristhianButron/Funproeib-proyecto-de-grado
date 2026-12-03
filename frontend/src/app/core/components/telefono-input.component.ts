@@ -3,12 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { CODIGOS_PAIS } from '../data/codigos-pais';
 
-/**
- * Selector de código de país + número, para postulantes internacionales.
- * Implementa ControlValueAccessor para integrarse con formControlName como
- * un <input> más; el valor expuesto al formulario es un único string
- * "+591 70012345" (código y número separados por un espacio).
- */
+// Selector de código de país + número; implementa ControlValueAccessor, el valor expuesto es "+591 70012345".
 @Component({
   selector: 'app-telefono-input',
   standalone: true,

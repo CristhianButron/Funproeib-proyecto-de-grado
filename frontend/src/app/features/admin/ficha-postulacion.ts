@@ -19,13 +19,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
 };
 
-/**
- * Ficha de una postulación: página propia (ruta /admin|evaluador/postulaciones/:id),
- * no un modal flotante. La usa "Postulantes" (trámite de la postulación:
- * aceptar/rechazar, etc). Una vez ACEPTADA, el "Ver ficha" de "Beneficiarios"
- * ya no apunta acá sino a FichaBeneficiarioComponent, que no muestra el
- * cambio de estado de la postulación (ya no aplica).
- */
+// Ficha de postulación (página propia); una vez ACEPTADA, "Beneficiarios" apunta a FichaBeneficiarioComponent en vez de acá.
 @Component({
   selector: 'app-ficha-postulacion',
   imports: [RouterLink],
@@ -234,10 +228,7 @@ export class FichaPostulacionComponent implements OnInit {
     });
   }
 
-  // A diferencia del "Quitar" del propio postulante (que no puede tocar un
-  // documento ya verificado), el admin sí puede eliminar uno verificado
-  // desde acá: es la forma de corregir un error del postulante que ya pasó
-  // revisión, sin tener que esperar a que el postulante lo note.
+  // A diferencia del postulante (que no puede tocar un documento verificado), el admin sí puede, para corregir un error.
   async eliminarDocumento(d: DocumentoResponse): Promise<void> {
     const confirmado = await this.confirmDialog.confirmar({
       titulo: 'Eliminar documento',
@@ -256,9 +247,7 @@ export class FichaPostulacionComponent implements OnInit {
     });
   }
 
-  // El endpoint para ver el archivo exige el JWT de quien lo pide (ver
-  // DocumentoController): un <a href> normal no manda ese header, así que
-  // hay que pedirlo por HttpClient y abrir el blob resultante.
+  // El endpoint exige el JWT de quien lo pide; un <a href> normal no manda ese header, hay que pedirlo por HttpClient.
   verDocumento(d: DocumentoResponse): void {
     if (d.tipo === 'ENLACE') {
       window.open(d.rutaArchivo, '_blank', 'noopener');
@@ -274,8 +263,7 @@ export class FichaPostulacionComponent implements OnInit {
     });
   }
 
-  // A diferencia de "Ver" (abre el archivo en una pestaña nueva), esto
-  // fuerza la descarga con el nombre original del archivo.
+  // A diferencia de "Ver" (abre en pestaña nueva), fuerza la descarga con el nombre original.
   descargarDocumento(d: DocumentoResponse): void {
     this.documentoService.obtenerArchivo(d.id).subscribe({
       next: (blob) => descargarBlob(blob, d.nombreArchivo ?? d.nombreReqDocumento),
@@ -308,11 +296,7 @@ export class FichaPostulacionComponent implements OnInit {
     this.location.back();
   }
 
-  // Esta ficha se usa tanto desde /admin como desde /evaluador (ver
-  // app.routes.ts), y la pantalla de evaluación vive en rutas distintas en
-  // cada caso ('/admin/evaluaciones' vs. la raíz '/evaluador'): no hay un
-  // routerLink relativo que sirva para ambas, así que se arma la ruta
-  // absoluta según el prefijo actual.
+  // Se usa desde /admin y /evaluador, con la pantalla de evaluación en rutas distintas: arma la ruta absoluta según el prefijo actual.
   irAEvaluar(): void {
     const po = this.postulacion();
     if (!po) return;

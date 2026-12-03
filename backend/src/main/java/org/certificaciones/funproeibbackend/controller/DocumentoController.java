@@ -18,13 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
-// Los documentos cuelgan de una postulación, no directamente de un usuario,
-// así que la autorización por dueño no puede comparar un id de la ruta
-// contra authentication.name como en otros controladores: necesita resolver
-// primero de quién es la postulación (ver RecursoAuthService/@recursoAuth).
-// Antes cualquier usuario autenticado podía leer o escribir cualquier
-// documento adivinando su id; quedaba señalado como limitación conocida en
-// SecurityConfig.
+// Los documentos cuelgan de una postulación: la autorización por dueño resuelve de quién es vía RecursoAuthService/@recursoAuth.
 @RestController
 @RequestMapping("/api/documentos")
 @RequiredArgsConstructor
@@ -32,10 +26,7 @@ public class DocumentoController {
 
     private final DocumentoService documentoService;
 
-    // Registrar/subir un documento a nombre de una postulación: en la
-    // práctica lo usa el propio postulante (dueño); el permiso de evaluador
-    // es defensivo, por si algún día un evaluador necesita cargar uno a
-    // mano.
+    // En la práctica lo usa el propio postulante (dueño); el permiso de evaluador es defensivo.
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_EDITAR') or @recursoAuth.esDuenoDePostulacion(#request.idPostulacion, authentication.name)")
     @PostMapping
     public ResponseEntity<DocumentoResponse> registrar(@Valid @RequestBody DocumentoRequest request) {
@@ -63,9 +54,7 @@ public class DocumentoController {
                 .body(archivo.getRecurso());
     }
 
-    // Listar documentos de una postulación: lo usan las fichas de
-    // Postulantes y Beneficiarios, y también Evaluaciones (para saber si ya
-    // están todos verificados antes de calificar).
+    // Lo usan Postulantes, Beneficiarios y Evaluaciones (para saber si ya están todos verificados antes de calificar).
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER','PERM_EVALUACIONES_VER') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
     @GetMapping("/postulacion/{idPostulacion}")
     public ResponseEntity<List<DocumentoResponse>> listarPorPostulacion(@PathVariable Long idPostulacion) {
@@ -83,9 +72,7 @@ public class DocumentoController {
         return ResponseEntity.noContent().build();
     }
 
-    // Solo ADMIN o el dueño, no EVALUADOR (igual que verificar): borrar un
-    // documento ya verificado se rechaza del lado del servicio, salvo que lo
-    // pida un ADMIN (corrigiendo un error del postulante desde la ficha).
+    // Solo ADMIN o el dueño; borrar un documento ya verificado lo rechaza el servicio salvo que lo pida un ADMIN.
     @PreAuthorize("hasRole('ADMIN') or @recursoAuth.esDuenoDeDocumento(#id, authentication.name)")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminar(@PathVariable Long id, Authentication authentication) {

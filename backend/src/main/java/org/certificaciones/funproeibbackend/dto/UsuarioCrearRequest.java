@@ -7,12 +7,7 @@ import lombok.Data;
 
 import java.util.Set;
 
-/**
- * Datos para que un ADMIN cree una cuenta directamente (sin el flujo de
- * autoregistro con carnet ni verificación de correo): la cuenta queda activa
- * de inmediato, con una contraseña temporal que debe cambiar en su primer
- * ingreso (ver CambiarPasswordObligatorioRequest).
- */
+// ADMIN crea la cuenta directamente (sin carnet ni verificación de correo); queda activa con contraseña temporal.
 @Data
 public class UsuarioCrearRequest {
 
@@ -42,8 +37,6 @@ public class UsuarioCrearRequest {
     @NotNull(message = "El rol es obligatorio")
     private RolUsuario rol;
 
-    // Solo tiene efecto si rol == EVALUADOR; se ignora para ADMIN/POSTULANTE.
-    // Si no viene (null) o viene vacío, se usan los permisos por defecto de
-    // un evaluador (ver UsuarioServiceImpl.permisosEfectivos).
+    // Solo aplica si rol == EVALUADOR; vacío/null usa los permisos por defecto (ver permisosEfectivos).
     private Set<Permiso> permisos;
 }

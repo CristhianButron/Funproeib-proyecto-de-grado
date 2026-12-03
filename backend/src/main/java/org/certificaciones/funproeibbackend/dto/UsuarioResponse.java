@@ -29,19 +29,13 @@ public class UsuarioResponse {
     private Boolean identidadVerificada;
     private Boolean debeCambiarPassword;
 
-    // Solo tiene valores reales para EVALUADOR (para ADMIN y POSTULANTE
-    // queda vacío: el primero tiene todo por su rol, el segundo nunca usa
-    // estos permisos). Ya son los permisos EFECTIVOS (ver
-    // UsuarioServiceImpl.permisosEfectivos), no el crudo guardado en BD.
+    // Solo con valor real para EVALUADOR; ya son los permisos EFECTIVOS (ver permisosEfectivos), no el crudo de BD.
     private Set<Permiso> permisos;
 
-    // Solo tiene valores reales para EVALUADOR. Es el conjunto CRUDO (no un
-    // "efectivo" con default): vacío significa literalmente "sin
-    // restricción, ve todos los programas" (ver Usuario.programasAsignados).
+    // Solo con valor real para EVALUADOR; vacío significa "sin restricción, ve todos los programas".
     private Set<Long> programasAsignados;
 
-    // Solo viene con valor en la respuesta de login; en el resto de los
-    // endpoints (perfil, listados, etc.) queda null y no se usa.
+    // Solo viene con valor en la respuesta de login.
     private String token;
 
     // Perfil del postulante

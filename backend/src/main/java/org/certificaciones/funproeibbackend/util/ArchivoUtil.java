@@ -11,11 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/**
- * Resolución compartida de archivos subidos (carnets, documentos de
- * postulación): extensión del nombre y lectura segura desde uploadsDir
- * (usada por DocumentoServiceImpl y UsuarioServiceImpl).
- */
+// Resolución compartida de archivos subidos: extensión del nombre y lectura segura desde uploadsDir.
 public final class ArchivoUtil {
 
     private ArchivoUtil() {
@@ -28,10 +24,7 @@ public final class ArchivoUtil {
                 : "";
     }
 
-    /**
-     * Resuelve rutaRelativa dentro de uploadsDir evitando salir del
-     * directorio (path traversal) y construye el ArchivoDescargable.
-     */
+    // Resuelve rutaRelativa dentro de uploadsDir evitando salir del directorio (path traversal).
     public static ArchivoDescargable resolverDescargable(String uploadsDir, String rutaRelativa, String nombreArchivo,
                                                            String mensajeNoDisponible, String mensajeErrorLectura) {
         try {

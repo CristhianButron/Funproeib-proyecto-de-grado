@@ -37,9 +37,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DocumentoServiceImpl implements DocumentoService {
 
-    // Un ReqDocumento pide exactamente uno de estos tres formatos (ver
-    // TipoDocumento): el postulante solo puede subir el que corresponda a
-    // ESE requisito en concreto, no cualquiera de los tres.
+    // Un ReqDocumento pide exactamente uno de estos formatos: el postulante solo puede subir el de ESE requisito.
     private static final Map<TipoDocumento, Map<String, String>> EXTENSIONES_POR_TIPO = Map.of(
             TipoDocumento.PDF, Map.of("pdf", "application/pdf"),
             TipoDocumento.WORD, Map.of(
@@ -119,11 +117,7 @@ public class DocumentoServiceImpl implements DocumentoService {
         }
 
         try {
-            // No alcanza con confiar en la extensión del nombre de archivo:
-            // cualquiera puede renombrar un video pesado a "foto.jpg" para
-            // saltarse el filtro de arriba. Esto compara los primeros bytes
-            // reales del archivo contra la firma que ese formato debería
-            // tener (ver TipoArchivoValidator).
+            // No alcanza con la extensión: compara los primeros bytes reales contra la firma esperada (ver TipoArchivoValidator).
             byte[] cabecera = archivo.getBytes();
             if (!TipoArchivoValidator.contenidoCoincideConExtension(cabecera, extension)) {
                 throw new BusinessException("El contenido del archivo no corresponde a un " + extension.toUpperCase()
@@ -171,9 +165,7 @@ public class DocumentoServiceImpl implements DocumentoService {
                 "El archivo ya no está disponible en el servidor", "No se pudo leer el archivo");
     }
 
-    // El nombre guardado en disco es "<uuid>__<nombre-original-sanitizado>"
-    // (ver subirArchivo); esto recupera la parte legible para mostrarla o
-    // para forzar la descarga con ese nombre en vez del UUID interno.
+    // Nombre en disco: "<uuid>__<original-sanitizado>"; recupera la parte legible para mostrarla o forzar la descarga.
     private String nombreOriginalDe(Documento documento) {
         if (documento.getTipo() == TipoDocumento.ENLACE || documento.getRutaArchivo() == null) {
             return null;
@@ -199,11 +191,7 @@ public class DocumentoServiceImpl implements DocumentoService {
         return mapToResponse(documentoRepository.save(documento));
     }
 
-    // Para poder borrar/reemplazar un documento si la persona se equivocó al
-    // subirlo, pero no después de que un admin ya lo verificó -en ese punto
-    // ya no es "corregir un error", sino deshacer una revisión hecha-, salvo
-    // que quien borra sea justamente un ADMIN corrigiendo el documento desde
-    // la ficha del postulante/beneficiario.
+    // No se puede borrar un documento ya verificado, salvo que sea un ADMIN corrigiéndolo desde la ficha del postulante.
     @Override
     @Transactional
     public void eliminar(Long idDocumento, boolean esAdmin) {
@@ -224,9 +212,7 @@ public class DocumentoServiceImpl implements DocumentoService {
                     Files.deleteIfExists(ruta);
                 }
             } catch (IOException e) {
-                // No vale la pena fallar el borrado del registro por esto: el
-                // archivo huérfano en disco no es un problema visible para
-                // nadie, a diferencia de dejar el documento atascado en la BD.
+                // No vale la pena fallar el borrado del registro por esto: un archivo huérfano en disco no es visible para nadie.
                 throw new UncheckedIOException("No se pudo borrar el archivo del documento", e);
             }
         }

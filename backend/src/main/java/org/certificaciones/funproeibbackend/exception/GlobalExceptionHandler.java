@@ -27,12 +27,7 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    // Sin este handler específico, AccessDeniedException (lo que lanza
-    // @PreAuthorize al denegar, por ejemplo en DocumentoController y
-    // RespuestaController) caía en handleGeneral() de abajo y respondía 500
-    // en vez de 403: Spring resuelve @ExceptionHandler por tipo dentro de
-    // este mismo @RestControllerAdvice ANTES de que la excepción llegue al
-    // filtro de seguridad que normalmente la traduciría a 403.
+    // Sin este handler, AccessDeniedException (de @PreAuthorize) caía en handleGeneral() y respondía 500 en vez de 403.
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
         log.warn("Acceso denegado: {}", ex.getMessage());

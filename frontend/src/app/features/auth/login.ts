@@ -112,9 +112,7 @@ export class LoginComponent implements OnInit {
     });
   }
 
-  // Llega acá cuando sesionExpiradaInterceptor cierra la sesión por un 401
-  // (token vencido) y redirige con este aviso en vez de dejar al usuario
-  // sin explicación de por qué volvió a la pantalla de inicio de sesión.
+  // Llega acá cuando el interceptor cierra la sesión por un 401 (token vencido) y redirige con este aviso.
   ngOnInit(): void {
     if (this.route.snapshot.queryParamMap.get('sesionExpirada')) {
       this.error.set('Tu sesión expiró. Vuelve a iniciar sesión.');

@@ -1,5 +1,4 @@
-// PDF, WORD y PNG son los tres formatos de archivo que un requisito puede
-// pedir (uno solo por requisito); ENLACE no es un archivo, es una URL.
+// Un formato por requisito; ENLACE no es un archivo, es una URL.
 export type TipoDocumento = 'PDF' | 'WORD' | 'PNG' | 'ENLACE';
 
 export interface ReqDocumentoRequest {
@@ -33,8 +32,7 @@ export interface DocumentoResponse {
   idReqDocumento: number;
   nombreReqDocumento: string;
   rutaArchivo: string;
-  // Nombre original del archivo (sin el UUID interno); viene undefined para
-  // documentos de tipo ENLACE. Sirve para forzar la descarga con ese nombre.
+  // Nombre original (sin el UUID interno); undefined para ENLACE. Sirve para forzar la descarga con ese nombre.
   nombreArchivo?: string;
   tipo: TipoDocumento;
   fechaCarga: string;

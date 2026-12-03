@@ -31,8 +31,7 @@ export class UsuarioService {
     return this.api.get<UsuarioResponse[]>('/usuarios');
   }
 
-  // Distinta de listarTodos(): filtra y pagina en el backend en vez de traer
-  // a todos los usuarios para filtrar en el navegador (ver UsuariosAdminComponent).
+  // Distinta de listarTodos(): filtra y pagina en el backend en vez de traer todo para filtrar en el navegador.
   listarPaginado(pagina: number, tamano: number, busqueda?: string, rol?: RolUsuario): Observable<PageResponse<UsuarioResponse>> {
     const query = new URLSearchParams({ pagina: String(pagina), tamano: String(tamano) });
     if (busqueda?.trim()) query.set('busqueda', busqueda.trim());
@@ -40,8 +39,7 @@ export class UsuarioService {
     return this.api.get<PageResponse<UsuarioResponse>>(`/usuarios/pagina?${query.toString()}`);
   }
 
-  // Distinto de registrar(): esto es para que un ADMIN cree una cuenta de
-  // staff (o cualquier rol) directamente, sin el flujo de carnet/verificación.
+  // Distinto de registrar(): un ADMIN crea una cuenta de staff directamente, sin el flujo de carnet/verificación.
   crear(request: UsuarioCrearRequest): Observable<UsuarioResponse> {
     return this.api.post<UsuarioResponse>('/usuarios', request);
   }
@@ -86,19 +84,12 @@ export class UsuarioService {
     return this.api.patch<UsuarioResponse>(`/usuarios/${id}/activo`, { activo: String(activo) });
   }
 
-  // Solo tiene efecto en una cuenta EVALUADOR (ver UsuarioServiceImpl en el
-  // backend). Dejar el array vacío (desmarcar todo) no deja al evaluador sin
-  // ningún acceso: el backend interpreta "ningún permiso guardado" como
-  // "usar los permisos por defecto" (ver permisosEfectivos). Para quitarle
-  // todo el acceso a alguien, desactiva la cuenta en vez de vaciar sus
-  // permisos.
+  // Solo en EVALUADOR; array vacío no deja sin acceso, el backend lo interpreta como "usar permisos por defecto" (permisosEfectivos).
   actualizarPermisos(id: number, permisos: Permiso[]): Observable<UsuarioResponse> {
     return this.api.patch<UsuarioResponse>(`/usuarios/${id}/permisos`, { permisos });
   }
 
-  // Solo ADMIN, y solo contra EVALUADOR/POSTULANTE (el backend rechaza otro
-  // ADMIN). No pide la contraseña actual: pensado para cuando la persona la
-  // olvidó.
+  // Solo ADMIN contra EVALUADOR/POSTULANTE (el backend rechaza otro ADMIN); no pide la contraseña actual.
   cambiarPasswordAdmin(id: number, request: AdminCambiarPasswordRequest): Observable<void> {
     return this.api.patchBody<void>(`/usuarios/${id}/contrasena`, request);
   }
@@ -107,8 +98,7 @@ export class UsuarioService {
     return this.api.patch<UsuarioResponse>(`/usuarios/${id}/identidad/verificar`);
   }
 
-  // Elimina la cuenta completa del postulante (ver UsuarioServiceImpl en el
-  // backend): la cuenta deja de existir, no queda en ningún estado "rechazada".
+  // Elimina la cuenta completa del postulante: no queda en ningún estado "rechazada".
   rechazarIdentidad(id: number): Observable<void> {
     return this.api.patch<void>(`/usuarios/${id}/identidad/rechazar`);
   }
@@ -117,8 +107,7 @@ export class UsuarioService {
     return this.api.getBlob(`/usuarios/${id}/carnet/${lado}`);
   }
 
-  // Distinta de rechazarIdentidad: esta es una baja administrativa normal
-  // (sin correo de aviso), para cuentas que ya no corresponde que existan.
+  // Distinta de rechazarIdentidad: baja administrativa normal (sin correo de aviso).
   eliminar(id: number): Observable<void> {
     return this.api.delete<void>(`/usuarios/${id}`);
   }

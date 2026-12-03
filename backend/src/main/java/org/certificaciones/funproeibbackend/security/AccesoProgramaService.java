@@ -9,19 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.ToLongFunction;
 
-/**
- * Decide si el usuario autenticado puede tocar UN programa en concreto, a
- * partir de los ids que JwtAuthenticationFilter dejó en
- * authentication.getDetails() (ver Usuario.programasAsignados). Un
- * conjunto vacío significa "sin restricción" (ve todos los programas,
- * el comportamiento de siempre); ADMIN nunca se restringe.
- *
- * Sin autenticación en el contexto (llamadas internas, jobs programados,
- * pruebas unitarias que no armaron un SecurityContext) tampoco se
- * restringe: esto no es una autorización de ruta -esa ya pasó por
- * SecurityConfig/@PreAuthorize antes de llegar aquí-, es una restricción
- * adicional por id de programa dentro del propio servicio.
- */
+// Decide si el usuario autenticado puede tocar un programa (ver Usuario.programasAsignados); vacío = sin restricción, ADMIN nunca se restringe.
 @Component("accesoPrograma")
 public class AccesoProgramaService {
 
@@ -57,8 +45,7 @@ public class AccesoProgramaService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
     }
 
-    // --- Helpers que leen el SecurityContext directamente, para usar desde
-    // dentro de un service (que no recibe Authentication como parámetro) ---
+    // --- Helpers que leen el SecurityContext directamente, para usar dentro de un service ---
 
     public void verificarAcceso(Long idPrograma) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

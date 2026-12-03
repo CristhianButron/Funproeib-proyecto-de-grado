@@ -45,10 +45,7 @@ public class Programa {
     @Column(name = "estado", nullable = false, length = 20)
     private EstadoPrograma estado;
 
-    // Contenido público de la convocatoria (pantalla de detalle para
-    // postulantes y visitantes anónimos). Los requisitos que se muestran ahí
-    // son los ReqDocumento que ya existían (carga de archivos/enlaces): no
-    // hay una lista de "requisitos" separada.
+    // Contenido público de la convocatoria; los requisitos mostrados ahí son los ReqDocumento existentes, no una lista aparte.
     @Column(name = "descripcion", columnDefinition = "TEXT")
     private String descripcion;
 

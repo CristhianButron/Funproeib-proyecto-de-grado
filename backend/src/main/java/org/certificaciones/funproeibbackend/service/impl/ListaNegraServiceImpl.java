@@ -57,11 +57,7 @@ public class ListaNegraServiceImpl implements ListaNegraService {
         return mapToResponse(guardada);
     }
 
-    // Una postulación ya decidida (ACEPTADA/RECHAZADA/EVALUADA) no se toca:
-    // el bloqueo aplica hacia adelante, no reescribe una decisión ya tomada.
-    // Solo las que siguen en trámite (INCOMPLETA/PENDIENTE) se bloquean, lo
-    // que además libera su cupo (countByProgramaIdAndEstadoNotIn en
-    // PostulacionServiceImpl.crear ya excluye BLOQUEADA).
+    // El bloqueo aplica hacia adelante, no reescribe una decisión ya tomada: solo bloquea las que siguen en trámite.
     private void bloquearPostulacionesEnCurso(String ci) {
         List<Postulacion> enCurso = postulacionRepository.findByUsuarioCiAndEstadoIn(
                 ci, List.of(EstadoPostulacion.INCOMPLETA, EstadoPostulacion.PENDIENTE));
@@ -82,8 +78,7 @@ public class ListaNegraServiceImpl implements ListaNegraService {
             return List.of();
         }
 
-        // Una sola consulta por todos los CI (en vez de una por fila) para
-        // resolver el nombre del postulante.
+        // Una sola consulta por todos los CI (en vez de una por fila) para resolver el nombre del postulante.
         List<String> cis = activos.stream().map(ListaNegra::getCiPostulante).toList();
         Map<String, String> nombrePorCi = usuarioRepository.findByCiIn(cis).stream()
                 .collect(Collectors.toMap(Usuario::getCi, Usuario::getNombreCompleto));
@@ -110,9 +105,7 @@ public class ListaNegraServiceImpl implements ListaNegraService {
     @Override
     @Transactional(readOnly = true)
     public List<ListaNegraCandidatoResponse> listarCandidatosAbandono() {
-        // La lista negra activa es corta (son personas bloqueadas, no todos
-        // los usuarios): traerla una sola vez y consultar en memoria evita
-        // una consulta "exists" por cada postulación con abandono.
+        // La lista negra activa es corta: traerla una vez evita un "exists" por cada postulación con abandono.
         Set<String> ciEnListaNegra = listaNegraRepository.findByActivoTrue().stream()
                 .map(ListaNegra::getCiPostulante)
                 .collect(Collectors.toSet());

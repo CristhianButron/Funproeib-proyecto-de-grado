@@ -173,9 +173,7 @@ export class ProgramasAdminComponent implements OnInit {
     return this.programas().filter(p => p.estado === estado).length;
   }
 
-  // ACTIVO/CERRADO: la selección de postulantes ya pasó, lo relevante ahora
-  // es el seguimiento de los beneficiarios. BORRADOR/ABIERTO: todavía se
-  // está formando o recibiendo postulaciones.
+  // ACTIVO/CERRADO: la selección ya pasó, ahora importa el seguimiento de beneficiarios.
   esFinalizado(estado: EstadoPrograma): boolean {
     return estado === 'ACTIVO' || estado === 'CERRADO';
   }

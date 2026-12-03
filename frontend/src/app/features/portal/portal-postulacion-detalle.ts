@@ -315,9 +315,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     });
   }
 
-  // El endpoint para ver el archivo exige el JWT de quien lo pide (ver
-  // DocumentoController): un <a href> normal no manda ese header, así que
-  // hay que pedirlo por HttpClient y abrir el blob resultante.
+  // El endpoint exige el JWT de quien lo pide; un <a href> normal no manda ese header, hay que pedirlo por HttpClient.
   verDocumento(doc: DocumentoResponse): void {
     if (doc.tipo === 'ENLACE') {
       window.open(doc.rutaArchivo, '_blank', 'noopener');
@@ -338,9 +336,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     return map[tipo] ?? tipo;
   }
 
-  // El <input type="file"> solo debe dejar elegir el formato que este
-  // requisito en concreto pide (ver DocumentoServiceImpl.subirArchivo en el
-  // backend, que además valida el contenido real del archivo, no solo esto).
+  // Solo deja elegir el formato que este requisito pide; el backend además valida el contenido real, no solo esto.
   acceptPara(tipo: string): string {
     const map: Record<string, string> = { PDF: '.pdf', WORD: '.doc,.docx', PNG: '.png' };
     return map[tipo] ?? '';

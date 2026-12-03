@@ -18,15 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Genera y valida los JWT que identifican la sesión de un usuario ante la
- * API. El token lleva el id, el rol y (solo para EVALUADOR) los permisos
- * del usuario en sus claims; no hace falta volver a consultar la base en
- * cada petición para saber quién es ni qué puede hacer (el rol/permisos
- * pueden quedar desactualizados hasta que el token expire si un admin los
- * cambia a alguien con sesión activa, algo aceptable dada la duración corta
- * del token).
- */
+// Genera y valida los JWT (id, rol y permisos en claims); no hace falta consultar la base en cada petición.
 @Service
 public class JwtService {
 

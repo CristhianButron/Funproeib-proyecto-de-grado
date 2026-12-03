@@ -216,11 +216,7 @@ export class LandingComponent implements OnInit, OnDestroy {
     { icono: 'workspace_premium', titulo: 'Evaluación transparente', texto: 'Tu postulación es evaluada con criterios estandarizados y públicos.' },
   ];
 
-  // Relleno hasta tener fotos reales de la fundación: reemplazar "gradiente"
-  // por una imagen de fondo (ver plantilla) cuando se carguen.
-  // Solo imágenes, sin texto encima. El logo se repite como relleno en los
-  // 4 slides; al llegar las fotos reales de la fundación basta con cambiar
-  // esta lista de rutas.
+  // Relleno hasta tener fotos reales: el logo se repite en los 4 slides, basta cambiar esta lista cuando lleguen.
   slides = [
     { imagen: 'logo-funproeib.png' },
     { imagen: 'logo-funproeib.png' },

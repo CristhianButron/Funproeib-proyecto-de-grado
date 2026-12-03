@@ -64,10 +64,6 @@ public class UsuarioRegistroRequest {
     @Size(max = 255)
     private String direccionDomicilio;
 
-    /**
-     * Carreras o profesiones del postulante. Se exige al menos una cuando el
-     * nivel educativo declarado es superior a secundaria (validado en el servicio,
-     * ya que depende del valor de otro campo).
-     */
+    // Exige al menos una si el nivel educativo es superior a secundaria (validado en el servicio, depende de otro campo).
     private List<@NotBlank @Size(max = 150) String> carreras;
 }

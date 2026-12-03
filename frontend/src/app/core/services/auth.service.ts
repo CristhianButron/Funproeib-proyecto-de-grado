@@ -17,9 +17,7 @@ export class AuthService {
 
   constructor(private usuarioService: UsuarioService) {}
 
-  // ADMIN siempre tiene todo; para EVALUADOR depende de lo que el admin le
-  // haya otorgado (ver UsuarioResponse.permisos, ya resueltos por el
-  // backend). POSTULANTE nunca tiene ninguno.
+  // ADMIN siempre tiene todo; EVALUADOR depende de lo otorgado (UsuarioResponse.permisos, ya resueltos); POSTULANTE nunca tiene ninguno.
   tienePermiso(permiso: Permiso): boolean {
     return this.esAdmin() || (this.usuarioSignal()?.permisos ?? []).includes(permiso);
   }
@@ -31,9 +29,7 @@ export class AuthService {
   }
 
   registrar(request: UsuarioRegistroRequest, carnetAnverso: File, carnetReverso: File): Observable<UsuarioResponse> {
-    // No inicia sesión: la cuenta queda sin verificar hasta que la persona
-    // confirme su correo Y un administrador verifique su identidad con el
-    // carnet, y el login la rechazará hasta entonces.
+    // No inicia sesión: queda sin verificar hasta confirmar correo y que un admin verifique la identidad con el carnet.
     return this.usuarioService.registrar(request, carnetAnverso, carnetReverso);
   }
 
@@ -65,9 +61,7 @@ export class AuthService {
   }
 
   private guardarSesion(usuario: UsuarioResponse): void {
-    // Solo login manda token; en cualquier otra respuesta (editar perfil,
-    // etc.) hay que conservar el que ya estaba guardado o se perdería la
-    // sesión sin que la persona haya cerrado sesión.
+    // Solo login manda token; en otra respuesta hay que conservar el guardado o se perdería la sesión.
     const token = usuario.token ?? this.usuarioSignal()?.token;
     const aGuardar = { ...usuario, token };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(aGuardar));

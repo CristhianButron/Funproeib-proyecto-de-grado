@@ -58,8 +58,7 @@ export const routes: Routes = [
       { path: 'postulantes', canActivate: [permisoGuard('POSTULANTES_VER')], loadComponent: () => import('./features/admin/postulantes').then(m => m.PostulantesComponent) },
       { path: 'beneficiarios', canActivate: [permisoGuard('BENEFICIARIOS_VER')], loadComponent: () => import('./features/admin/beneficiarios').then(m => m.BeneficiariosComponent) },
       { path: 'beneficiarios/:id', canActivate: [permisoGuard('BENEFICIARIOS_VER')], loadComponent: () => import('./features/admin/ficha-beneficiario').then(m => m.FichaBeneficiarioComponent) },
-      // Compartida por Postulantes/Beneficiarios/Evaluaciones (mismo endpoint en el backend);
-      // basta con cualquiera de los tres _VER, igual que el propio backend lo permite.
+      // Compartida por Postulantes/Beneficiarios/Evaluaciones (mismo endpoint); basta con cualquiera de los tres _VER.
       { path: 'postulaciones/:id', canActivate: [evaluadorGuard], loadComponent: () => import('./features/admin/ficha-postulacion').then(m => m.FichaPostulacionComponent) },
       { path: 'programas', canActivate: [permisoGuard('PROGRAMAS_VER')], loadComponent: () => import('./features/admin/programas-admin').then(m => m.ProgramasAdminComponent) },
       { path: 'programas/nuevo', canActivate: [permisoGuard('PROGRAMAS_EDITAR')], loadComponent: () => import('./features/admin/programa-form').then(m => m.ProgramaFormComponent) },

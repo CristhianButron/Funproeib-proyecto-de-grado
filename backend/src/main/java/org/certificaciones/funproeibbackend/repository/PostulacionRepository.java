@@ -15,10 +15,7 @@ import java.util.Optional;
 
 public interface PostulacionRepository extends JpaRepository<Postulacion, Long> {
 
-    // JOIN FETCH usuario+programa: estas tres alimentan las listas de
-    // Postulantes/Beneficiarios/Evaluaciones, donde mapToResponse siempre lee
-    // nombreCompleto del usuario y nombre del programa (ambos LAZY). Sin el
-    // fetch, cada fila dispara 2 consultas extra (N+1).
+    // JOIN FETCH usuario+programa para evitar N+1: mapToResponse siempre lee ambos (LAZY).
     @Query("SELECT p FROM Postulacion p JOIN FETCH p.usuario JOIN FETCH p.programa WHERE p.programa.id = :idPrograma")
     List<Postulacion> findByProgramaId(@Param("idPrograma") Long idPrograma);
 
@@ -45,9 +42,7 @@ public interface PostulacionRepository extends JpaRepository<Postulacion, Long> 
 
     long countByProgramaIdAndEstado(Long idPrograma, EstadoPostulacion estado);
 
-    // Versión en lote de las dos de arriba, para listarTodos(): una sola
-    // consulta agrupada para todos los programas en vez de 2 consultas por
-    // programa (N+1).
+    // Versión en lote de las dos de arriba: una sola consulta agrupada en vez de 2 por programa (N+1).
     @Query("SELECT p.programa.id, COUNT(p) FROM Postulacion p WHERE p.programa.id IN :idsProgramas GROUP BY p.programa.id")
     List<Object[]> contarPorPrograma(@Param("idsProgramas") List<Long> idsProgramas);
 
@@ -64,14 +59,7 @@ public interface PostulacionRepository extends JpaRepository<Postulacion, Long> 
             @Param("estado") EstadoPostulacion estado,
             @Param("tipoPrograma") TipoPrograma tipoPrograma);
 
-    /**
-     * Beneficiarios reales: postulaciones ACEPTADAS a programas que ya
-     * finalizaron (fecha_fin ya pasada, o es hoy: el programa termina al
-     * cierre de ese día, así que ya cuenta como finalizado). Alguien
-     * aceptado en un programa que todavía está en curso no cuenta como
-     * beneficiario todavía; alguien pendiente, rechazado o incompleto nunca
-     * cuenta. No es un filtro opcional: es la definición misma del reporte.
-     */
+    // Beneficiarios reales: ACEPTADAS en programas ya finalizados (fechaFin <= hoy); no es un filtro opcional, es la definición del reporte.
     @Query("SELECT p FROM Postulacion p " +
             "JOIN FETCH p.usuario u " +
             "JOIN FETCH p.programa pr " +

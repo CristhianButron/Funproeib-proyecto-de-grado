@@ -19,12 +19,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
 };
 
-/**
- * Ficha de un BENEFICIARIO (postulación ya ACEPTADA): a diferencia de la
- * ficha de postulación, acá no tiene sentido mostrar "cambiar estado de la
- * postulación" (ya fue aceptado), por eso es una página separada en vez de
- * reutilizar FichaPostulacionComponent.
- */
+// Ficha de beneficiario (postulación ya ACEPTADA): página separada, no tiene sentido mostrar "cambiar estado de la postulación".
 @Component({
   selector: 'app-ficha-beneficiario',
   imports: [RouterLink],
@@ -243,8 +238,7 @@ export class FichaBeneficiarioComponent implements OnInit {
     });
   }
 
-  // A diferencia de "Ver" (abre el archivo en una pestaña nueva), esto
-  // fuerza la descarga con el nombre original del archivo.
+  // A diferencia de "Ver" (abre en pestaña nueva), fuerza la descarga con el nombre original.
   descargarDocumento(d: DocumentoResponse): void {
     this.documentoService.obtenerArchivo(d.id).subscribe({
       next: (blob) => descargarBlob(blob, d.nombreArchivo ?? d.nombreReqDocumento),

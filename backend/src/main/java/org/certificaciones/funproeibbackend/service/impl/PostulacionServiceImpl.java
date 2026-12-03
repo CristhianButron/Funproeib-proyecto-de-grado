@@ -44,11 +44,7 @@ public class PostulacionServiceImpl implements PostulacionService {
         Usuario usuario = usuarioRepository.findById(request.getIdUsuario())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + request.getIdUsuario()));
 
-        // Bloquea la fila del programa (SELECT ... FOR UPDATE) durante toda
-        // esta transacción: si dos postulaciones al mismo programa llegan al
-        // mismo tiempo, la segunda espera a que la primera termine (commit o
-        // rollback) antes de poder contar cupos, en vez de contar con el
-        // mismo número "viejo" y dejar pasar a ambas aunque ya no quede cupo.
+        // Bloquea la fila del programa: dos postulaciones simultáneas no cuentan cupos con el mismo número viejo.
         Programa programa = programaRepository.findByIdParaActualizar(request.getIdPrograma())
                 .orElseThrow(() -> new ResourceNotFoundException("Programa no encontrado con id: " + request.getIdPrograma()));
 
@@ -115,9 +111,7 @@ public class PostulacionServiceImpl implements PostulacionService {
     @Override
     @Transactional(readOnly = true)
     public List<PostulacionResponse> listarPorEstado(EstadoPostulacion estado) {
-        // Transversal a todos los programas (la cola de pendientes por
-        // calificar de Evaluaciones): se recorta a los asignados en vez de
-        // rechazar de plano, porque no hay un único idPrograma que validar.
+        // Transversal a todos los programas: se recorta a los asignados en vez de rechazar, no hay un único idPrograma que validar.
         return accesoPrograma.filtrarPorAsignacion(
                 postulacionRepository.findByEstado(estado), p -> p.getPrograma().getId()
         ).stream().map(this::mapToResponse).toList();
@@ -142,11 +136,7 @@ public class PostulacionServiceImpl implements PostulacionService {
             throw new BusinessException("Solo se puede registrar el aprovechamiento de postulaciones ACEPTADAS");
         }
 
-        // Aprobado/Reprobado son un resultado final, solo tiene sentido una vez
-        // que el programa terminó -incluyendo el propio día de fechaFin, que
-        // es parte del programa, no un día "en curso" más-. Abandono (y volver
-        // a Pendiente) puede ocurrir en cualquier momento, incluso con el
-        // programa todavía en curso.
+        // Aprobado/Reprobado solo tiene sentido con el programa ya terminado; Abandono puede ocurrir en cualquier momento.
         boolean esResultadoFinal = estadoAprovechamiento == EstadoAprovechamiento.APROBADO
                 || estadoAprovechamiento == EstadoAprovechamiento.REPROBADO;
         if (esResultadoFinal && postulacion.getPrograma().getFechaFin().isAfter(LocalDate.now())) {

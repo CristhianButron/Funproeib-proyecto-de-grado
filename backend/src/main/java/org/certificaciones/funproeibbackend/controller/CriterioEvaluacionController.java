@@ -11,12 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/**
- * Catálogo de criterios de evaluación de postulaciones (ver
- * CriterioEvaluacion). El administrador puede agregar un criterio nuevo o
- * editar/desactivar uno existente; el puntaje de la evaluación se reajusta
- * automáticamente para seguir sumando 100 sin importar cuántos haya activos.
- */
+// Catálogo de criterios de evaluación; el puntaje se reajusta automáticamente para sumar 100 sin importar cuántos estén activos.
 @RestController
 @RequestMapping("/api/criterios")
 @RequiredArgsConstructor

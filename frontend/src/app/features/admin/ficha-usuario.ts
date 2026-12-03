@@ -6,11 +6,7 @@ import { ConfirmDialogService } from '../../core/services/confirm-dialog.service
 import { ToastService } from '../../core/services/toast.service';
 import { UsuarioResponse } from '../../core/models/usuario.model';
 
-/**
- * Verificación de identidad de una cuenta: página propia (ruta
- * /admin/usuarios/:id), no un modal flotante. El dashboard y la lista de
- * Usuarios enlazan acá directamente.
- */
+// Verificación de identidad de una cuenta: página propia (/admin/usuarios/:id), no un modal flotante.
 @Component({
   selector: 'app-ficha-usuario',
   imports: [RouterLink],
@@ -133,9 +129,7 @@ export class FichaUsuarioComponent implements OnInit {
     });
   }
 
-  // Elimina la cuenta completa (ver UsuarioServiceImpl en el backend): por
-  // eso pide confirmación fuerte y luego vuelve al listado, porque el
-  // registro deja de existir.
+  // Elimina la cuenta completa: pide confirmación fuerte y vuelve al listado, el registro deja de existir.
   async rechazarIdentidad(): Promise<void> {
     const u = this.usuario();
     if (!u) return;

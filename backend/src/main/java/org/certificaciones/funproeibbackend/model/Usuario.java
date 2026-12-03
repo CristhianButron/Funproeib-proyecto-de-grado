@@ -76,11 +76,9 @@ public class Usuario {
     @Builder.Default
     private Boolean debeCambiarPassword = false;
 
-    // --- Bloqueo temporal por intentos fallidos de login (ver
-    // UsuarioServiceImpl.login) ---
+    // --- Bloqueo temporal por intentos fallidos de login (ver UsuarioServiceImpl.login) ---
 
-    // Nullable: las cuentas creadas antes de este cambio quedan en NULL, por
-    // eso login() siempre debe tratar null como 0 en vez de asumirlo.
+    // Nullable: cuentas creadas antes de este cambio quedan en NULL; login() trata null como 0.
     @Column(name = "intentos_fallidos")
     private Integer intentosFallidos;
 
@@ -95,13 +93,7 @@ public class Usuario {
     @Column(name = "token_recuperacion_expira")
     private LocalDateTime tokenRecuperacionExpira;
 
-    // --- Verificación de identidad (carnet) ---
-    // Toda cuenta POSTULANTE se registra con el anverso/reverso de su carnet
-    // (ver UsuarioServiceImpl.registrar). Hasta que un Administrador la
-    // verifique, la cuenta queda "en revisión": no puede iniciar sesión (ver
-    // UsuarioServiceImpl.login), así que tampoco puede postular. Si el
-    // Administrador la rechaza, no queda un estado "rechazada" guardado acá:
-    // la cuenta se elimina por completo (ver UsuarioServiceImpl.rechazarIdentidad).
+    // --- Verificación de identidad (carnet): hasta que un Administrador la verifique, la cuenta no puede iniciar sesión ---
 
     @Column(name = "identidad_verificada")
     @Builder.Default
@@ -156,11 +148,7 @@ public class Usuario {
     @Builder.Default
     private List<String> carreras = new ArrayList<>();
 
-    // Solo tiene efecto cuando rol == EVALUADOR (ver
-    // UsuarioServiceImpl.permisosEfectivos): un conjunto vacío no significa
-    // "sin permisos", sino "usar los valores por defecto", así que una
-    // cuenta EVALUADOR creada antes de que existiera esta tabla sigue
-    // funcionando igual que antes sin necesitar ninguna migración de datos.
+    // Solo aplica a rol == EVALUADOR; vacío significa "usar los valores por defecto" (ver UsuarioServiceImpl.permisosEfectivos).
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "usuario_permiso", joinColumns = @JoinColumn(name = "id_usuario"))
     @Enumerated(EnumType.STRING)
@@ -168,20 +156,14 @@ public class Usuario {
     @Builder.Default
     private Set<Permiso> permisos = new HashSet<>();
 
-    // Solo tiene efecto cuando rol == EVALUADOR: un conjunto vacío significa
-    // "sin restricción" (ve todos los programas, el comportamiento de
-    // siempre), así que un evaluador existente no se ve afectado hasta que
-    // un admin le asigne programas puntuales (ver AccesoProgramaService).
+    // Solo aplica a rol == EVALUADOR; vacío significa "sin restricción", ve todos los programas (ver AccesoProgramaService).
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "usuario_programa_asignado", joinColumns = @JoinColumn(name = "id_usuario"))
     @Column(name = "id_programa")
     @Builder.Default
     private Set<Long> programasAsignados = new HashSet<>();
 
-    /**
-     * Nombre completo derivado (no persistido) para mostrar en listados y
-     * reportes sin duplicar el dato en la base.
-     */
+    // Nombre completo derivado (no persistido), para listados y reportes.
     public String getNombreCompleto() {
         StringBuilder sb = new StringBuilder();
         if (nombre != null && !nombre.isBlank()) sb.append(nombre);

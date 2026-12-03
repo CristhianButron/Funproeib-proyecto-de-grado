@@ -14,13 +14,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
 };
 
-/**
- * A diferencia de "Postulantes" (que solo maneja el trámite de la
- * postulación: aceptar/rechazar) y de "Reportes" (de solo lectura), acá se
- * registra el estado final de cada BENEFICIARIO (postulante ya aceptado) una
- * vez que termina el programa: Aprobado, Reprobado o Abandono. Lo pueden usar
- * tanto ADMIN como EVALUADOR.
- */
+// A diferencia de "Postulantes" (trámite) y "Reportes" (solo lectura), acá se registra el estado final de cada beneficiario.
 @Component({
   selector: 'app-beneficiarios',
   imports: [FormsModule, RouterLink, SelectBuscableComponent],
@@ -184,9 +178,7 @@ export class BeneficiariosComponent implements OnInit {
     return this.estadosAprovechamiento.map(estado => ({ estado, cantidad: lista.filter(b => b.estadoAprovechamiento === estado).length }));
   });
 
-  // Mientras no se eligió programa (ver plantilla): accesos directos a las
-  // convocatorias ya finalizadas, en vez de una pantalla vacía. "Finalizado"
-  // es el mismo criterio que programaYaFinalizo (fechaFin ya es hoy o pasó).
+  // Mientras no se eligió programa: accesos directos a las convocatorias ya finalizadas, en vez de pantalla vacía.
   programasFinalizados = computed(() => {
     const hoy = new Date().toISOString().slice(0, 10);
     return this.programas()
@@ -214,9 +206,7 @@ export class BeneficiariosComponent implements OnInit {
 
   ngOnInit(): void {
     this.programaService.listarTodos().subscribe(d => this.programas.set(d));
-    // Permite llegar directo con un programa preseleccionado desde "Programas"
-    // (?programa=<id>, ver programas-admin.ts), en vez de tener que elegirlo
-    // de nuevo en el filtro.
+    // Permite llegar con un programa preseleccionado desde "Programas" (?programa=<id>), sin elegirlo de nuevo en el filtro.
     const idPrograma = this.route.snapshot.queryParamMap.get('programa');
     if (idPrograma) {
       this.programaSel = +idPrograma;
