@@ -9,10 +9,11 @@ import { CARRERAS } from '../../core/constants/carreras';
 import { requiereCarrera } from '../../core/utils/nivel-educativo';
 import { SelectBuscableComponent } from '../../core/components/select-buscable.component';
 import { TelefonoInputComponent } from '../../core/components/telefono-input.component';
+import { SelectorArchivoComponent } from '../../core/components/selector-archivo.component';
 
 @Component({
   selector: 'app-registro',
-  imports: [ReactiveFormsModule, FormsModule, RouterLink, SelectBuscableComponent, TelefonoInputComponent],
+  imports: [ReactiveFormsModule, FormsModule, RouterLink, SelectBuscableComponent, TelefonoInputComponent, SelectorArchivoComponent],
   template: `
   <div class="min-h-screen bg-surface py-10 px-4">
     <div class="max-w-3xl mx-auto">
@@ -232,13 +233,13 @@ import { TelefonoInputComponent } from '../../core/components/telefono-input.com
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-semibold mb-1">Carnet de identidad - anverso *</label>
-              <input type="file" accept="image/png,image/jpeg" (change)="onArchivoSeleccionado($event, 'anverso')" class="campo" />
-              @if (carnetAnverso()) { <p class="text-xs text-secondary mt-1">{{ carnetAnverso()!.name }}</p> }
+              <app-selector-archivo accept="image/png,image/jpeg" label="Elegir imagen" [nombreArchivo]="carnetAnverso()?.name ?? null"
+                (seleccionado)="onArchivoSeleccionado($event, 'anverso')" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Carnet de identidad - reverso *</label>
-              <input type="file" accept="image/png,image/jpeg" (change)="onArchivoSeleccionado($event, 'reverso')" class="campo" />
-              @if (carnetReverso()) { <p class="text-xs text-secondary mt-1">{{ carnetReverso()!.name }}</p> }
+              <app-selector-archivo accept="image/png,image/jpeg" label="Elegir imagen" [nombreArchivo]="carnetReverso()?.name ?? null"
+                (seleccionado)="onArchivoSeleccionado($event, 'reverso')" />
             </div>
           </div>
         </div>
@@ -384,8 +385,7 @@ export class RegistroComponent implements OnInit {
     this.carreras.update(l => l.filter((_, i) => i !== index));
   }
 
-  onArchivoSeleccionado(event: Event, lado: 'anverso' | 'reverso'): void {
-    const archivo = (event.target as HTMLInputElement).files?.[0] ?? null;
+  onArchivoSeleccionado(archivo: File | null, lado: 'anverso' | 'reverso'): void {
     if (lado === 'anverso') this.carnetAnverso.set(archivo); else this.carnetReverso.set(archivo);
   }
 

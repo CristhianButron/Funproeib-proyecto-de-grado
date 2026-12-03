@@ -13,10 +13,11 @@ import { PreguntaResponse, RespuestaResponse } from '../../core/models/pregunta.
 import { EvaluacionResponse } from '../../core/models/evaluacion.model';
 import { ToastService } from '../../core/services/toast.service';
 import { badgePostulacion } from '../../core/utils/estado-colores';
+import { SelectorArchivoComponent } from '../../core/components/selector-archivo.component';
 
 @Component({
   selector: 'app-portal-postulacion-detalle',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, SelectorArchivoComponent],
   template: `
   <div class="max-w-3xl mx-auto">
     <nav class="text-xs text-on-surface-variant mb-4 flex items-center gap-1">
@@ -74,7 +75,8 @@ import { badgePostulacion } from '../../core/utils/estado-colores';
                     @if (req.tipoPermitido !== 'ENLACE') {
                       <div>
                         <div class="flex items-center gap-2">
-                          <input type="file" [attr.accept]="acceptPara(req.tipoPermitido)" (change)="archivoSeleccionado($event, req)" class="text-xs w-48" />
+                          <app-selector-archivo [accept]="acceptPara(req.tipoPermitido)" [nombreArchivo]="archivos[req.id]?.name ?? null"
+                            (seleccionado)="archivoSeleccionado($event, req)" />
                           <button (click)="subirArchivo(req)" [disabled]="subiendo[req.id]"
                             class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-dark transition-colors disabled:opacity-50">
                             {{ subiendo[req.id] ? 'Subiendo...' : 'Subir' }}
@@ -271,9 +273,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
       });
   }
 
-  archivoSeleccionado(event: Event, req: ReqDocumentoResponse): void {
-    const input = event.target as HTMLInputElement;
-    const archivo = input.files?.[0];
+  archivoSeleccionado(archivo: File | null, req: ReqDocumentoResponse): void {
     if (archivo) this.archivos[req.id] = archivo;
   }
 
