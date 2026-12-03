@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.service.impl;
 
+import org.certificaciones.funproeibbackend.dto.ActualizarAprovechamientoItem;
 import org.certificaciones.funproeibbackend.dto.ImportarPostulanteRequest;
 import org.certificaciones.funproeibbackend.dto.ImportarProgramaRequest;
 import org.certificaciones.funproeibbackend.dto.ImportarRespuestaItem;
@@ -74,12 +75,17 @@ public class ImportacionServiceImpl implements ImportacionService {
             Usuario usuario = usuarioRepository.findByCorreo(item.getCorreo())
                     .orElseGet(() -> usuarioRepository.save(nuevoPostulante(item)));
 
+            EstadoPostulacion estado = item.getEstado() != null ? item.getEstado() : EstadoPostulacion.ACEPTADA;
+            String aprovechamiento = item.getEstadoAprovechamiento() != null
+                    ? item.getEstadoAprovechamiento()
+                    : (estado == EstadoPostulacion.ACEPTADA ? "APROBADO" : "PENDIENTE");
+
             Postulacion postulacion = postulacionRepository.save(Postulacion.builder()
                     .usuario(usuario)
                     .programa(programa)
                     .fechaPostulacion(item.getFechaPostulacion())
-                    .estado(EstadoPostulacion.ACEPTADA)
-                    .estadoAprovechamiento("APROBADO")
+                    .estado(estado)
+                    .estadoAprovechamiento(aprovechamiento)
                     .build());
 
             for (ImportarRespuestaItem respuesta : item.getRespuestas() == null ? List.<ImportarRespuestaItem>of() : item.getRespuestas()) {
@@ -103,6 +109,28 @@ public class ImportacionServiceImpl implements ImportacionService {
         }
 
         return importados;
+    }
+
+    @Override
+    @Transactional
+    public int actualizarAprovechamiento(List<ActualizarAprovechamientoItem> items) {
+        int actualizados = 0;
+        for (ActualizarAprovechamientoItem item : items) {
+            Usuario usuario = usuarioRepository.findByCorreo(item.getCorreo()).orElse(null);
+            if (usuario == null) {
+                continue;
+            }
+            Postulacion postulacion = postulacionRepository
+                    .findByUsuarioIdAndProgramaId(usuario.getId(), item.getIdPrograma())
+                    .orElse(null);
+            if (postulacion == null) {
+                continue;
+            }
+            postulacion.setEstadoAprovechamiento(item.getEstadoAprovechamiento());
+            postulacionRepository.save(postulacion);
+            actualizados++;
+        }
+        return actualizados;
     }
 
     private Usuario nuevoPostulante(ImportarPostulanteRequest item) {

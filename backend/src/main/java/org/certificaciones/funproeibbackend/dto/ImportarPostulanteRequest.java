@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.dto;
 
+import org.certificaciones.funproeibbackend.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.model.enums.Genero;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -36,6 +37,12 @@ public class ImportarPostulanteRequest {
 
     @NotNull
     private LocalDate fechaPostulacion;
+
+    // Si no viene, el servicio asume ACEPTADA (comportamiento histórico).
+    private EstadoPostulacion estado;
+
+    // Si no viene, el servicio asume APROBADO cuando estado es ACEPTADA.
+    private String estadoAprovechamiento;
 
     private List<ImportarRespuestaItem> respuestas;
 }

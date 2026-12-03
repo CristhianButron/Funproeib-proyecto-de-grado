@@ -1,11 +1,13 @@
 package org.certificaciones.funproeibbackend.controller;
 
+import org.certificaciones.funproeibbackend.dto.ActualizarAprovechamientoItem;
 import org.certificaciones.funproeibbackend.dto.ImportarPostulanteRequest;
 import org.certificaciones.funproeibbackend.dto.ImportarProgramaRequest;
 import org.certificaciones.funproeibbackend.service.ImportacionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,5 +33,11 @@ public class ImportacionController {
     public ResponseEntity<Map<String, Integer>> importarPostulantes(@Valid @RequestBody List<ImportarPostulanteRequest> items) {
         int importados = importacionService.importarPostulantes(items);
         return ResponseEntity.ok(Map.of("importados", importados));
+    }
+
+    @PatchMapping("/aprovechamiento")
+    public ResponseEntity<Map<String, Integer>> actualizarAprovechamiento(@Valid @RequestBody List<ActualizarAprovechamientoItem> items) {
+        int actualizados = importacionService.actualizarAprovechamiento(items);
+        return ResponseEntity.ok(Map.of("actualizados", actualizados));
     }
 }
