@@ -141,8 +141,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.cargarPendientesIdentidad();
-    // No hay notificaciones push: esto aproxima el "aviso" refrescando el
-    // contador cada 30s mientras el administrador está en el panel.
+    // No hay notificaciones push: aproxima el "aviso" refrescando el contador cada 30s.
     this.intervalId = setInterval(() => this.cargarPendientesIdentidad(), 30000);
   }
 
@@ -161,9 +160,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     return this.auth.usuario()?.nombreCompleto?.charAt(0)?.toUpperCase() ?? 'A';
   }
 
-  // Es solo una comodidad visual por sesión de navegador, no un dato del
-  // usuario: por eso se guarda en localStorage (nunca falla la pantalla si
-  // no está disponible) en vez de alguna preferencia en el backend.
+  // Comodidad visual por navegador, no un dato del usuario: se guarda en localStorage, nunca en el backend.
   private leerColapsado(): boolean {
     try { return localStorage.getItem('admin.sidebarColapsado') === 'true'; } catch { return false; }
   }

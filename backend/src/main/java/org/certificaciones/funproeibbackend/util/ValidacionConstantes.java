@@ -1,9 +1,6 @@
 package org.certificaciones.funproeibbackend.util;
 
-/**
- * Reglas de validación compartidas entre varios DTOs (en vez de repetir el
- * mismo regex/mensaje en cada uno).
- */
+// Reglas de validación compartidas entre varios DTOs, en vez de repetir el mismo regex/mensaje en cada uno.
 public final class ValidacionConstantes {
 
     private ValidacionConstantes() {

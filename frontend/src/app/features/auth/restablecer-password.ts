@@ -1,6 +1,6 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { UsuarioService } from '../../core/services/usuario.service';
 import { PasswordRequisitosComponent } from '../../core/components/password-requisitos.component';
 
@@ -96,7 +96,6 @@ export class RestablecerPasswordComponent implements OnInit {
   constructor(
     private fb: FormBuilder,
     private route: ActivatedRoute,
-    private router: Router,
     private usuarioService: UsuarioService,
   ) {
     this.form = this.fb.group({

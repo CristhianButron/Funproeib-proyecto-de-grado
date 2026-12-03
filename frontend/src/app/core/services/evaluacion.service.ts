@@ -16,9 +16,7 @@ export class EvaluacionService {
     return this.api.get<EvaluacionResponse>(`/evaluaciones/postulacion/${idPostulacion}`);
   }
 
-  // A diferencia de evaluar(), corrige una evaluación ya registrada (aunque
-  // la postulación ya esté ACEPTADA o RECHAZADA, ver EvaluacionServiceImpl
-  // en el backend).
+  // A diferencia de evaluar(), corrige una evaluación ya registrada aunque la postulación ya esté decidida.
   actualizar(idPostulacion: number, request: EvaluacionRequest): Observable<EvaluacionResponse> {
     return this.api.put<EvaluacionResponse>(`/evaluaciones/postulacion/${idPostulacion}`, request);
   }

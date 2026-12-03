@@ -13,9 +13,7 @@ public class DocumentoResponse {
     private Long idReqDocumento;
     private String nombreReqDocumento;
     private String rutaArchivo;
-    // Nombre original del archivo (sin el prefijo UUID interno), solo para
-    // tipo != ENLACE; sirve para que el frontend pueda forzar la descarga
-    // con el nombre con el que el postulante lo subió.
+    // Nombre original (sin el prefijo UUID interno); el frontend lo usa para forzar la descarga con ese nombre.
     private String nombreArchivo;
     private TipoDocumento tipo;
     private LocalDate fechaCarga;

@@ -4,16 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
-/**
- * Si el backend responde 401 (token vencido, inválido, o la cuenta fue
- * desactivada mientras había sesión), cierra la sesión local y manda a
- * /login con un aviso. Sin esto, la sesión quedaba "colgada": cada acción
- * fallaba en silencio hasta que la persona recargaba la página a mano.
- *
- * El chequeo de estaAutenticado() es clave: un 401 de un login con
- * credenciales incorrectas NO debe disparar esto (en ese momento todavía no
- * hay sesión que cerrar).
- */
+// Si el backend responde 401 con sesión activa, cierra la sesión local y manda a /login; estaAutenticado() evita disparar esto en un login fallido.
 export const sesionExpiradaInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);

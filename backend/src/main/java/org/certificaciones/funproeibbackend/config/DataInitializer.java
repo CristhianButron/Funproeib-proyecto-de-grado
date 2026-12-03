@@ -16,23 +16,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.util.List;
 
-/**
- * Siembra cuentas de prueba por defecto al iniciar la aplicación, para poder
- * entrar al sistema con cada rol sin tener que crearlas a mano (ni pasar por
- * el registro + verificación de identidad, en el caso del postulante).
- *
- * Credenciales:
- *   admin@funproeib.org      / admin12345       (ADMIN)
- *   evaluador@funproeib.org  / evaluador12345   (EVALUADOR)
- *   postulante@funproeib.org / postulante12345  (POSTULANTE)
- *
- * Gateado a "local"/"integration" a propósito: son contraseñas conocidas y
- * publicadas acá mismo, así que nunca deben sembrarse en un entorno real
- * (producción). Para que esta protección sirva, el despliegue en producción
- * tiene que fijar SPRING_PROFILES_ACTIVE a un valor distinto de "local"
- * (por ejemplo "prod"); si no se fija nada, el default sigue siendo "local"
- * (ver application.properties) y esto se seguiría sembrando.
- */
+// Siembra cuentas de prueba por rol (admin/evaluador/postulante @funproeib.org, contraseña "<rol>12345"); solo en "local"/"integration" porque son credenciales conocidas y publicadas acá.
 @Component
 @Order(2)
 @Profile({"local", "integration"})
@@ -103,11 +87,7 @@ public class DataInitializer implements CommandLineRunner {
                     .fechaRegistro(LocalDate.now())
                     .activo(true)
                     .emailVerificado(true)
-                    // No se autoregistró con carnet (no tiene rutaCarnetAnverso/Reverso),
-                    // pero igual se marca verificada a propósito: es una cuenta de
-                    // prueba sembrada por el sistema para poder postular de una, no
-                    // una cuenta real esperando revisión del Administrador.
-                    .identidadVerificada(true)
+                    .identidadVerificada(true) // cuenta de prueba sembrada por el sistema, no espera revisión del Administrador
                     .debeCambiarPassword(false)
                     .genero(Genero.PREFIERO_NO_INDICAR)
                     .fechaNacimiento(LocalDate.of(1998, 6, 15))
@@ -120,11 +100,7 @@ public class DataInitializer implements CommandLineRunner {
             System.out.println(">>> Usuario POSTULANTE creado: postulante@funproeib.org / postulante12345");
         }
 
-        // Backfill para bases de datos que ya tenían usuarios ADMIN/EVALUADOR
-        // antes de agregar la verificación de identidad: esas cuentas de staff
-        // no se autoregistraron con carnet, así que no tiene sentido pedirles
-        // esa verificación -de lo contrario quedarían bloqueadas para siempre
-        // en el login (ver UsuarioServiceImpl.login).
+        // Backfill: staff ADMIN/EVALUADOR de antes de la verificación de identidad no se autoregistró con carnet, así que no se le pide.
         var staffSinVerificar = usuarioRepository.findByRolIn(List.of(RolUsuario.ADMIN, RolUsuario.EVALUADOR))
                 .stream().filter(u -> !Boolean.TRUE.equals(u.getIdentidadVerificada())).toList();
         staffSinVerificar.forEach(u -> u.setIdentidadVerificada(true));

@@ -1,9 +1,4 @@
-/**
- * Catálogo de carreras/profesiones para el formulario de registro. Es una
- * lista estática (no depende de ninguna librería externa) con las carreras
- * universitarias y técnicas más comunes en Bolivia, agrupada por área, más
- * una opción "Otra" para los casos no contemplados.
- */
+// Catálogo estático de carreras/profesiones más comunes en Bolivia para el registro, agrupadas por área, más "Otra".
 export const CARRERAS: string[] = [
   // Educación
   'Ciencias de la Educación',

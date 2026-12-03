@@ -7,14 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.certificaciones.funproeibbackend.util.ValidacionConstantes;
 
-/**
- * A diferencia de CambiarPasswordRequest, este no pide la contraseña actual:
- * es solo para el cambio obligatorio del primer ingreso (con la contraseña
- * temporal), donde la persona ya la escribió segundos antes para loguearse
- * -volver a pedírsela ahí es una fricción sin ganancia real de seguridad,
- * porque el JWT ya prueba que la sabe-. UsuarioServiceImpl exige que
- * debeCambiarPassword esté en true antes de aceptar este cambio.
- */
+// No pide la contraseña actual: solo para el cambio obligatorio del primer ingreso (requiere debeCambiarPassword=true).
 @Data
 public class CambiarPasswordObligatorioRequest {
 

@@ -56,9 +56,7 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
         return mapToResponse(reqDocumentoRepository.save(reqDocumento));
     }
 
-    // No se puede eliminar un requisito que ya tiene documentos subidos: se
-    // perderían los archivos de postulantes que ya cumplieron. En ese caso
-    // solo queda editarlo (p. ej. corregir el nombre o el tipo permitido).
+    // No se puede eliminar un requisito con documentos ya subidos (se perderían); solo queda editarlo.
     @Override
     @Transactional
     public void eliminar(Long id) {

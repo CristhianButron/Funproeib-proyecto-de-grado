@@ -15,20 +15,13 @@ import java.util.Optional;
 
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
-    // LEFT JOIN FETCH (ciudad/ciudadNacimiento son opcionales) de ciudad+país:
-    // mapToResponse en UsuarioServiceImpl siempre los lee (LAZY), así que sin
-    // el fetch cada fila de la lista dispara hasta 4 consultas extra (N+1).
+    // LEFT JOIN FETCH para evitar N+1: mapToResponse siempre lee ciudad/ciudadNacimiento (LAZY).
     @Query("SELECT u FROM Usuario u " +
             "LEFT JOIN FETCH u.ciudad c LEFT JOIN FETCH c.pais " +
             "LEFT JOIN FETCH u.ciudadNacimiento cn LEFT JOIN FETCH cn.pais")
     List<Usuario> findAllConUbicacion();
 
-    // Para el listado paginado de UsuariosAdminComponent: a diferencia de
-    // findAllConUbicacion() (que trae TODO, usado por ListaNegraComponent para
-    // buscar a cualquiera), esta sí filtra en la base de datos en vez de traer
-    // todo para filtrar en el navegador. "rol"/"busqueda" nulos no filtran
-    // (ver UsuarioServiceImpl.listarPaginado). countQuery es obligatorio: un
-    // count() con FETCH no es válido en JPQL.
+    // Filtra en la base de datos (a diferencia de findAllConUbicacion); countQuery es obligatorio porque count() con FETCH no es válido en JPQL.
     @Query(value = "SELECT u FROM Usuario u " +
             "LEFT JOIN FETCH u.ciudad c LEFT JOIN FETCH c.pais " +
             "LEFT JOIN FETCH u.ciudadNacimiento cn LEFT JOIN FETCH cn.pais " +
@@ -67,11 +60,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     List<Usuario> findByAutoidentificacionEtnica(String autoidentificacionEtnica);
 
-    // Para la sección "Evaluadores asignados" del formulario de programa
-    // (ver UsuarioServiceImpl.evaluadoresAsignadosDePrograma): el lado
-    // inverso de Usuario.programasAsignados, que es un @ElementCollection
-    // (no se puede navegar directo con "findByProgramasAsignadosContaining"
-    // sin un JOIN explícito en JPQL).
+    // Lado inverso de Usuario.programasAsignados (@ElementCollection, necesita JOIN explícito en JPQL).
     @Query("SELECT u FROM Usuario u JOIN u.programasAsignados p WHERE p = :idPrograma AND u.rol = 'EVALUADOR'")
     List<Usuario> findEvaluadoresAsignadosA(@Param("idPrograma") Long idPrograma);
 }

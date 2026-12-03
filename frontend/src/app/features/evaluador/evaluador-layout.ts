@@ -119,8 +119,7 @@ export class EvaluadorLayoutComponent {
     },
   ];
 
-  // Cada evaluador ve solo las secciones/ítems para los que tiene permiso
-  // (ver tienePermiso en AuthService); "Mi perfil" no depende de ninguno.
+  // Cada evaluador ve solo las secciones/ítems para los que tiene permiso; "Mi perfil" no depende de ninguno.
   seccionesVisibles = computed(() =>
     this.secciones
       .map((seccion) => ({

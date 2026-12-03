@@ -43,19 +43,14 @@ public class ProgramaController {
         return ResponseEntity.ok(programaService.actualizar(id, request));
     }
 
-    // Sin esto, cualquier usuario autenticado (incluido un postulante) podía
-    // abrir o cerrar un programa. Un evaluador con PERM_PROGRAMAS_EDITAR
-    // también puede (ver SecurityConfig).
+    // Sin esto, cualquier autenticado (incluido postulante) podía abrir/cerrar un programa.
     @PreAuthorize("hasRole('ADMIN') or hasAuthority('PERM_PROGRAMAS_EDITAR')")
     @PatchMapping("/{id}/estado")
     public ResponseEntity<ProgramaResponse> cambiarEstado(@PathVariable Long id, @RequestParam String estado) {
         return ResponseEntity.ok(programaService.cambiarEstado(id, estado));
     }
 
-    // Quién puede ver/calificar este programa (ver AccesoProgramaService):
-    // a propósito ADMIN-only (ver SecurityConfig), distinto de
-    // PERM_PROGRAMAS_EDITAR, porque decidir quién tiene acceso a qué es una
-    // acción de administración de personas, no de contenido del programa.
+    // ADMIN-only a propósito (ver SecurityConfig), distinto de PERM_PROGRAMAS_EDITAR: es administración de personas, no de contenido.
     @GetMapping("/{id}/evaluadores-asignados")
     public ResponseEntity<List<UsuarioResponse>> evaluadoresAsignados(@PathVariable Long id) {
         return ResponseEntity.ok(usuarioService.evaluadoresAsignadosDePrograma(id));

@@ -2,13 +2,7 @@ package org.certificaciones.funproeibbackend.util;
 
 import java.util.Set;
 
-/**
- * Detecta correos de proveedores de "buzón temporal" (desechables), usados
- * típicamente para crear varias cuentas evadiendo la verificación por
- * correo. La lista cubre los proveedores públicos más conocidos; no
- * sustituye una verificación de identidad real, solo encarece el abuso más
- * básico (registrarse muchas veces con buzones de un solo uso).
- */
+// Detecta correos de "buzón temporal" desechables, usados para evadir la verificación por correo creando varias cuentas.
 public final class CorreoDesechableValidator {
 
     private static final Set<String> DOMINIOS_DESECHABLES = Set.of(

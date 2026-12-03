@@ -281,9 +281,7 @@ export class EvaluacionesComponent implements OnInit {
   editandoEvaluacion = signal(false);
   guardando = signal(false);
 
-  // Cola de pendientes por calificar (ver plantilla): de todos los
-  // programas a la vez, para no tener que elegir uno primero. Solo se
-  // muestra mientras no se eligió programa.
+  // Cola de pendientes por calificar: de todos los programas a la vez, solo visible mientras no se eligió programa.
   colaPendientes = signal<PostulacionResponse[]>([]);
   cargandoCola = signal(false);
   readonly mensaje: Signal<string | null>;
@@ -313,8 +311,7 @@ export class EvaluacionesComponent implements OnInit {
     this.criterioService.listarActivos().subscribe(c => this.criterios.set(c));
     this.cargarColaPendientes();
 
-    // Soporta llegar desde la ficha de una postulación (botón "Evaluar"),
-    // que pasa el programa y la postulación a preseleccionar por query param.
+    // Soporta llegar desde la ficha de una postulación, que pasa programa y postulación a preseleccionar por query param.
     const idPrograma = Number(this.route.snapshot.queryParamMap.get('programa')) || null;
     const idPostulacion = Number(this.route.snapshot.queryParamMap.get('postulacion')) || null;
     if (idPrograma) {
@@ -351,8 +348,7 @@ export class EvaluacionesComponent implements OnInit {
     });
   }
 
-  // Entra directo a calificar una postulación de la cola, sin tener que
-  // elegir su programa a mano en el filtro de arriba.
+  // Entra directo a calificar una postulación de la cola, sin elegir su programa en el filtro.
   irDesdeCola(po: PostulacionResponse): void {
     this.programaSel = po.idPrograma;
     this.postulacionSel.set(null);
@@ -384,9 +380,7 @@ export class EvaluacionesComponent implements OnInit {
     }
   }
 
-  // Documentos obligatorios que todavía no están verificados (o ni
-  // siquiera cargados): si hay alguno, el backend rechaza evaluar (ver
-  // EvaluacionServiceImpl.validarDocumentosVerificados).
+  // Documentos obligatorios sin verificar (o ni cargados): si hay alguno, el backend rechaza evaluar.
   documentosPendientesDeVerificar = computed(() => {
     const docs = this.documentos();
     return this.requisitos().filter(req => req.obligatorio).filter(req => {
@@ -418,9 +412,7 @@ export class EvaluacionesComponent implements OnInit {
     });
   }
 
-  // A diferencia de evaluar() (que solo se puede usar una vez, con la
-  // postulación en PENDIENTE), esto corrige una evaluación ya registrada:
-  // funciona aunque la postulación ya esté EVALUADA, ACEPTADA o RECHAZADA.
+  // A diferencia de evaluar() (solo con la postulación en PENDIENTE), esto corrige una ya registrada aunque esté decidida.
   iniciarEdicionEvaluacion(ev: EvaluacionResponse): void {
     this.puntajes = {};
     this.criterios().forEach(c => {
@@ -462,8 +454,7 @@ export class EvaluacionesComponent implements OnInit {
     this.postulaciones.update(l => l.map(p => p.id === id ? { ...p, estado } : p));
     const sel = this.postulacionSel();
     if (sel?.id === id) this.postulacionSel.set({ ...sel, estado });
-    // Esto solo se llama cuando una postulación deja de estar PENDIENTE
-    // (se evaluó o se decidió), así que ya no pertenece a la cola.
+    // Solo se llama cuando una postulación deja de estar PENDIENTE, así que ya no pertenece a la cola.
     this.colaPendientes.update(l => l.filter(p => p.id !== id));
   }
 

@@ -28,9 +28,7 @@ export class ProgramaService {
     return this.api.patch<ProgramaResponse>(`/programas/${id}/estado`, { estado });
   }
 
-  // Quién puede ver/calificar este programa (ver AccesoProgramaService en el
-  // backend): vacío es válido, significa que ningún evaluador está
-  // restringido a este programa en particular (todos lo ven).
+  // Quién ve/califica este programa; vacío es válido, significa que ningún evaluador está restringido a este (todos lo ven).
   evaluadoresAsignados(idPrograma: number): Observable<UsuarioResponse[]> {
     return this.api.get<UsuarioResponse[]>(`/programas/${idPrograma}/evaluadores-asignados`);
   }

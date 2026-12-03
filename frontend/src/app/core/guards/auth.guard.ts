@@ -11,9 +11,7 @@ export const authGuard: CanActivateFn = () => {
   return false;
 };
 
-// Exige el rol indicado y, si ya inició sesión con ese rol, que no tenga
-// pendiente el cambio obligatorio de la contraseña temporal del primer
-// ingreso (ver UsuarioServiceImpl.debeCambiarPassword en el backend).
+// Exige el rol indicado y que no tenga pendiente el cambio obligatorio de la contraseña temporal del primer ingreso.
 function roleGuard(rol: RolUsuario): CanActivateFn {
   return () => {
     const auth = inject(AuthService);
@@ -34,11 +32,7 @@ export const adminGuard: CanActivateFn = roleGuard('ADMIN');
 export const postulanteGuard: CanActivateFn = roleGuard('POSTULANTE');
 export const evaluadorGuard: CanActivateFn = roleGuard('EVALUADOR');
 
-// Para las rutas hijas de /evaluador que dependen de un permiso puntual
-// (ver Permiso): además de exigir el rol EVALUADOR (igual que evaluadorGuard),
-// exige ese permiso. Si no lo tiene, manda a Mi Perfil (la única sección que
-// nunca depende de un permiso) en vez de /login, porque la sesión sí es
-// válida, solo le falta esa sección en concreto.
+// Exige rol EVALUADOR y el permiso puntual; si falta el permiso manda a Mi Perfil (sesión válida, solo falta esa sección).
 export function permisoGuard(permiso: Permiso): CanActivateFn {
   return () => {
     const auth = inject(AuthService);

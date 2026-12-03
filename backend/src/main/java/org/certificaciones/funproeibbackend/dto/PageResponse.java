@@ -6,9 +6,7 @@ import org.springframework.data.domain.Page;
 
 import java.util.List;
 
-// Envoltorio genérico para listados paginados: evita exponer directamente
-// Page<T> de Spring Data (su JSON trae campos internos de Hibernate/paginación
-// que no hacen falta en el frontend).
+// Envoltorio genérico para listados paginados: evita exponer el Page<T> de Spring Data tal cual (trae campos internos innecesarios).
 @Data
 @AllArgsConstructor
 public class PageResponse<T> {

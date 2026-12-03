@@ -28,10 +28,7 @@ export class DocumentoService {
     return this.http.post<DocumentoResponse>(`${this.api.base}/documentos/subir`, formData);
   }
 
-  // Este endpoint exige el JWT de quien pide el archivo (ver DocumentoController
-  // y RecursoAuthService en el backend); un <a href> normal del navegador no
-  // manda ese header, así que hay que pedirlo por HttpClient (que el
-  // interceptor sí intercepta) y abrir el blob resultante.
+  // Exige el JWT de quien lo pide; un <a href> normal no manda ese header, hay que pedirlo por HttpClient.
   obtenerArchivo(idDocumento: number): Observable<Blob> {
     return this.api.getBlob(`/documentos/${idDocumento}/archivo`);
   }

@@ -251,9 +251,7 @@ export class ReportesComponent implements OnInit {
 
   filtro = signal<ReporteFiltro>({});
 
-  // Solo programas ya finalizados pueden tener beneficiarios en este reporte
-  // (ver PostulacionRepository.buscarBeneficiarios en el backend: un
-  // programa cuenta como finalizado desde el propio día de su fechaFin).
+  // Solo programas ya finalizados pueden tener beneficiarios (cuenta como finalizado desde el propio día de fechaFin).
   programasFiltrados = computed(() => {
     const hoy = new Date().toISOString().slice(0, 10);
     const tipo = this.filtro().tipoPrograma;
@@ -334,8 +332,7 @@ export class ReportesComponent implements OnInit {
     this.exportando.set(true);
 
     try {
-      // Carga diferida: exceljs pesa ~960KB y solo hace falta en el momento
-      // real de exportar, no cada vez que se abre la pantalla de Reportes.
+      // Carga diferida: exceljs pesa ~960KB y solo hace falta al exportar, no al abrir la pantalla.
       const { Workbook } = await import('exceljs');
       const wb = new Workbook();
       wb.creator = 'FUNPROEIB ANDES';

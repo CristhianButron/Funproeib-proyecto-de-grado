@@ -17,19 +17,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Lee el header "Authorization: Bearer <token>" de cada petición. Si el
- * token es válido, deja al usuario autenticado para el resto del filtro de
- * seguridad (con su id como "name", "ROLE_<rol>" como autoridad, y además
- * "PERM_<permiso>" por cada permiso del token -solo EVALUADOR los trae-). Si
- * no viene token, o es inválido, simplemente sigue sin autenticar — es
- * SecurityConfig quien decide después si esa ruta necesitaba estarlo.
- *
- * Los programas asignados (también solo EVALUADOR) no son una autoridad de
- * ruta -son datos para filtrar/validar id por id dentro de cada servicio,
- * ver AccesoProgramaService-, así que van en "details" del Authentication en
- * vez de como GrantedAuthority.
- */
+// Lee "Authorization: Bearer <token>"; si es válido, autentica con ROLE_<rol>/PERM_<permiso>; los programas asignados van en "details", no como authority (ver AccesoProgramaService).
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {

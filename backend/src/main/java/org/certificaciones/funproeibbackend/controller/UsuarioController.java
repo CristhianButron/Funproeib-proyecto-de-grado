@@ -51,9 +51,7 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.login(request));
     }
 
-    // Cualquiera puede ver su propio perfil; admin o evaluador con permiso de
-    // Postulantes/Beneficiarios pueden ver el de cualquiera (ficha del
-    // postulante/beneficiario, que usan ambas secciones).
+    // Cualquiera ve su propio perfil; admin o evaluador con permiso de Postulantes/Beneficiarios ve el de cualquiera.
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER') or #id.toString() == authentication.name")
     @GetMapping("/{id}")
     public ResponseEntity<UsuarioResponse> obtenerPorId(@PathVariable Long id) {
@@ -77,11 +75,7 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.listarTodos());
     }
 
-    // Distinto de listarTodos(): esta es la que usa la tabla de
-    // UsuariosAdminComponent, que filtra y pagina en la base de datos en vez
-    // de traer a todos los usuarios para filtrar en el navegador.
-    // listarTodos() sigue existiendo porque ListaNegraComponent necesita la
-    // lista completa para buscar a cualquiera.
+    // Distinto de listarTodos(): esta filtra/pagina en la BD; listarTodos() sigue porque ListaNegraComponent necesita la lista completa.
     @GetMapping("/pagina")
     public ResponseEntity<PageResponse<UsuarioResponse>> listarPaginado(
             @RequestParam(defaultValue = "0") int pagina,
@@ -91,9 +85,7 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.listarPaginado(pagina, tamano, busqueda, rol));
     }
 
-    // Distinto de /registro (autoregistro de POSTULANTE con carnet): esto es
-    // para que un ADMIN cree directamente cuentas de staff (EVALUADOR/ADMIN)
-    // u otras, sin pasar por la verificación de identidad con carnet.
+    // Distinto de /registro: un ADMIN crea directamente cuentas de staff sin pasar por la verificación de carnet.
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<UsuarioResponse> crear(@Valid @RequestBody UsuarioCrearRequest request) {
@@ -117,8 +109,7 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
-    // Siempre responde 204, exista o no esa cuenta: revelarlo permitiría
-    // averiguar qué correos están registrados probando uno por uno.
+    // Siempre responde 204, exista o no la cuenta: revelarlo permitiría averiguar qué correos están registrados.
     @PostMapping("/olvide-password")
     public ResponseEntity<Void> olvidePassword(@Valid @RequestBody OlvidePasswordRequest request) {
         usuarioService.solicitarRecuperacionPassword(request.getCorreo());
@@ -131,8 +122,7 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
-    // Solo uno mismo: ni siquiera el admin puede usar esto para cambiarle la
-    // contraseña a otro (exige la actual, que el admin no conoce).
+    // Solo uno mismo: ni el admin puede usar esto para cambiarle la contraseña a otro (exige la actual).
     @PreAuthorize("#request.idUsuario.toString() == authentication.name")
     @PostMapping("/cambiar-password")
     public ResponseEntity<Void> cambiarPassword(@Valid @RequestBody CambiarPasswordRequest request) {
@@ -140,10 +130,7 @@ public class UsuarioController {
         return ResponseEntity.noContent().build();
     }
 
-    // Variante sin contraseña actual, solo para el cambio obligatorio del
-    // primer ingreso (ver CambiarPasswordObligatorioRequest y
-    // UsuarioServiceImpl: exige debeCambiarPassword=true del lado del
-    // servidor, así que no sirve como atajo general).
+    // Sin contraseña actual, solo para el cambio obligatorio del primer ingreso (el servidor exige debeCambiarPassword=true).
     @PreAuthorize("#request.idUsuario.toString() == authentication.name")
     @PostMapping("/cambiar-password-obligatorio")
     public ResponseEntity<Void> cambiarPasswordObligatorio(@Valid @RequestBody CambiarPasswordObligatorioRequest request) {
@@ -161,18 +148,14 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.cambiarActivo(id, activo));
     }
 
-    // Para cuando un EVALUADOR o POSTULANTE olvidó su contraseña y no puede
-    // usar /olvide-password (ver UsuarioServiceImpl.cambiarPasswordAdmin):
-    // rechaza cuentas ADMIN del lado del servicio.
+    // Para cuando EVALUADOR/POSTULANTE olvidó su contraseña y no puede usar /olvide-password; el servicio rechaza cuentas ADMIN.
     @PatchMapping("/{id}/contrasena")
     public ResponseEntity<Void> cambiarPasswordAdmin(@PathVariable Long id, @Valid @RequestBody AdminCambiarPasswordRequest request) {
         usuarioService.cambiarPasswordAdmin(id, request);
         return ResponseEntity.noContent().build();
     }
 
-    // Solo tiene efecto si el usuario tiene rol EVALUADOR (ver
-    // UsuarioServiceImpl.actualizarPermisos); se usa para que el admin le
-    // otorgue a un evaluador en concreto solo las secciones que necesita.
+    // Solo tiene efecto si el usuario es EVALUADOR: el admin le otorga solo las secciones que necesita.
     @PatchMapping("/{id}/permisos")
     public ResponseEntity<UsuarioResponse> actualizarPermisos(@PathVariable Long id, @RequestParam(required = false) Set<Permiso> permisos) {
         return ResponseEntity.ok(usuarioService.actualizarPermisos(id, permisos));
@@ -200,8 +183,7 @@ public class UsuarioController {
         return ResponseEntity.ok(usuarioService.verificarIdentidad(id));
     }
 
-    // Elimina la cuenta completa del postulante (ver UsuarioServiceImpl): no
-    // hay nada que devolver, ya no existe.
+    // Elimina la cuenta completa del postulante: no hay nada que devolver, ya no existe.
     @PatchMapping("/{id}/identidad/rechazar")
     public ResponseEntity<Void> rechazarIdentidad(@PathVariable Long id) {
         usuarioService.rechazarIdentidad(id);

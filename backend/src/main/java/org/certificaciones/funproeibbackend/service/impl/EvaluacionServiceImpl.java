@@ -38,9 +38,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class EvaluacionServiceImpl implements EvaluacionService {
 
-    // Cada criterio se califica de 1 a 10, pero el puntaje total de la
-    // evaluación siempre se normaliza sobre 100, sin importar cuántos
-    // criterios estén activos (5 criterios -> 20 c/u, 6 -> 16.67 c/u, etc.).
+    // Cada criterio se califica de 1 a 10; el puntaje total siempre se normaliza sobre 100 sin importar cuántos estén activos.
     private static final int PUNTAJE_MAXIMO_NORMALIZADO = 100;
     private static final int PUNTAJE_MAXIMO_POR_CRITERIO = 10;
 
@@ -90,7 +88,6 @@ public class EvaluacionServiceImpl implements EvaluacionService {
         evaluacion.setPuntajeTotal(puntajeTotal);
         evaluacion = evaluacionRepository.save(evaluacion);
 
-        // actualizar estado de la postulación a EVALUADA
         postulacion.setEstado(EstadoPostulacion.EVALUADA);
         postulacionRepository.save(postulacion);
 
@@ -108,12 +105,7 @@ public class EvaluacionServiceImpl implements EvaluacionService {
         return buildResponse(evaluacion, detalles);
     }
 
-    // A diferencia de evaluar() (que crea la evaluación una sola vez y exige
-    // PENDIENTE), esto corrige una evaluación ya guardada: puntajes mal
-    // cargados, una observación incompleta, etc. Por eso no pasa por
-    // validarDocumentosVerificados ni exige un estado en particular más allá
-    // de que ya haya pasado por una evaluación -aunque después se haya
-    // aceptado o rechazado la postulación, igual se puede corregir-.
+    // A diferencia de evaluar(), esto corrige una evaluación ya guardada: no exige estado PENDIENTE ni revalida documentos.
     @Override
     @Transactional
     public EvaluacionResponse actualizar(Long idPostulacion, EvaluacionRequest request) {
@@ -161,10 +153,7 @@ public class EvaluacionServiceImpl implements EvaluacionService {
         return detalleRepository.saveAll(detalles);
     }
 
-    // La carga de documentos ya pasa sola la postulación a PENDIENTE (ver
-    // PostulacionCompletitudService), pero eso solo confirma que está todo
-    // cargado, no que un administrador lo revisó. Sin esto, el evaluador
-    // podía calificar en base a documentos que nadie verificó todavía.
+    // PENDIENTE solo confirma que todo está cargado, no que un administrador verificó los documentos.
     private void validarDocumentosVerificados(Postulacion postulacion) {
         List<ReqDocumento> obligatorios = reqDocumentoRepository.findByProgramaId(postulacion.getPrograma().getId())
                 .stream().filter(ReqDocumento::getObligatorio).toList();
@@ -197,13 +186,7 @@ public class EvaluacionServiceImpl implements EvaluacionService {
         }
     }
 
-    /**
-     * Cada criterio se califica de 1 a 10, pero el resultado se normaliza
-     * siempre sobre 100: (suma de puntajes / (cantidad de criterios * 10)) *
-     * 100. Así, si hay 5 criterios cada uno vale hasta 20 puntos, y si hay 6
-     * cada uno vale hasta 16.67, sin tener que tocar esta fórmula ni guardar
-     * un peso por separado para cada criterio.
-     */
+    // Normaliza sobre 100: (suma de puntajes / (criterios * 10)) * 100, sin guardar un peso por separado para cada uno.
     private BigDecimal calcularPuntajeTotal(List<DetalleEvaluacion> detalles) {
         BigDecimal sumaPuntajes = detalles.stream()
                 .map(d -> BigDecimal.valueOf(d.getPuntaje()))

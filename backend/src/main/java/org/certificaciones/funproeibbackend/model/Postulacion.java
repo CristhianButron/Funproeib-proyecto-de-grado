@@ -34,16 +34,7 @@ public class Postulacion {
     @Column(name = "estado", nullable = false, length = 20)
     private EstadoPostulacion estado;
 
-    // String y no el enum EstadoAprovechamiento: con @Enumerated (o incluso
-    // con @Convert), Hibernate agrega un CHECK constraint derivado del
-    // conjunto de valores del enum que NO se actualiza solo si luego se
-    // agrega un valor nuevo (como ABANDONO) en una base de datos que ya
-    // tiene esta columna, y rechaza el valor nuevo con un error. Guardando un
-    // String plano evitamos ese constraint; la conversión a/desde
-    // EstadoAprovechamiento se hace en el service.
-    // columnDefinition con DEFAULT: evita que Hibernate falle al agregar esta
-    // columna contra postulaciones ya existentes (ver el mismo problema en
-    // CriterioEvaluacion.activo).
+    // String y no el enum EstadoAprovechamiento: evita el CHECK constraint que Hibernate agrega con @Enumerated y que no se actualiza solo al agregar un valor nuevo; la conversión se hace en el service.
     @Builder.Default
     @Column(name = "estado_aprovechamiento", nullable = false, length = 20,
             columnDefinition = "varchar(20) not null default 'PENDIENTE'")

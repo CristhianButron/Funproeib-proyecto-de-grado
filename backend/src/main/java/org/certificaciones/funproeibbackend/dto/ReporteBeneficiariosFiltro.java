@@ -7,12 +7,7 @@ import lombok.Data;
 
 import java.time.LocalDate;
 
-/**
- * Filtros del reporte de beneficiarios. No incluye "estado": el reporte
- * siempre son personas ACEPTADAS en programas ya finalizados (ver
- * PostulacionRepository.buscarBeneficiarios) — eso no se filtra, se define.
- * fechaDesde/fechaHasta acotan la fecha en que el programa finalizó.
- */
+// No incluye "estado": el reporte siempre son ACEPTADAS en programas finalizados; fechaDesde/Hasta acotan esa fecha de fin.
 @Data
 public class ReporteBeneficiariosFiltro {
     private TipoPrograma tipoPrograma;

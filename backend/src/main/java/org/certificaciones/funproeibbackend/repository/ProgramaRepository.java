@@ -19,12 +19,7 @@ public interface ProgramaRepository extends JpaRepository<Programa, Long> {
 
     List<Programa> findByFechaFinBeforeAndEstadoNot(LocalDate fecha, EstadoPrograma estado);
 
-    // Bloquea la fila del programa (SELECT ... FOR UPDATE) mientras dura la
-    // transacción, para que dos postulaciones simultáneas al mismo programa
-    // no puedan contar cupos disponibles con el mismo número "viejo" y las
-    // dos pasen la validación (ver PostulacionServiceImpl.crear). Solo se usa
-    // ahí, no en lecturas normales, porque serializa a quien compita por esa
-    // fila.
+    // Bloquea la fila (SELECT ... FOR UPDATE) para que dos postulaciones simultáneas no cuenten cupos con el mismo número viejo.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Programa p where p.id = :id")
     Optional<Programa> findByIdParaActualizar(Long id);

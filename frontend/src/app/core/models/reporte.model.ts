@@ -2,12 +2,7 @@ import { TipoPrograma } from './programa.model';
 import { Genero, NivelEducativo } from './usuario.model';
 import { EstadoAprovechamiento } from './postulacion.model';
 
-/**
- * Filtros del reporte de beneficiarios. No incluye "estado": el reporte
- * siempre son personas ACEPTADAS en programas ya finalizados — eso no se
- * filtra, es la definición del reporte. fechaDesde/fechaHasta acotan la
- * fecha en que el programa finalizó.
- */
+// No incluye "estado": el reporte siempre son ACEPTADAS en programas finalizados; fechaDesde/Hasta acotan esa fecha de fin.
 export interface ReporteFiltro {
   tipoPrograma?: TipoPrograma | null;
   idPrograma?: number | null;

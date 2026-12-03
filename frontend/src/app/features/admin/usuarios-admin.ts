@@ -25,9 +25,7 @@ const FILAS_PERMISOS: FilaPermiso[] = [
   { titulo: 'Reportes', ver: 'REPORTES_VER' },
 ];
 
-// Mismo conjunto que UsuarioServiceImpl.PERMISOS_DEFAULT_EVALUADOR en el backend:
-// el comportamiento monolítico que tenía cualquier evaluador antes de este cambio.
-// Programas queda desmarcado porque es una capacidad nueva, nunca otorgada antes.
+// El comportamiento monolítico que tenía cualquier evaluador antes de los permisos por sección; Programas queda desmarcado (nuevo).
 const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
   'POSTULANTES_VER', 'POSTULANTES_EDITAR',
   'BENEFICIARIOS_VER', 'BENEFICIARIOS_EDITAR',
@@ -486,8 +484,7 @@ export class UsuariosAdminComponent implements OnInit {
 
   abrirEditar(u: UsuarioResponse): void {
     this.formEditar = { nombre: u.nombre, apellidoPaterno: u.apellidoPaterno, apellidoMaterno: u.apellidoMaterno ?? '', ci: u.ci, ciExtension: u.ciExtension ?? '' };
-    // u.permisos ya viene resuelto por el backend (permisosEfectivos): si nunca
-    // se configuró, ya trae los defaults marcados, no un array vacío.
+    // u.permisos ya viene resuelto por el backend: si nunca se configuró, ya trae los defaults marcados.
     this.permisosEditar = [...(u.permisos ?? [])];
     this.usuarioEditando.set(u);
   }
@@ -522,9 +519,7 @@ export class UsuariosAdminComponent implements OnInit {
     this.notificar(`Datos de ${actualizado.nombreCompleto} actualizados`, false);
   }
 
-  // Solo para EVALUADOR/POSTULANTE (el backend rechaza otro ADMIN, ver
-  // UsuarioServiceImpl.cambiarPasswordAdmin): para cuando la persona olvidó
-  // su contraseña. No pide la actual.
+  // Solo para EVALUADOR/POSTULANTE (el backend rechaza otro ADMIN); no pide la contraseña actual.
   abrirCambiarPassword(u: UsuarioResponse): void {
     this.nuevaPasswordAdmin = '';
     this.mostrarPasswordAdmin.set(false);
@@ -549,9 +544,7 @@ export class UsuariosAdminComponent implements OnInit {
     });
   }
 
-  // A diferencia de activo/inactivo (reversible con un clic), cambiar el rol
-  // de alguien a ADMIN le da acceso total al sistema: por eso sí pide
-  // confirmación, aunque el <select> en sí no tenga fricción.
+  // A diferencia de activo/inactivo, cambiar el rol a ADMIN da acceso total: por eso sí pide confirmación.
   async cambiarRol(u: UsuarioResponse, nuevoRol: RolUsuario): Promise<void> {
     if (nuevoRol === u.rol) return;
     const confirmado = await this.confirmDialog.confirmar({
@@ -581,9 +574,7 @@ export class UsuariosAdminComponent implements OnInit {
     });
   }
 
-  // Distinto de rechazarIdentidad (ahora en la ficha de usuario): esto es una baja administrativa normal
-  // (sin correo de aviso), por eso también pide confirmación fuerte. Activo
-  // /inactivo sigue siendo la forma de suspender sin perder el historial.
+  // Distinto de rechazarIdentidad: baja administrativa normal (sin correo de aviso), por eso pide confirmación fuerte.
   async eliminar(u: UsuarioResponse): Promise<void> {
     const confirmado = await this.confirmDialog.confirmar({
       titulo: 'Eliminar cuenta',

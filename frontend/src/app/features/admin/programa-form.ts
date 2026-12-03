@@ -371,12 +371,7 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
 export class ProgramaFormComponent implements OnInit {
   hoy = new Date().toISOString().slice(0, 10);
 
-  // Quién puede entrar a "Evaluadores asignados" se decide acá, no solo
-  // ocultando el botón del menú: también evita que alguien llegue ahí a
-  // mano con ?paso=evaluadores (irASeccion/ngOnInit solo aceptan un id que
-  // esté en `secciones`). El backend igual lo rechaza con 403 si se
-  // saltara esto (ver SecurityConfig: ese endpoint es ADMIN-only, distinto
-  // de PERM_PROGRAMAS_EDITAR), pero así ni se le muestra la opción.
+  // Quién entra a "Evaluadores asignados" se decide acá, no solo ocultando el botón: evita entrar a mano con ?paso=evaluadores.
   private readonly todasLasSecciones: { id: SeccionId; titulo: string; icono: string; requiereId: boolean }[] = [
     { id: 'datos', titulo: 'Datos generales', icono: 'edit_note', requiereId: false },
     { id: 'descripcion', titulo: 'Descripción pública', icono: 'description', requiereId: false },
@@ -526,8 +521,7 @@ export class ProgramaFormComponent implements OnInit {
     this.router.navigate([this.rutaProgramas()]);
   }
 
-  // Este formulario se reutiliza tanto en /admin como en /evaluador (ver
-  // app.routes.ts), así que no puede volver a una ruta /admin fija.
+  // Este formulario se reutiliza en /admin y /evaluador, así que no puede volver a una ruta /admin fija.
   rutaProgramas(): string {
     return (this.router.url.startsWith('/admin') ? '/admin' : '/evaluador') + '/programas';
   }
@@ -710,9 +704,7 @@ export class ProgramaFormComponent implements OnInit {
     });
   }
 
-  // A diferencia de desactivarCriterio (lo oculta de evaluaciones nuevas sin
-  // tocar el historial), esto lo borra del todo: el backend lo rechaza si ya
-  // se usó en alguna evaluación (ver CriterioEvaluacionServiceImpl.eliminar).
+  // A diferencia de desactivarCriterio (oculta sin tocar historial), esto borra del todo; el backend lo rechaza si ya se usó.
   async eliminarCriterio(c: CriterioEvaluacionResponse): Promise<void> {
     const confirmado = await this.confirmDialog.confirmar({
       titulo: 'Eliminar criterio',
@@ -735,9 +727,7 @@ export class ProgramaFormComponent implements OnInit {
     return this.evaluadoresAsignados().includes(idEvaluador);
   }
 
-  // El endpoint reemplaza TODA la asignación del programa (ver
-  // ProgramaController/UsuarioServiceImpl), así que cada click manda la
-  // lista completa ya actualizada, no solo el id que cambió.
+  // El endpoint reemplaza TODA la asignación del programa: cada click manda la lista completa, no solo el id que cambió.
   alternarEvaluador(idEvaluador: number): void {
     const idPrograma = this.idPrograma();
     if (!idPrograma) return;

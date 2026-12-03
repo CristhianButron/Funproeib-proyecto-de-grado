@@ -6,12 +6,7 @@ export interface OpcionBuscable {
   nombre: string;
 }
 
-/**
- * Select con buscador para listas largas (ciudades, países, programas...),
- * donde desplazarse por un <select> nativo con cientos de opciones es poco
- * práctico. No usa ControlValueAccessor a propósito: se integra con el
- * patrón que ya usan estas pantallas ([valor] + (cambio)), no con ngModel.
- */
+// Select con buscador para listas largas; no usa ControlValueAccessor, se integra con [valor] + (cambio), no con ngModel.
 @Component({
   selector: 'app-select-buscable',
   standalone: true,

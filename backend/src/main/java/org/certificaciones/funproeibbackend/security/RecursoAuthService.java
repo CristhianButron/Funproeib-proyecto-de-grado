@@ -7,22 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Verifica que quien pide ver o crear un recurso anidado a una postulación
- * (documentos, respuestas) sea el dueño de esa postulación. Se usa desde
- * @PreAuthorize en DocumentoController y RespuestaController, donde el id de
- * la ruta es el del documento o de la postulación -no el del usuario-, así
- * que no alcanza con comparar contra authentication.name como en
- * PostulacionController/UsuarioController.
- *
- * Antes esto era una limitación conocida y documentada en SecurityConfig:
- * cualquier usuario autenticado podía leer o escribir estos recursos
- * adivinando el id, sin que importara de quién fueran.
- *
- * Si el recurso no existe, deniega en vez de lanzar: no le corresponde a la
- * autorización decidir si devolver 404 o no, eso lo resuelve el servicio
- * después para quien sí tiene permiso.
- */
+// Verifica que quien pide un recurso anidado a una postulación (documentos, respuestas) sea su dueño; si no existe, deniega en vez de lanzar.
 @Component("recursoAuth")
 @RequiredArgsConstructor
 public class RecursoAuthService {
@@ -31,11 +16,7 @@ public class RecursoAuthService {
     private final DocumentoRepository documentoRepository;
     private final RespuestaPostulacionRepository respuestaRepository;
 
-    // @Transactional porque usuario/postulacion son relaciones LAZY: sin una
-    // sesión abierta durante el .map(), acceder a getUsuario() después de
-    // que el findById ya cerró su propia transacción implícita lanzaría
-    // LazyInitializationException (esto se ejecuta antes del método del
-    // controlador, fuera del @Transactional del servicio de destino).
+    // @Transactional porque usuario/postulacion son LAZY: sin sesión abierta durante el .map(), lanzaría LazyInitializationException.
     @Transactional(readOnly = true)
     public boolean esDuenoDePostulacion(Long idPostulacion, String idUsuarioAutenticado) {
         if (idPostulacion == null || idUsuarioAutenticado == null) {

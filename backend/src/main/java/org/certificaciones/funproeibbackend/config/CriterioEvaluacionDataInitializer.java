@@ -9,16 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/**
- * Siembra el catálogo fijo de 6 criterios de evaluación de postulaciones,
- * estandarizado según el documento "Criterios de evaluación de postulaciones"
- * de Funproeib Andes (grilla propuesta: cada criterio se califica de 1 a 10,
- * puntaje total sobre 60).
- *
- * A diferencia de DataInitializer, este SÍ debe correr en todos los
- * entornos (no tiene @Profile): no siembra credenciales, sino catálogo que
- * el sistema necesita para poder evaluar postulaciones en producción.
- */
+// Siembra el catálogo fijo de 6 criterios de evaluación; a diferencia de DataInitializer, corre en todos los entornos (no siembra credenciales).
 @Component
 @Order(1)
 @RequiredArgsConstructor

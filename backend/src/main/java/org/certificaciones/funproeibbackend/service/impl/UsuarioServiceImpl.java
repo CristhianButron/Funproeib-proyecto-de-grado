@@ -57,7 +57,6 @@ import java.time.LocalDateTime;
 import java.time.Period;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -79,10 +78,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     );
     private static final long TAMANO_MAXIMO_CARNET_BYTES = 10L * 1024 * 1024;
 
-    // El comportamiento de un EVALUADOR antes de que existieran los permisos
-    // por sección: ver y editar Postulantes/Beneficiarios/Evaluaciones, y ver
-    // Reportes. Programas queda afuera a propósito (nunca fue parte del rol
-    // EVALUADOR, hay que otorgarlo explícitamente). Ver permisosEfectivos().
+    // Default histórico de EVALUADOR (ver y editar Postulantes/Beneficiarios/Evaluaciones, ver Reportes); Programas queda afuera a propósito.
     private static final Set<Permiso> PERMISOS_DEFAULT_EVALUADOR = EnumSet.of(
             Permiso.POSTULANTES_VER, Permiso.POSTULANTES_EDITAR,
             Permiso.BENEFICIARIOS_VER, Permiso.BENEFICIARIOS_EDITAR,
@@ -218,9 +214,7 @@ public class UsuarioServiceImpl implements UsuarioService {
             throw new BusinessException("La foto del " + lado + " del carnet debe ser una imagen JPG o PNG");
         }
 
-        // No alcanza con confiar en la extensión del nombre de archivo:
-        // cualquiera puede renombrar un video pesado a "foto.jpg" para
-        // saltarse el filtro de arriba (ver TipoArchivoValidator).
+        // No alcanza con la extensión: cualquiera puede renombrar otro archivo a ".jpg" (ver TipoArchivoValidator).
         try {
             if (!TipoArchivoValidator.contenidoCoincideConExtension(archivo.getBytes(), extension)) {
                 throw new BusinessException("La foto del " + lado + " del carnet no es una imagen JPG o PNG válida "
@@ -250,17 +244,12 @@ public class UsuarioServiceImpl implements UsuarioService {
         }
     }
 
-    // Después de MAX_INTENTOS_FALLIDOS_LOGIN seguidos con la contraseña
-    // incorrecta, la cuenta queda bloqueada por MINUTOS_BLOQUEO_LOGIN: evita
-    // que alguien pruebe contraseñas al voleo contra una cuenta ajena.
+    // Tras MAX_INTENTOS_FALLIDOS_LOGIN seguidos, la cuenta se bloquea por MINUTOS_BLOQUEO_LOGIN (evita probar contraseñas al voleo).
     private static final int MAX_INTENTOS_FALLIDOS_LOGIN = 3;
     private static final long MINUTOS_BLOQUEO_LOGIN = 15;
 
     @Override
-    // Sin readOnly: tiene que poder persistir el contador de intentos
-    // fallidos y el bloqueo. noRollbackFor es necesario porque, si no, el
-    // BusinessException de "credenciales incorrectas" (lanzado a propósito
-    // en esta misma transacción) revertiría ese mismo guardado.
+    // noRollbackFor: sin esto, la excepción de "credenciales incorrectas" revertiría el guardado del contador de intentos en esta misma transacción.
     @Transactional(noRollbackFor = BusinessException.class)
     public UsuarioResponse login(LoginRequest request) {
         Usuario usuario = usuarioRepository.findByCorreo(request.getCorreo())
@@ -447,10 +436,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findById(request.getIdUsuario())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + request.getIdUsuario()));
 
-        // No pide la contraseña actual (ver el DTO): por eso, a diferencia de
-        // cambiarPassword, esto solo vale para quien todavía tiene pendiente
-        // el cambio obligatorio del primer ingreso. Alguien que ya lo hizo no
-        // puede usar este atajo para cambiarse la contraseña sin la actual.
+        // No pide la contraseña actual: solo vale para quien tiene pendiente el cambio obligatorio del primer ingreso.
         if (!Boolean.TRUE.equals(usuario.getDebeCambiarPassword())) {
             throw new BusinessException("Esta operación es solo para el cambio de contraseña obligatorio del primer ingreso");
         }
@@ -460,13 +446,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         usuarioRepository.save(usuario);
     }
 
-    // A diferencia de cambiarPassword/restablecerPassword, esto lo dispara un
-    // ADMIN desde el panel (para cuando alguien olvidó su contraseña y no
-    // puede pedir el enlace de recuperación, p. ej. porque ya no tiene
-    // acceso a ese correo): no pide la actual, y la persona puede usar la
-    // nueva de inmediato, sin el cambio obligatorio del primer ingreso. Para
-    // otro ADMIN no aplica: que un admin pueda fijarle una contraseña a otro
-    // sin que lo sepa sería tomar control de su cuenta.
+    // Cambio de contraseña disparado por un ADMIN (p. ej. alguien ya no tiene acceso a su correo); no aplica a otro ADMIN.
     @Override
     @Transactional
     public void cambiarPasswordAdmin(Long id, AdminCambiarPasswordRequest request) {
@@ -483,11 +463,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     @Override
     @Transactional
     public void solicitarRecuperacionPassword(String correo) {
-        // A propósito no revela si el correo existe o no (ni con una excepción
-        // ni con el tiempo de respuesta): si alguien no encontrara nada acá,
-        // igual sabría que esa cuenta no existe, lo que es información que no
-        // le corresponde. Por eso el controlador siempre responde 204 pase lo
-        // que pase adentro.
+        // A propósito no revela si el correo existe o no; el controlador siempre responde 204 pase lo que pase.
         usuarioRepository.findByCorreo(correo).ifPresent(usuario -> {
             usuario.setTokenRecuperacion(UUID.randomUUID().toString());
             usuario.setTokenRecuperacionExpira(LocalDateTime.now().plusHours(HORAS_VALIDEZ_TOKEN_RECUPERACION));
@@ -560,10 +536,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .toList();
     }
 
-    // Reemplaza TODA la lista de evaluadores de este programa (el formulario
-    // de programa la manda completa, no un delta): a los que estaban
-    // asignados y ya no vienen se les quita este programa; a los nuevos se
-    // les agrega. No toca los demás programas que cada evaluador ya tuviera.
+    // Reemplaza TODA la lista de evaluadores de este programa (sin tocar los demás programas de cada uno).
     @Override
     @Transactional
     public void actualizarEvaluadoresDePrograma(Long idPrograma, Set<Long> idsEvaluadores) {
@@ -603,11 +576,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 "La foto del carnet ya no está disponible en el servidor", "No se pudo leer la foto del carnet");
     }
 
-    // Filtra en memoria en vez de con una consulta derivada
-    // ("findByIdentidadVerificadaFalse"): en SQL, "= false" o "<> true" no
-    // devuelve las filas con NULL (p. ej. cuentas sembradas antes de este
-    // campo existir), así que se quedarían sin aparecer en vez de aparecer
-    // como pendientes.
+    // Filtra en memoria: en SQL, "<> true" no incluye las filas con NULL (cuentas sembradas antes de este campo).
     @Override
     @Transactional(readOnly = true)
     public List<UsuarioResponse> listarPendientesIdentidad() {
@@ -628,12 +597,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         return mapToResponse(usuarioRepository.save(usuario));
     }
 
-    // Rechazar la identidad no deja un estado "rechazada" guardado: se
-    // considera un intento de falsificación de identidad, así que se da de
-    // baja la cuenta completa (y todas sus postulaciones, documentos,
-    // respuestas y evaluaciones) y se le avisa por correo. Es una acción
-    // irreversible a propósito -no hay vuelta atrás una vez confirmada desde
-    // el panel de administración.
+    // Se considera falsificación de identidad: da de baja la cuenta completa (irreversible) y avisa por correo.
     @Override
     @Transactional
     public void rechazarIdentidad(Long id) {
@@ -653,10 +617,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         emailService.enviarRechazoIdentidad(correo, nombre);
     }
 
-    // Distinto de rechazarIdentidad: esto es una baja administrativa normal
-    // (sin correo de aviso por falsificación), para cuentas que ya no
-    // corresponden que existan. Activo/inactivo sigue siendo la forma de
-    // suspender sin perder el historial; esto lo borra todo sin vuelta atrás.
+    // Baja administrativa normal (sin correo de falsificación); distinto de desactivar, esto borra todo sin vuelta atrás.
     @Override
     @Transactional
     public void eliminar(Long id) {
@@ -678,11 +639,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         usuarioRepository.delete(usuario);
     }
 
-    /**
-     * Evita que se degrade o desactive al último administrador activo del
-     * sistema, lo que dejaría el panel de administración inaccesible para
-     * todos.
-     */
+    // Evita degradar/desactivar al último administrador activo (dejaría el panel inaccesible para todos).
     private void validarNoDejaSistemaSinAdmin(Usuario usuario) {
         if (usuario.getRol() == RolUsuario.ADMIN && Boolean.TRUE.equals(usuario.getActivo())
                 && usuarioRepository.countByRolAndActivoTrue(RolUsuario.ADMIN) <= 1) {
@@ -695,13 +652,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con id: " + id));
     }
 
-    // Un set vacío no significa "sin permisos": significa "nunca se
-    // configuró", así que se resuelve a los permisos por defecto. Esto
-    // evita tener que migrar datos para las cuentas EVALUADOR creadas antes
-    // de que existieran los permisos por sección, y es el único lugar que
-    // decide esto -lo usan tanto el login (para armar el JWT) como el mapeo
-    // a UsuarioResponse (para lo que ve el admin), así que nunca quedan
-    // desincronizados.
+    // Set vacío = "nunca se configuró" => resuelve a los permisos por defecto (único lugar que decide esto: login y mapToResponse).
     private Set<Permiso> permisosEfectivos(Usuario usuario) {
         if (usuario.getRol() != RolUsuario.EVALUADOR) {
             return Set.of();
@@ -709,36 +660,24 @@ public class UsuarioServiceImpl implements UsuarioService {
         return usuario.getPermisos().isEmpty() ? PERMISOS_DEFAULT_EVALUADOR : usuario.getPermisos();
     }
 
-    // A diferencia de permisosEfectivos, acá un conjunto vacío NO tiene un
-    // default que lo reemplace: significa "sin restricción" (ve todos los
-    // programas), que es justamente el comportamiento de siempre. Por eso
-    // no hace falta una constante PROGRAMAS_DEFAULT: el "default" ya es el
-    // conjunto vacío tal cual.
+    // A diferencia de permisosEfectivos, un conjunto vacío acá significa "sin restricción" (ve todos los programas), no tiene default.
     private Set<Long> programasAsignadosEfectivos(Usuario usuario) {
         return usuario.getRol() == RolUsuario.EVALUADOR ? usuario.getProgramasAsignados() : Set.of();
     }
 
-    // Solo quien cursó/cursa secundaria puede no tener carrera todavía; para
-    // cualquier otro nivel educativo, al menos una carrera u ocupación es
-    // obligatoria (usado tanto al registrarse como al editar el perfil).
+    // Solo quien cursó/cursa secundaria puede no tener carrera todavía; para el resto es obligatoria.
     private void validarCarrerasRequeridas(NivelEducativo nivelEducativo, List<String> carreras) {
         if (nivelEducativo != NivelEducativo.SECUNDARIA && (carreras == null || carreras.isEmpty())) {
             throw new BusinessException("Debe indicar al menos una carrera o profesión");
         }
     }
 
-    // Todo dato de texto del postulante se guarda en mayúsculas -salvo el
-    // correo- para que la sistematización interna de la fundación (reportes,
-    // bases de datos) sea consistente sin importar cómo lo haya tipeado cada
-    // quien.
+    // Todo dato de texto se guarda en mayúsculas (salvo el correo) para que los reportes sean consistentes.
     private static String mayus(String texto) {
         return texto == null ? null : texto.toUpperCase();
     }
 
-    // Collectors.toList() y no Stream.toList(): Hibernate necesita mutar en
-    // el sitio la colección de "carreras" (un @ElementCollection) al
-    // sincronizarla, y la lista inmutable que devuelve Stream.toList()
-    // lanza UnsupportedOperationException en ese momento.
+    // Collectors.toList() y no Stream.toList(): Hibernate necesita mutar esta colección al sincronizarla.
     private static List<String> mayus(List<String> textos) {
         if (textos == null) {
             return new ArrayList<>();

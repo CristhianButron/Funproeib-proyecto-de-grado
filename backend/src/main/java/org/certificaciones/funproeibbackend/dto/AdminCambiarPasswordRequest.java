@@ -6,12 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.certificaciones.funproeibbackend.util.ValidacionConstantes;
 
-/**
- * A diferencia de CambiarPasswordRequest, lo usa un ADMIN para fijarle una
- * contraseña nueva a otra cuenta (EVALUADOR o POSTULANTE) sin conocer ni
- * pedir la actual -pensado para cuando la persona la olvidó-. La persona la
- * usa directamente, sin el cambio obligatorio del primer ingreso.
- */
+// A diferencia de CambiarPasswordRequest, un ADMIN fija la contraseña sin pedir la actual (para cuando la persona la olvidó).
 @Data
 public class AdminCambiarPasswordRequest {
 

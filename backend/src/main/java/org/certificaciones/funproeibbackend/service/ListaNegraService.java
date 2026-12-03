@@ -12,11 +12,6 @@ public interface ListaNegraService {
     List<ListaNegraResponse> listarActivos();
     ListaNegraResponse desactivar(Long id);
 
-    /**
-     * Postulantes con alguna postulación marcada como ABANDONO que todavía
-     * no están bloqueados: candidatos naturales a lista negra, pero no
-     * entran automáticamente (el abandono puede tener una explicación
-     * válida, así que lo decide un ADMIN caso por caso).
-     */
+    // Postulantes con abandono aún no bloqueados: no entran automático, lo decide un ADMIN caso por caso.
     List<ListaNegraCandidatoResponse> listarCandidatosAbandono();
 }

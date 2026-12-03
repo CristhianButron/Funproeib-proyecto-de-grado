@@ -149,8 +149,7 @@ export class PostulantesComponent implements OnInit {
     return estados.map(estado => ({ estado, cantidad: lista.filter(p => p.estado === estado).length }));
   });
 
-  // Mientras no se eligió programa (ver plantilla): accesos directos a las
-  // convocatorias que ya tienen postulantes, en vez de una pantalla vacía.
+  // Mientras no se eligió programa: accesos directos a las convocatorias que ya tienen postulantes.
   programasConPostulantes = computed(() =>
     this.programas()
       .filter(p => p.totalPostulantes > 0)
@@ -169,9 +168,7 @@ export class PostulantesComponent implements OnInit {
 
   ngOnInit(): void {
     this.programaService.listarTodos().subscribe(d => this.programas.set(d));
-    // Permite llegar directo con un programa preseleccionado desde "Programas"
-    // (?programa=<id>, ver programas-admin.ts), en vez de tener que elegirlo
-    // de nuevo en el filtro.
+    // Permite llegar con un programa preseleccionado desde "Programas" (?programa=<id>), sin elegirlo de nuevo en el filtro.
     const idPrograma = this.route.snapshot.queryParamMap.get('programa');
     if (idPrograma) {
       this.programaSel = +idPrograma;

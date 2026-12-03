@@ -8,8 +8,7 @@ import java.util.List;
 
 public interface ListaNegraRepository extends JpaRepository<ListaNegra, Long> {
 
-    // JOIN FETCH registradoPor: mapToResponse siempre lee su nombreCompleto
-    // (LAZY); sin el fetch, cada fila de la lista dispara una consulta extra.
+    // JOIN FETCH para evitar N+1: mapToResponse siempre lee registradoPor.nombreCompleto (LAZY).
     @Query("SELECT ln FROM ListaNegra ln JOIN FETCH ln.registradoPor WHERE ln.activo = true")
     List<ListaNegra> findByActivoTrue();
 

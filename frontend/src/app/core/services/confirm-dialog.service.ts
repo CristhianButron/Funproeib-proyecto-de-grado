@@ -13,11 +13,7 @@ interface SolicitudConfirmacion extends ConfirmDialogOptions {
   resolver: (confirmado: boolean) => void;
 }
 
-/**
- * Reemplaza a window.confirm(): un modal propio (ver ConfirmDialogComponent,
- * montado una sola vez en el componente raíz) en vez del diálogo nativo del
- * navegador, que rompía la estética del resto del sistema.
- */
+// Reemplaza a window.confirm(): un modal propio (ConfirmDialogComponent), el diálogo nativo rompía la estética del sistema.
 @Injectable({ providedIn: 'root' })
 export class ConfirmDialogService {
   readonly solicitud = signal<SolicitudConfirmacion | null>(null);

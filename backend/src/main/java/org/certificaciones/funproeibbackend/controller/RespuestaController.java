@@ -12,10 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-// Las respuestas cuelgan de una postulación, igual que los documentos (ver
-// DocumentoController): la autorización por dueño necesita resolver primero
-// de quién es la postulación (ver RecursoAuthService/@recursoAuth), no
-// comparar un id de ruta contra authentication.name.
+// Las respuestas cuelgan de una postulación: la autorización por dueño resuelve de quién es vía RecursoAuthService/@recursoAuth.
 @RestController
 @RequestMapping("/api/respuestas")
 @RequiredArgsConstructor

@@ -89,11 +89,7 @@ public class CriterioEvaluacionServiceImpl implements CriterioEvaluacionService 
         return mapToResponse(criterio);
     }
 
-    // A diferencia de cambiarActivo(false) (ocultarlo de las evaluaciones
-    // nuevas, sin tocar el historial), esto lo borra del todo: solo tiene
-    // sentido para un criterio creado por error que nunca se usó para
-    // calificar a nadie. Si ya tiene evaluaciones, borrarlo dejaría esos
-    // DetalleEvaluacion históricos sin saber a qué criterio correspondían.
+    // A diferencia de cambiarActivo(false), esto borra del todo: solo vale si nunca se usó para calificar a nadie.
     @Override
     @Transactional
     public void eliminar(Long id) {

@@ -21,18 +21,14 @@ public class PostulacionController {
 
     private final PostulacionService postulacionService;
 
-    // Uno mismo postula por sí mismo; un admin también puede crearla a nombre
-    // de otro (de darse un caso de carga manual).
+    // Uno mismo postula por sí mismo; un admin también puede crearla a nombre de otro (carga manual).
     @PreAuthorize("hasRole('ADMIN') or #request.idUsuario.toString() == authentication.name")
     @PostMapping
     public ResponseEntity<PostulacionResponse> crear(@Valid @RequestBody PostulacionRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(postulacionService.crear(request));
     }
 
-    // Sin esto, cualquier postulante autenticado podía ver la postulación de
-    // otro cambiando el id en la URL (no hay otro dato sensible en el cuerpo,
-    // pero igual es su información personal y la de su postulación). Lo usan
-    // las fichas de Postulantes y Beneficiarios.
+    // Sin esto, cualquier postulante podía ver la postulación de otro cambiando el id en la URL.
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER') or @recursoAuth.esDuenoDePostulacion(#id, authentication.name)")
     @GetMapping("/{id}")
     public ResponseEntity<PostulacionResponse> obtenerPorId(@PathVariable Long id) {
