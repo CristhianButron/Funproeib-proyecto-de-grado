@@ -35,7 +35,7 @@ public class DataInitializer implements CommandLineRunner {
                     .nombre("Administrador")
                     .apellidoPaterno("Funproeib")
                     .correo("admin@funproeib.org")
-                    .contrasenaHash(passwordEncoder.encode("admin12345"))
+                    .contrasenaHash(passwordEncoder.encode("Admin12345#"))
                     .ci("0000000")
                     .rol(RolUsuario.ADMIN)
                     .fechaRegistro(LocalDate.now())
@@ -50,7 +50,7 @@ public class DataInitializer implements CommandLineRunner {
                     .ciudadNacimiento(ciudadLaPaz)
                     .build();
             usuarioRepository.save(admin);
-            System.out.println(">>> Usuario ADMIN creado: admin@funproeib.org / admin12345");
+            System.out.println(">>> Usuario ADMIN creado: admin@funproeib.org / Admin12345#");
         }
 
         if (!usuarioRepository.existsByCorreo("evaluador@funproeib.org")) {
@@ -58,7 +58,7 @@ public class DataInitializer implements CommandLineRunner {
             Usuario evaluador = Usuario.builder()
                     .nombre("Evaluador").apellidoPaterno("De Prueba")
                     .correo("evaluador@funproeib.org")
-                    .contrasenaHash(passwordEncoder.encode("evaluador12345"))
+                    .contrasenaHash(passwordEncoder.encode("Evaluador12345#"))
                     .ci("0000001")
                     .rol(RolUsuario.EVALUADOR)
                     .fechaRegistro(LocalDate.now())
@@ -73,7 +73,7 @@ public class DataInitializer implements CommandLineRunner {
                     .ciudadNacimiento(ciudadLaPaz)
                     .build();
             usuarioRepository.save(evaluador);
-            System.out.println(">>> Usuario EVALUADOR creado: evaluador@funproeib.org / evaluador12345");
+            System.out.println(">>> Usuario EVALUADOR creado: evaluador@funproeib.org / Evaluador12345#");
         }
 
         if (!usuarioRepository.existsByCorreo("postulante@funproeib.org")) {
@@ -81,7 +81,7 @@ public class DataInitializer implements CommandLineRunner {
             Usuario postulante = Usuario.builder()
                     .nombre("Postulante").apellidoPaterno("De Prueba")
                     .correo("postulante@funproeib.org")
-                    .contrasenaHash(passwordEncoder.encode("postulante12345"))
+                    .contrasenaHash(passwordEncoder.encode("Postulante12345#"))
                     .ci("0000002")
                     .rol(RolUsuario.POSTULANTE)
                     .fechaRegistro(LocalDate.now())
@@ -97,7 +97,7 @@ public class DataInitializer implements CommandLineRunner {
                     .ciudadNacimiento(ciudadLaPaz)
                     .build();
             usuarioRepository.save(postulante);
-            System.out.println(">>> Usuario POSTULANTE creado: postulante@funproeib.org / postulante12345");
+            System.out.println(">>> Usuario POSTULANTE creado: postulante@funproeib.org / Postulante12345#");
         }
 
         // Backfill: staff ADMIN/EVALUADOR de antes de la verificación de identidad no se autoregistró con carnet, así que no se le pide.
