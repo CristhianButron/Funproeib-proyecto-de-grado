@@ -111,8 +111,14 @@ class PermisoAutorizacionIntegrationTest {
         // de por medio; esta prueba solo confirma que la regla deja pasar
         // ANTES de llegar al service (si no tuviera el permiso, SecurityConfig
         // la cortaría con 403 antes de que el service llegue a buscar el id).
+        //
+        // A diferencia de las otras pruebas de esta clase, acá el token SÍ
+        // necesita el permiso explícito en el claim: tokenPara no pasa por
+        // login()/permisosEfectivos (que es donde un set vacío se resuelve a
+        // los permisos por defecto), así que hay que poner uno de los
+        // permisos que, en la práctica, forman parte del default.
         Long id = crearEvaluador("evaluador.permisos.postulantes@test.com", "7101003", Set.of());
-        String token = tokenPara(id, Set.of());
+        String token = tokenPara(id, EnumSet.of(Permiso.POSTULANTES_EDITAR));
 
         mockMvc.perform(patch("/api/postulaciones/{id}/estado", 999_999L)
                         .header("Authorization", token).param("estado", "ACEPTADA"))

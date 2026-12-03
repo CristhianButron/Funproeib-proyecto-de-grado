@@ -70,9 +70,6 @@ export interface UsuarioCrearRequest {
   rol: RolUsuario;
   // Solo tiene efecto si rol === 'EVALUADOR'; se ignora para los demás.
   permisos?: Permiso[];
-  // Ídem: ids de programa. Vacío/ausente significa "sin restricción, ve
-  // todos los programas" (ver Usuario.programasAsignados en el backend).
-  programasAsignados?: number[];
 }
 
 export interface UsuarioEditarBasicoRequest {

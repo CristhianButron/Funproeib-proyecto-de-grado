@@ -3,6 +3,8 @@ import { ProgramaFormComponent } from './programa-form';
 import { ToastService } from '../../core/services/toast.service';
 import { CriterioEvaluacionResponse } from '../../core/models/evaluacion.model';
 import { ReqDocumentoResponse } from '../../core/models/documento.model';
+import { ProgramaResponse } from '../../core/models/programa.model';
+import { UsuarioResponse } from '../../core/models/usuario.model';
 
 function criterio(id: number, orden: number, nombreCriterio: string, activo = true): CriterioEvaluacionResponse {
   return { id, orden, nombreCriterio, descripcion: '', activo };
@@ -10,6 +12,22 @@ function criterio(id: number, orden: number, nombreCriterio: string, activo = tr
 
 function requisito(id: number, nombreDocumento: string): ReqDocumentoResponse {
   return { id, idPrograma: 9, nombrePrograma: 'Diplomado EIB', nombreDocumento, descripcion: '', obligatorio: true, tipoPermitido: 'PDF' };
+}
+
+function evaluador(id: number, nombreCompleto: string): UsuarioResponse {
+  return {
+    id, nombre: nombreCompleto.split(' ')[0], apellidoPaterno: nombreCompleto.split(' ')[1] ?? '', nombreCompleto,
+    correo: `${nombreCompleto.toLowerCase().replace(/\s+/g, '.')}@correo.com`, ci: String(1000 + id), rol: 'EVALUADOR',
+    fechaRegistro: '2026-01-01', activo: true, genero: 'FEMENINO', fechaNacimiento: '1990-01-01', edad: 36,
+    nivelEducativo: 'LICENCIATURA',
+  };
+}
+
+function programaDePrueba(): ProgramaResponse {
+  return {
+    id: 9, nombre: 'Diplomado EIB', tipo: 'DIPLOMADO', fechaInicio: '2026-01-01', fechaFin: '2026-06-01',
+    cuposDisponibles: 30, estado: 'BORRADOR', modulos: [], totalPostulantes: 0, totalBeneficiarios: 0,
+  };
 }
 
 describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
@@ -20,6 +38,7 @@ describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
   const routerFake = { navigate: vi.fn() };
   const programaServiceFake = {};
   const preguntaServiceFake = {};
+  const usuarioServiceFake = {};
   const confirmDialogFake = { confirmar: vi.fn() };
 
   function seisCriterios(): CriterioEvaluacionResponse[] {
@@ -42,7 +61,7 @@ describe('ProgramaFormComponent - CRUD de criterios de evaluación', () => {
     };
     component = new ProgramaFormComponent(
       routeFake as any, routerFake as any,
-      programaServiceFake as any, criterioServiceFake, reqDocServiceFake, preguntaServiceFake as any,
+      programaServiceFake as any, criterioServiceFake, reqDocServiceFake, preguntaServiceFake as any, usuarioServiceFake as any,
       confirmDialogFake as any, new ToastService(),
     );
     component.ngOnInit();
@@ -174,6 +193,7 @@ describe('ProgramaFormComponent - CRUD de requisitos de documentos', () => {
   const programaServiceFake = {};
   const criterioServiceFake = { listarTodos: vi.fn(() => of([])) };
   const preguntaServiceFake = {};
+  const usuarioServiceFake = {};
   const confirmDialogFake = { confirmar: vi.fn() };
 
   beforeEach(() => {
@@ -185,7 +205,7 @@ describe('ProgramaFormComponent - CRUD de requisitos de documentos', () => {
     };
     component = new ProgramaFormComponent(
       routeFake as any, routerFake as any,
-      programaServiceFake as any, criterioServiceFake as any, reqDocServiceFake, preguntaServiceFake as any,
+      programaServiceFake as any, criterioServiceFake as any, reqDocServiceFake, preguntaServiceFake as any, usuarioServiceFake as any,
       confirmDialogFake as any, new ToastService(),
     );
     component.ngOnInit();
@@ -242,5 +262,70 @@ describe('ProgramaFormComponent - CRUD de requisitos de documentos', () => {
 
     expect(component.mensaje()).toBe('No se puede eliminar: ya hay postulantes que subieron este documento. Puedes editarlo en su lugar.');
     expect(component.requisitos().find(x => x.id === r.id)).toBeDefined();
+  });
+});
+
+describe('ProgramaFormComponent - Evaluadores asignados', () => {
+  let component: ProgramaFormComponent;
+  let programaServiceFake: any;
+  let usuarioServiceFake: any;
+  const routeFake = { snapshot: { paramMap: { get: () => '9' }, queryParamMap: { get: () => null } } };
+  const routerFake = { navigate: vi.fn() };
+  const criterioServiceFake = { listarTodos: vi.fn(() => of([])) };
+  const reqDocServiceFake = { listarPorPrograma: vi.fn(() => of([])) };
+  const preguntaServiceFake = { listarPorPrograma: vi.fn(() => of([])) };
+  const confirmDialogFake = { confirmar: vi.fn() };
+
+  beforeEach(() => {
+    programaServiceFake = {
+      obtenerPorId: vi.fn(() => of(programaDePrueba())),
+      evaluadoresAsignados: vi.fn(() => of([evaluador(2, 'Beto Mamani')])),
+      actualizarEvaluadoresAsignados: vi.fn(),
+    };
+    usuarioServiceFake = {
+      listarTodos: vi.fn(() => of([evaluador(2, 'Beto Mamani'), evaluador(5, 'Clara Soliz')])),
+    };
+    component = new ProgramaFormComponent(
+      routeFake as any, routerFake as any,
+      programaServiceFake, criterioServiceFake as any, reqDocServiceFake as any, preguntaServiceFake as any, usuarioServiceFake,
+      confirmDialogFake as any, new ToastService(),
+    );
+    component.ngOnInit();
+  });
+
+  it('carga la lista de evaluadores y cuáles están asignados al programa', () => {
+    expect(component.evaluadores().map(e => e.id)).toEqual([2, 5]);
+    expect(component.evaluadoresAsignados()).toEqual([2]);
+    expect(component.tieneEvaluadorAsignado(2)).toBe(true);
+    expect(component.tieneEvaluadorAsignado(5)).toBe(false);
+  });
+
+  it('alternarEvaluador agrega un evaluador no asignado y manda la lista completa', () => {
+    programaServiceFake.actualizarEvaluadoresAsignados.mockReturnValue(of(undefined));
+
+    component.alternarEvaluador(5);
+
+    expect(programaServiceFake.actualizarEvaluadoresAsignados).toHaveBeenCalledWith(9, [2, 5]);
+    expect(component.evaluadoresAsignados()).toEqual([2, 5]);
+    expect(component.guardandoEvaluadores()).toBe(false);
+  });
+
+  it('alternarEvaluador quita a un evaluador ya asignado', () => {
+    programaServiceFake.actualizarEvaluadoresAsignados.mockReturnValue(of(undefined));
+
+    component.alternarEvaluador(2);
+
+    expect(programaServiceFake.actualizarEvaluadoresAsignados).toHaveBeenCalledWith(9, []);
+    expect(component.evaluadoresAsignados()).toEqual([]);
+  });
+
+  it('alternarEvaluador muestra el error del backend y no modifica la lista local si falla', () => {
+    programaServiceFake.actualizarEvaluadoresAsignados.mockReturnValue(throwError(() => ({ error: { mensaje: 'Hay un usuario que no existe o no tiene rol EVALUADOR' } })));
+
+    component.alternarEvaluador(5);
+
+    expect(component.mensaje()).toBe('Hay un usuario que no existe o no tiene rol EVALUADOR');
+    expect(component.evaluadoresAsignados()).toEqual([2]);
+    expect(component.guardandoEvaluadores()).toBe(false);
   });
 });

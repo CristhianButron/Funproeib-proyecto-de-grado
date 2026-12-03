@@ -46,9 +46,4 @@ public class UsuarioCrearRequest {
     // Si no viene (null) o viene vacío, se usan los permisos por defecto de
     // un evaluador (ver UsuarioServiceImpl.permisosEfectivos).
     private Set<Permiso> permisos;
-
-    // Solo tiene efecto si rol == EVALUADOR. A diferencia de permisos, un
-    // valor vacío/ausente no tiene default: significa "sin restricción, ve
-    // todos los programas" (ver Usuario.programasAsignados).
-    private Set<Long> programasAsignados;
 }

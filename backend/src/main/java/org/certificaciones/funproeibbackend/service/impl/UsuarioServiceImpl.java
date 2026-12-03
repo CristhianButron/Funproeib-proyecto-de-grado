@@ -196,8 +196,6 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .debeCambiarPassword(true)
                 .permisos(request.getRol() == RolUsuario.EVALUADOR && request.getPermisos() != null && !request.getPermisos().isEmpty()
                         ? EnumSet.copyOf(request.getPermisos()) : EnumSet.noneOf(Permiso.class))
-                .programasAsignados(request.getRol() == RolUsuario.EVALUADOR
-                        ? new HashSet<>(validarProgramasExisten(request.getProgramasAsignados())) : new HashSet<>())
                 .build();
 
         Usuario guardado = usuarioRepository.save(usuario);
@@ -552,29 +550,43 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
-    @Transactional
-    public UsuarioResponse actualizarProgramasAsignados(Long id, Set<Long> programas) {
-        Usuario usuario = buscarUsuario(id);
-        if (usuario.getRol() != RolUsuario.EVALUADOR) {
-            throw new BusinessException("Los programas asignados solo aplican a cuentas con rol EVALUADOR");
+    @Transactional(readOnly = true)
+    public List<UsuarioResponse> evaluadoresAsignadosDePrograma(Long idPrograma) {
+        if (!programaRepository.existsById(idPrograma)) {
+            throw new ResourceNotFoundException("Programa no encontrado con id: " + idPrograma);
         }
-        usuario.setProgramasAsignados(new HashSet<>(validarProgramasExisten(programas)));
-        usuarioRepository.save(usuario);
-        return mapToResponse(usuario);
+        return usuarioRepository.findEvaluadoresAsignadosA(idPrograma).stream()
+                .map(this::mapToResponse)
+                .toList();
     }
 
-    // Vacío/null = sin restricción (ver Usuario.programasAsignados); si no,
-    // cada id tiene que corresponder a un programa real.
-    private Set<Long> validarProgramasExisten(Set<Long> programas) {
-        Set<Long> solicitados = programas == null ? Set.of() : programas;
-        if (solicitados.isEmpty()) {
-            return solicitados;
+    // Reemplaza TODA la lista de evaluadores de este programa (el formulario
+    // de programa la manda completa, no un delta): a los que estaban
+    // asignados y ya no vienen se les quita este programa; a los nuevos se
+    // les agrega. No toca los demás programas que cada evaluador ya tuviera.
+    @Override
+    @Transactional
+    public void actualizarEvaluadoresDePrograma(Long idPrograma, Set<Long> idsEvaluadores) {
+        if (!programaRepository.existsById(idPrograma)) {
+            throw new ResourceNotFoundException("Programa no encontrado con id: " + idPrograma);
         }
-        List<Long> idsExistentes = programaRepository.findAllById(solicitados).stream().map(Programa::getId).toList();
-        if (idsExistentes.size() != solicitados.size()) {
-            throw new BusinessException("Hay un programa que no existe entre los que intentas asignar");
+        Set<Long> nuevos = idsEvaluadores == null ? Set.of() : idsEvaluadores;
+        List<Usuario> evaluadoresNuevos = usuarioRepository.findAllById(nuevos);
+        if (evaluadoresNuevos.size() != nuevos.size() || evaluadoresNuevos.stream().anyMatch(u -> u.getRol() != RolUsuario.EVALUADOR)) {
+            throw new BusinessException("Hay un usuario que no existe o no tiene rol EVALUADOR entre los que intentas asignar");
         }
-        return solicitados;
+
+        List<Usuario> actuales = usuarioRepository.findEvaluadoresAsignadosA(idPrograma);
+        for (Usuario u : actuales) {
+            if (!nuevos.contains(u.getId())) {
+                u.getProgramasAsignados().remove(idPrograma);
+            }
+        }
+        for (Usuario u : evaluadoresNuevos) {
+            u.getProgramasAsignados().add(idPrograma);
+        }
+        usuarioRepository.saveAll(actuales);
+        usuarioRepository.saveAll(evaluadoresNuevos);
     }
 
     @Override

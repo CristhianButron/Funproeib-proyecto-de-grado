@@ -5,6 +5,7 @@ import { ProgramaService } from '../../core/services/programa.service';
 import { CriterioService } from '../../core/services/criterio.service';
 import { ReqDocumentoService } from '../../core/services/reqdoc.service';
 import { PreguntaService } from '../../core/services/pregunta.service';
+import { UsuarioService } from '../../core/services/usuario.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ProgramaResponse, ProgramaRequest } from '../../core/models/programa.model';
@@ -12,8 +13,9 @@ import { badgePrograma } from '../../core/utils/estado-colores';
 import { CriterioEvaluacionResponse } from '../../core/models/evaluacion.model';
 import { ReqDocumentoResponse, TipoDocumento } from '../../core/models/documento.model';
 import { PreguntaResponse } from '../../core/models/pregunta.model';
+import { UsuarioResponse } from '../../core/models/usuario.model';
 
-type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criterios';
+type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criterios' | 'evaluadores';
 
 @Component({
   selector: 'app-programa-form',
@@ -314,6 +316,27 @@ type SeccionId = 'datos' | 'descripcion' | 'requisitos' | 'preguntas' | 'criteri
           </section>
           }
 
+          @if (seccionActiva() === 'evaluadores') {
+          <section>
+            <div class="flex items-center gap-3 mb-2 pb-5 border-b border-outline-variant">
+              <span class="w-11 h-11 rounded-xl bg-primary-fixed text-primary flex items-center justify-center shrink-0"><span class="material-symbols-outlined">groups</span></span>
+              <div>
+                <h2 class="font-bold text-on-surface text-lg">Evaluadores asignados</h2>
+                <p class="text-xs text-on-surface-variant">Opcional: si no marcas a nadie, cualquier evaluador con permiso de Evaluaciones puede ver y calificar este programa. Si marcas a uno o más, solo ellos podrán.</p>
+              </div>
+            </div>
+            <div class="space-y-2 my-6 max-w-2xl">
+              @for (e of evaluadores(); track e.id) {
+                <label class="flex items-center justify-between gap-3 rounded-xl border border-outline-variant px-5 py-3 cursor-pointer hover:bg-surface-low transition-colors">
+                  <span class="text-sm font-medium text-on-surface">{{ e.nombreCompleto }}</span>
+                  <input type="checkbox" [checked]="tieneEvaluadorAsignado(e.id)" (change)="alternarEvaluador(e.id)"
+                    [disabled]="guardandoEvaluadores()" class="w-5 h-5 accent-primary" />
+                </label>
+              } @empty { <p class="text-sm text-on-surface-variant italic">No hay cuentas EVALUADOR registradas.</p> }
+            </div>
+          </section>
+          }
+
           <!-- Navegación paso a paso -->
           <div class="flex items-center justify-between pt-6 mt-6 border-t border-outline-variant max-w-2xl">
             @if (indiceActual() > 0) {
@@ -353,6 +376,7 @@ export class ProgramaFormComponent implements OnInit {
     { id: 'requisitos', titulo: 'Requisitos de documentos', icono: 'fact_check', requiereId: true },
     { id: 'preguntas', titulo: 'Preguntas de postulación', icono: 'quiz', requiereId: true },
     { id: 'criterios', titulo: 'Criterios de evaluación', icono: 'checklist', requiereId: true },
+    { id: 'evaluadores', titulo: 'Evaluadores asignados', icono: 'groups', requiereId: true },
   ];
   seccionActiva = signal<SeccionId>('datos');
 
@@ -392,6 +416,10 @@ export class ProgramaFormComponent implements OnInit {
   guardandoCriterio = signal(false);
   nombreCriterioInvalido = signal(false);
 
+  evaluadores = signal<UsuarioResponse[]>([]);
+  evaluadoresAsignados = signal<number[]>([]);
+  guardandoEvaluadores = signal(false);
+
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
 
@@ -402,6 +430,7 @@ export class ProgramaFormComponent implements OnInit {
     private criterioService: CriterioService,
     private reqDocService: ReqDocumentoService,
     private preguntaService: PreguntaService,
+    private usuarioService: UsuarioService,
     private confirmDialog: ConfirmDialogService,
     private toast: ToastService,
   ) {
@@ -437,6 +466,8 @@ export class ProgramaFormComponent implements OnInit {
     });
     this.reqDocService.listarPorPrograma(id).subscribe(r => this.requisitos.set(r));
     this.preguntaService.listarPorPrograma(id).subscribe(q => this.preguntas.set(q));
+    this.usuarioService.listarTodos().subscribe(u => this.evaluadores.set(u.filter(x => x.rol === 'EVALUADOR')));
+    this.programaService.evaluadoresAsignados(id).subscribe(lista => this.evaluadoresAsignados.set(lista.map(u => u.id)));
   }
 
   badgeEstado = badgePrograma;
@@ -685,6 +716,25 @@ export class ProgramaFormComponent implements OnInit {
         this.notificar(`Criterio eliminado. Ahora cada criterio activo vale ${this.valorPorCriterio()} puntos.`, false);
       },
       error: (err) => this.notificar(err.error?.mensaje || 'No se pudo eliminar el criterio', true),
+    });
+  }
+
+  tieneEvaluadorAsignado(idEvaluador: number): boolean {
+    return this.evaluadoresAsignados().includes(idEvaluador);
+  }
+
+  // El endpoint reemplaza TODA la asignación del programa (ver
+  // ProgramaController/UsuarioServiceImpl), así que cada click manda la
+  // lista completa ya actualizada, no solo el id que cambió.
+  alternarEvaluador(idEvaluador: number): void {
+    const idPrograma = this.idPrograma();
+    if (!idPrograma) return;
+    const actuales = this.evaluadoresAsignados();
+    const nuevos = actuales.includes(idEvaluador) ? actuales.filter(x => x !== idEvaluador) : [...actuales, idEvaluador];
+    this.guardandoEvaluadores.set(true);
+    this.programaService.actualizarEvaluadoresAsignados(idPrograma, nuevos).subscribe({
+      next: () => { this.evaluadoresAsignados.set(nuevos); this.guardandoEvaluadores.set(false); },
+      error: (err) => { this.guardandoEvaluadores.set(false); this.notificar(err.error?.mensaje || 'No se pudo actualizar la asignación', true); },
     });
   }
 

@@ -91,11 +91,15 @@ public class SecurityConfig {
                         // verificación de documentos.
                         .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/usuarios/pagina", "/api/usuarios/pendientes-identidad").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
-                                "/api/usuarios/*/permisos", "/api/usuarios/*/programas-asignados",
+                                "/api/usuarios/*/permisos",
                                 "/api/usuarios/*/identidad/**", "/api/usuarios/*/contrasena").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
                         .requestMatchers("/api/lista-negra/**").hasRole("ADMIN")
+                        // Quién puede ver/calificar cada programa (ver AccesoProgramaService):
+                        // a propósito ADMIN-only, no PERM_PROGRAMAS_EDITAR -decidir quién
+                        // tiene acceso a qué es administración de personas, no de contenido-.
+                        .requestMatchers("/api/programas/*/evaluadores-asignados").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/documentos/*/verificar",
                                 "/api/documentos/postulacion/*/verificar-todos").hasRole("ADMIN")
 

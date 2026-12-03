@@ -96,12 +96,6 @@ export class UsuarioService {
     return this.api.patch<UsuarioResponse>(`/usuarios/${id}/permisos`, { permisos });
   }
 
-  // Igual que actualizarPermisos, pero para restringir a un evaluador a
-  // solo ciertos programas. Vacío = sin restricción, ve todos.
-  actualizarProgramasAsignados(id: number, programas: number[]): Observable<UsuarioResponse> {
-    return this.api.patch<UsuarioResponse>(`/usuarios/${id}/programas-asignados`, { programas: programas.map(String) });
-  }
-
   // Solo ADMIN, y solo contra EVALUADOR/POSTULANTE (el backend rechaza otro
   // ADMIN). No pide la contraseña actual: pensado para cuando la persona la
   // olvidó.

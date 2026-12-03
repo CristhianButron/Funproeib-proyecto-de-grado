@@ -19,7 +19,6 @@ describe('UsuariosAdminComponent', () => {
   let usuarioServiceFake: any;
   let authFake: any;
   let confirmDialogFake: any;
-  let programaServiceFake: any;
   const listaInicial = [
     usuarioFake({ id: 1, nombre: 'Ana', nombreCompleto: 'Ana Quispe', correo: 'ana@correo.com', ci: '1111', rol: 'POSTULANTE' }),
     usuarioFake({ id: 2, nombre: 'Beto', nombreCompleto: 'Beto Mamani', correo: 'beto@correo.com', ci: '2222', rol: 'EVALUADOR' }),
@@ -38,13 +37,11 @@ describe('UsuariosAdminComponent', () => {
       eliminar: vi.fn(),
       editarDatosBasicos: vi.fn(),
       actualizarPermisos: vi.fn(),
-      actualizarProgramasAsignados: vi.fn(),
       cambiarPasswordAdmin: vi.fn(),
     };
     authFake = { usuario: () => usuarioFake({ id: 3 }) };
     confirmDialogFake = { confirmar: vi.fn() };
-    programaServiceFake = { listarTodos: vi.fn(() => of([])) };
-    component = new UsuariosAdminComponent(usuarioServiceFake, authFake, confirmDialogFake, new ToastService(), programaServiceFake);
+    component = new UsuariosAdminComponent(usuarioServiceFake, authFake, confirmDialogFake, new ToastService());
     component.ngOnInit();
   });
 
@@ -200,37 +197,20 @@ describe('UsuariosAdminComponent', () => {
     expect(component.permisosEditar).toEqual(['POSTULANTES_VER']);
   });
 
-  it('abrirEditar carga programasEditar a partir de los programas asignados del usuario', () => {
-    const u = usuarioFake({ id: 2, rol: 'EVALUADOR', programasAsignados: [4, 9] });
-    component.abrirEditar(u);
-    expect(component.programasEditar).toEqual([4, 9]);
-  });
-
-  it('tieneProgramaAsignado y alternarProgramaAsignado agregan/quitan un id', () => {
-    const lista: number[] = [];
-    component.alternarProgramaAsignado(lista, 5);
-    expect(component.tieneProgramaAsignado(lista, 5)).toBe(true);
-    component.alternarProgramaAsignado(lista, 5);
-    expect(component.tieneProgramaAsignado(lista, 5)).toBe(false);
-  });
-
-  it('guardarEdicion llama a actualizarPermisos y actualizarProgramasAsignados cuando el usuario es EVALUADOR', async () => {
-    const u = usuarioFake({ id: 2, rol: 'EVALUADOR', nombreCompleto: 'Beto Mamani', permisos: ['POSTULANTES_VER'] as any, programasAsignados: [5] });
+  it('guardarEdicion llama a actualizarPermisos cuando el usuario es EVALUADOR', async () => {
+    const u = usuarioFake({ id: 2, rol: 'EVALUADOR', nombreCompleto: 'Beto Mamani', permisos: ['POSTULANTES_VER'] as any });
     component.abrirEditar(u);
     component.permisosEditar = ['PROGRAMAS_VER' as any];
-    component.programasEditar = [7];
     usuarioServiceFake.editarDatosBasicos.mockReturnValue(of(u));
     usuarioServiceFake.actualizarPermisos.mockReturnValue(of({ ...u, permisos: ['PROGRAMAS_VER'] }));
-    usuarioServiceFake.actualizarProgramasAsignados.mockReturnValue(of({ ...u, programasAsignados: [7] }));
 
     component.guardarEdicion();
 
     expect(usuarioServiceFake.editarDatosBasicos).toHaveBeenCalledWith(2, component.formEditar);
     expect(usuarioServiceFake.actualizarPermisos).toHaveBeenCalledWith(2, ['PROGRAMAS_VER']);
-    expect(usuarioServiceFake.actualizarProgramasAsignados).toHaveBeenCalledWith(2, [7]);
   });
 
-  it('guardarEdicion no llama a actualizarPermisos ni actualizarProgramasAsignados cuando el usuario no es EVALUADOR', () => {
+  it('guardarEdicion no llama a actualizarPermisos cuando el usuario no es EVALUADOR', () => {
     const u = usuarioFake({ id: 3, rol: 'ADMIN' });
     component.abrirEditar(u);
     usuarioServiceFake.editarDatosBasicos.mockReturnValue(of(u));
@@ -238,7 +218,6 @@ describe('UsuariosAdminComponent', () => {
     component.guardarEdicion();
 
     expect(usuarioServiceFake.actualizarPermisos).not.toHaveBeenCalled();
-    expect(usuarioServiceFake.actualizarProgramasAsignados).not.toHaveBeenCalled();
   });
 
   it('guardarPasswordAdmin no llama al servicio si la contraseña está vacía', () => {
