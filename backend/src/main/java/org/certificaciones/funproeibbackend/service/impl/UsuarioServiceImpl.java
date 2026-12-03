@@ -776,7 +776,7 @@ public class UsuarioServiceImpl implements UsuarioService {
                 .identidadVerificada(usuario.getIdentidadVerificada())
                 .debeCambiarPassword(usuario.getDebeCambiarPassword())
                 .permisos(permisosEfectivos(usuario))
-                .programasAsignados(usuario.getRol() == RolUsuario.EVALUADOR ? usuario.getProgramasAsignados() : Set.of())
+                .programasAsignados(usuario.getRol() == RolUsuario.EVALUADOR ? Set.copyOf(usuario.getProgramasAsignados()) : Set.of())
                 .genero(usuario.getGenero())
                 .fechaNacimiento(usuario.getFechaNacimiento())
                 .edad(edad)
