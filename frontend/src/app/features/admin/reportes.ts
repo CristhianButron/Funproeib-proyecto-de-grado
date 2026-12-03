@@ -333,8 +333,12 @@ export class ReportesComponent implements OnInit {
 
     try {
       // Carga diferida: exceljs pesa ~960KB y solo hace falta al exportar, no al abrir la pantalla.
-      const { Workbook } = await import('exceljs');
-      const wb = new Workbook();
+      // El bundle de producción de exceljs (su campo "browser" en package.json) solo expone un
+      // export default (no "Workbook" nombrado), a diferencia de su build de Node; por eso se entra
+      // por ".default" y no se desestructura directo del import dinámico.
+      const modulo: any = await import('exceljs');
+      const ExcelJS = modulo.default ?? modulo;
+      const wb = new ExcelJS.Workbook();
       wb.creator = 'FUNPROEIB ANDES';
       wb.created = new Date();
 
