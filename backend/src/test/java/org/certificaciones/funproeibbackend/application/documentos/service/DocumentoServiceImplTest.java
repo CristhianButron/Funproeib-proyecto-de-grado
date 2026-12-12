@@ -269,4 +269,24 @@ class DocumentoServiceImplTest {
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("enlace");
     }
+
+    @Test
+    @DisplayName("Rechaza un archivo o un enlace para un requisito de otro programa")
+    void requisitoDeOtroPrograma_lanzaExcepcion() {
+        Programa otro = Programa.builder().id(99L).build();
+        reqArchivo.setPrograma(otro);
+        reqEnlace.setPrograma(otro);
+        request.setIdReqDocumento(8L);
+        request.setTipo(TipoDocumento.ENLACE);
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
+        when(reqDocumentoRepository.findById(8L)).thenReturn(Optional.of(reqEnlace));
+
+        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, new ArchivoSubido("cv.pdf", PDF_VALIDO)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("programa");
+        assertThatThrownBy(() -> service.registrar(request))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("programa");
+        verify(documentoRepository, never()).save(any());
+        assertThat(carpetaSubidas).isEmptyDirectory();
+    }
 }

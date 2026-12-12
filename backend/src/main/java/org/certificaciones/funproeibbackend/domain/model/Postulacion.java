@@ -66,4 +66,11 @@ public class Postulacion {
         }
         estadoAprovechamiento = resultado.name();
     }
+
+    /** Un requisito o una pregunta solo puede responderse en una postulación a su mismo programa. */
+    public void verificarQueEsDeSuPrograma(Programa otro) {
+        if (!programa.getId().equals(otro.getId())) {
+            throw new BusinessException("Esto no corresponde al programa de la postulación");
+        }
+    }
 }

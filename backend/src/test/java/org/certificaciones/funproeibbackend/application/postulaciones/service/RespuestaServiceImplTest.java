@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.application.postulaciones.service;
 
+import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.RespuestaRequest;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.RespuestaResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.usecase.PostulacionCompletitudService;
@@ -50,7 +51,7 @@ class RespuestaServiceImplTest {
     void setUp() {
         service = new RespuestaServiceImpl(respuestaRepository, postulacionRepository, preguntaRepository, completitudService, new AccesoProgramaService());
         postulacion = Postulacion.builder().id(5L).programa(Programa.builder().id(2L).build()).build();
-        pregunta = PreguntaPostulacion.builder().id(3L).enunciado("¿Por qué?").build();
+        pregunta = PreguntaPostulacion.builder().id(3L).programa(postulacion.getPrograma()).enunciado("¿Por qué?").build();
     }
 
     @Test
@@ -125,5 +126,21 @@ class RespuestaServiceImplTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    @DisplayName("Rechaza responder una pregunta de otro programa")
+    void guardar_preguntaDeOtroPrograma_lanzaExcepcion() {
+        RespuestaRequest request = new RespuestaRequest();
+        request.setIdPostulacion(5L);
+        request.setIdPregunta(4L);
+        request.setRespuesta("x");
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(preguntaRepository.findById(4L)).thenReturn(Optional.of(
+                PreguntaPostulacion.builder().id(4L).programa(Programa.builder().id(99L).build()).build()));
+
+        assertThatThrownBy(() -> service.guardar(request))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("programa");
+        verify(respuestaRepository, never()).save(any());
     }
 }

@@ -34,6 +34,7 @@ public class RespuestaServiceImpl implements RespuestaService {
         Postulacion postulacion = buscarPostulacion(request.getIdPostulacion());
         PreguntaPostulacion pregunta = preguntaRepository.findById(request.getIdPregunta())
                 .orElseThrow(() -> new ResourceNotFoundException("Pregunta no encontrada con id: " + request.getIdPregunta()));
+        postulacion.verificarQueEsDeSuPrograma(pregunta.getPrograma());
 
         // upsert: si ya respondió esa pregunta, actualiza; si no, crea
         RespuestaPostulacion respuesta = respuestaRepository

@@ -55,6 +55,7 @@ public class DocumentoServiceImpl implements DocumentoService {
 
         ReqDocumento reqDocumento = reqDocumentoRepository.findById(request.getIdReqDocumento())
                 .orElseThrow(() -> new ResourceNotFoundException("Requisito de documento no encontrado con id: " + request.getIdReqDocumento()));
+        postulacion.verificarQueEsDeSuPrograma(reqDocumento.getPrograma());
 
         if (!reqDocumento.getTipoPermitido().equals(request.getTipo())) {
             throw new BusinessException("El tipo de documento no coincide con el tipo permitido: " + reqDocumento.getTipoPermitido());
@@ -88,6 +89,7 @@ public class DocumentoServiceImpl implements DocumentoService {
 
         ReqDocumento reqDocumento = reqDocumentoRepository.findById(idReqDocumento)
                 .orElseThrow(() -> new ResourceNotFoundException("Requisito de documento no encontrado con id: " + idReqDocumento));
+        postulacion.verificarQueEsDeSuPrograma(reqDocumento.getPrograma());
 
         if (reqDocumento.getTipoPermitido() == TipoDocumento.ENLACE) {
             throw new BusinessException("Este requisito espera un enlace, no un archivo. Usa el campo de enlace.");
