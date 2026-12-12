@@ -1,11 +1,11 @@
 package org.certificaciones.funproeibbackend.integration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.certificaciones.funproeibbackend.model.Ciudad;
-import org.certificaciones.funproeibbackend.model.Usuario;
-import org.certificaciones.funproeibbackend.repository.CiudadRepository;
-import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
-import org.certificaciones.funproeibbackend.service.EmailService;
+import org.certificaciones.funproeibbackend.domain.model.Ciudad;
+import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.repository.CiudadRepository;
+import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
+import org.certificaciones.funproeibbackend.application.port.EmailService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

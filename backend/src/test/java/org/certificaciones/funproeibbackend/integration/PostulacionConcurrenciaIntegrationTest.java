@@ -1,18 +1,19 @@
 package org.certificaciones.funproeibbackend.integration;
 
+import org.certificaciones.funproeibbackend.domain.repository.HistorialEstadoPostulacionRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.certificaciones.funproeibbackend.model.Ciudad;
-import org.certificaciones.funproeibbackend.model.Postulacion;
-import org.certificaciones.funproeibbackend.model.Programa;
-import org.certificaciones.funproeibbackend.model.Usuario;
-import org.certificaciones.funproeibbackend.model.enums.EstadoPrograma;
-import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
-import org.certificaciones.funproeibbackend.model.enums.TipoPrograma;
-import org.certificaciones.funproeibbackend.repository.CiudadRepository;
-import org.certificaciones.funproeibbackend.repository.PostulacionRepository;
-import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
-import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
-import org.certificaciones.funproeibbackend.security.JwtService;
+import org.certificaciones.funproeibbackend.domain.model.Ciudad;
+import org.certificaciones.funproeibbackend.domain.model.Postulacion;
+import org.certificaciones.funproeibbackend.domain.model.Programa;
+import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPrograma;
+import org.certificaciones.funproeibbackend.domain.model.enums.RolUsuario;
+import org.certificaciones.funproeibbackend.domain.model.enums.TipoPrograma;
+import org.certificaciones.funproeibbackend.domain.repository.CiudadRepository;
+import org.certificaciones.funproeibbackend.domain.repository.PostulacionRepository;
+import org.certificaciones.funproeibbackend.infrastructure.persistence.ProgramaJpaRepository;
+import org.certificaciones.funproeibbackend.infrastructure.persistence.UsuarioJpaRepository;
+import org.certificaciones.funproeibbackend.infrastructure.security.JwtService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -63,9 +64,10 @@ class PostulacionConcurrenciaIntegrationTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired private CiudadRepository ciudadRepository;
-    @Autowired private UsuarioRepository usuarioRepository;
-    @Autowired private ProgramaRepository programaRepository;
+    @Autowired private UsuarioJpaRepository usuarioRepository;
+    @Autowired private ProgramaJpaRepository programaRepository;
     @Autowired private PostulacionRepository postulacionRepository;
+    @Autowired private HistorialEstadoPostulacionRepository historialRepository;
     @Autowired private JwtService jwtService;
 
     private String tokenAdmin;
@@ -107,7 +109,10 @@ class PostulacionConcurrenciaIntegrationTest {
 
     @AfterEach
     void limpiar() {
-        postulacionRepository.deleteAll(postulacionRepository.findByProgramaId(idPrograma));
+        for (Postulacion p : postulacionRepository.findByProgramaId(idPrograma)) {
+            historialRepository.deleteAll(historialRepository.findByPostulacionIdOrderByIdAsc(p.getId()));
+            postulacionRepository.delete(p);
+        }
         programaRepository.deleteById(idPrograma);
         usuarioRepository.deleteById(idUsuarioA);
         usuarioRepository.deleteById(idUsuarioB);

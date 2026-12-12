@@ -1,11 +1,11 @@
 package org.certificaciones.funproeibbackend.integration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.certificaciones.funproeibbackend.model.Usuario;
-import org.certificaciones.funproeibbackend.model.enums.Permiso;
-import org.certificaciones.funproeibbackend.model.enums.RolUsuario;
-import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
-import org.certificaciones.funproeibbackend.security.JwtService;
+import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.model.enums.Permiso;
+import org.certificaciones.funproeibbackend.domain.model.enums.RolUsuario;
+import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
+import org.certificaciones.funproeibbackend.infrastructure.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

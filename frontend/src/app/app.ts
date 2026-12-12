@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { ConfirmDialogComponent } from './core/components/confirm-dialog.component';
-import { ToastComponent } from './core/components/toast.component';
+import { ConfirmDialogComponent } from './presentation/shared/components/confirm-dialog.component';
+import { ToastComponent } from './presentation/shared/components/toast.component';
 
 @Component({
   selector: 'app-root',

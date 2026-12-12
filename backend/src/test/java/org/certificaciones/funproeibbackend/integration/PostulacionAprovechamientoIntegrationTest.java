@@ -1,13 +1,13 @@
 package org.certificaciones.funproeibbackend.integration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.certificaciones.funproeibbackend.model.Ciudad;
-import org.certificaciones.funproeibbackend.model.Programa;
-import org.certificaciones.funproeibbackend.model.Usuario;
-import org.certificaciones.funproeibbackend.repository.CiudadRepository;
-import org.certificaciones.funproeibbackend.repository.ProgramaRepository;
-import org.certificaciones.funproeibbackend.repository.UsuarioRepository;
-import org.certificaciones.funproeibbackend.security.JwtService;
+import org.certificaciones.funproeibbackend.domain.model.Ciudad;
+import org.certificaciones.funproeibbackend.domain.model.Programa;
+import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.repository.CiudadRepository;
+import org.certificaciones.funproeibbackend.domain.repository.ProgramaRepository;
+import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
+import org.certificaciones.funproeibbackend.infrastructure.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -172,9 +172,25 @@ class PostulacionAprovechamientoIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         Long idPostulacion = ((Number) objectMapper.readValue(body, Map.class).get("id")).longValue();
 
+        // Sin evaluación no se puede aceptar.
+        mockMvc.perform(patch("/api/postulaciones/{id}/estado", idPostulacion)
+                        .header("Authorization", tokenAdmin).param("estado", "ACEPTADA"))
+                .andExpect(status().isUnprocessableEntity());
+
+        String criterios = mockMvc.perform(get("/api/criterios/activos").header("Authorization", tokenAdmin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<Map<String, Object>> detalles = ((List<?>) objectMapper.readValue(criterios, List.class)).stream()
+                .map(c -> Map.<String, Object>of("idCriterio", ((Map<?, ?>) c).get("id"), "puntaje", 8)).toList();
+        mockMvc.perform(post("/api/evaluaciones").header("Authorization", tokenAdmin).contentType("application/json")
+                        .content(objectMapper.writeValueAsString(Map.of("idPostulacion", idPostulacion, "detalles", detalles))))
+                .andExpect(status().isCreated());
+
         mockMvc.perform(patch("/api/postulaciones/{id}/estado", idPostulacion)
                         .header("Authorization", tokenAdmin).param("estado", "ACEPTADA"))
                 .andExpect(status().isOk());
+        mockMvc.perform(get("/api/postulaciones/{id}/historial", idPostulacion).header("Authorization", tokenAdmin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].estadoNuevo", is(List.of("INCOMPLETA", "PENDIENTE", "EVALUADA", "ACEPTADA"))));
         return idPostulacion;
     }
 

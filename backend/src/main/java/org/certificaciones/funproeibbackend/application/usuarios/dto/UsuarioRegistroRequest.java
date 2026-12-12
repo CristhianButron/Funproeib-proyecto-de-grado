@@ -1,0 +1,69 @@
+package org.certificaciones.funproeibbackend.application.usuarios.dto;
+
+import org.certificaciones.funproeibbackend.domain.model.enums.EstadoCivil;
+import org.certificaciones.funproeibbackend.domain.model.enums.Genero;
+import org.certificaciones.funproeibbackend.domain.model.enums.NivelEducativo;
+import jakarta.validation.constraints.*;
+import lombok.Data;
+import java.time.LocalDate;
+import java.util.List;
+
+@Data
+public class UsuarioRegistroRequest {
+
+    @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 80)
+    private String nombre;
+
+    @NotBlank(message = "El apellido paterno es obligatorio")
+    @Size(max = 80)
+    private String apellidoPaterno;
+
+    @Size(max = 80)
+    private String apellidoMaterno;
+
+    @NotBlank(message = "El correo es obligatorio")
+    @Email(message = "El correo no tiene un formato válido")
+    private String correo;
+
+    @NotBlank(message = "El CI es obligatorio")
+    @Size(max = 20)
+    @Pattern(regexp = "^[0-9]+$", message = "El CI debe contener solo números")
+    private String ci;
+
+    @Size(max = 10)
+    private String ciExtension;
+
+    // Perfil del postulante
+    @NotNull(message = "El género es obligatorio")
+    private Genero genero;
+
+    @NotNull(message = "La fecha de nacimiento es obligatoria")
+    @Past(message = "La fecha de nacimiento debe ser una fecha pasada")
+    private LocalDate fechaNacimiento;
+
+    private String autoidentificacionEtnica;
+
+    @NotNull(message = "El nivel educativo es obligatorio")
+    private NivelEducativo nivelEducativo;
+
+    @NotNull(message = "La ciudad actual de residencia es obligatoria")
+    private Long idCiudad;
+
+    private String telefono;
+
+    @NotNull(message = "El estado civil es obligatorio")
+    private EstadoCivil estadoCivil;
+
+    @NotNull(message = "La ciudad de nacimiento es obligatoria")
+    private Long idCiudadNacimiento;
+
+    @Size(max = 100)
+    private String provinciaNacimiento;
+
+    @Size(max = 255)
+    private String direccionDomicilio;
+
+    // Exige al menos una si el nivel educativo es superior a secundaria (validado en el servicio, depende de otro campo).
+    private List<@NotBlank @Size(max = 150) String> carreras;
+}
