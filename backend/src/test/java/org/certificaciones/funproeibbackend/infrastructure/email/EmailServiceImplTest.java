@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.infrastructure.email;
 
+import org.mockito.ArgumentCaptor;
 import org.certificaciones.funproeibbackend.infrastructure.email.EmailServiceImpl;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -95,5 +97,19 @@ class EmailServiceImplTest {
         service.enviarRechazoIdentidad("ana@correo.com", "Ana");
 
         verify(mailSender).send(any(SimpleMailMessage.class));
+    }
+
+    @Test
+    @DisplayName("Resultado de postulación: el texto distingue aceptada de rechazada y nombra el programa")
+    void enviarDecision_textoSegunResultado() {
+        EmailServiceImpl service = new EmailServiceImpl(Optional.of(mailSender), true, "no-responder@funproeib.org", "http://localhost:4200");
+
+        service.enviarDecisionPostulacion("ana@correo.com", "Ana", "Diplomado EIB", true);
+        service.enviarDecisionPostulacion("ana@correo.com", "Ana", "Diplomado EIB", false);
+
+        ArgumentCaptor<SimpleMailMessage> correos = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender, times(2)).send(correos.capture());
+        assertThat(correos.getAllValues().get(0).getText()).contains("ACEPTADA", "Diplomado EIB", "/portal/mis-postulaciones");
+        assertThat(correos.getAllValues().get(1).getText()).contains("no fue aceptada").doesNotContain("ACEPTADA");
     }
 }

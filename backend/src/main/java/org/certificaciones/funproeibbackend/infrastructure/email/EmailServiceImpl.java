@@ -112,6 +112,26 @@ public class EmailServiceImpl implements EmailService {
         enviar(destinatario, asunto, cuerpo, "Correo de rechazo de identidad enviado a {}");
     }
 
+    @Override
+    public void enviarDecisionPostulacion(String destinatario, String nombre, String nombrePrograma, boolean aceptada) {
+        String asunto = "Resultado de tu postulación - FUNPROEIB ANDES";
+        String decision = aceptada
+                ? "¡Felicidades! Tu postulación fue ACEPTADA."
+                : "Tu postulación no fue aceptada en esta ocasión. Agradecemos tu interés y el tiempo que le dedicaste.";
+        String cuerpo = """
+                Hola %s,
+
+                Ya hay una decisión sobre tu postulación al programa "%s".
+
+                %s
+
+                Puedes verlo también en "Mis postulaciones", dentro del portal:
+                %s/portal/mis-postulaciones
+                """.formatted(nombre, nombrePrograma, decision, frontendUrl);
+
+        enviar(destinatario, asunto, cuerpo, "Correo de resultado de postulación enviado a {}");
+    }
+
     private void enviar(String destinatario, String asunto, String cuerpo, String logExito) {
         if (!mailEnabled || mailSender.isEmpty()) {
             log.info("[EMAIL SIMULADO - app.mail.enabled=false o SMTP no configurado] Para: {} | Asunto: {}\n{}",
