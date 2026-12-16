@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.application.postulaciones.service;
 
+import org.certificaciones.funproeibbackend.application.port.EmailService;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.HistorialEstadoResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.PostulacionRequest;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.PostulacionResponse;
@@ -46,6 +47,7 @@ public class PostulacionServiceImpl implements PostulacionService {
     private final HistorialEstadoPostulacionRepository historialRepository;
     private final TransicionPostulacionService transiciones;
     private final PostulacionCompletitudService completitudService;
+    private final EmailService emailService;
 
     @Value("${app.contacto.telefono}")
     private String telefonoContacto;
@@ -155,6 +157,11 @@ public class PostulacionServiceImpl implements PostulacionService {
         if (nuevoEstado == EstadoPostulacion.INCOMPLETA) {
             // Si ya tenía todo cargado vuelve sola a PENDIENTE, en vez de quedar INCOMPLETA para siempre.
             completitudService.revisar(id);
+        }
+        if (nuevoEstado.esDecisionFinal()) {
+            Usuario postulante = postulacion.getUsuario();
+            emailService.enviarDecisionPostulacion(postulante.getCorreo(), postulante.getNombre(),
+                    postulacion.getPrograma().getNombre(), nuevoEstado == EstadoPostulacion.ACEPTADA);
         }
         return mapToResponse(postulacion);
     }
