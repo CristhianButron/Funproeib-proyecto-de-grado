@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.integration;
 
+import org.certificaciones.funproeibbackend.domain.model.enums.RolUsuario;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.certificaciones.funproeibbackend.domain.model.Ciudad;
 import org.certificaciones.funproeibbackend.domain.model.Programa;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -253,5 +255,23 @@ class PostulacionAprovechamientoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].estadoAprovechamiento", is("REPROBADO")))
                 .andExpect(jsonPath("$[0].idPostulacion", is(idPostulacion.intValue())));
+    }
+
+    @Test
+    @DisplayName("El postulante ve la decisión, pero no su puntaje ni los criterios con que se califica")
+    void postulante_veDecision_peroNoPuntaje() throws Exception {
+        Long dueno = crearPostulante("integracion.resultado@gmail.com", "7002010");
+        Long idPrograma = crearProgramaAbierto("Taller resultado (integración)", LocalDate.now().plusDays(5), LocalDate.now().plusMonths(2));
+        Long idPostulacion = crearPostulacionAceptada(dueno, idPrograma);
+        String tokenDueno = "Bearer " + jwtService.generarToken(dueno, RolUsuario.POSTULANTE, Set.of(), Set.of());
+
+        String postulacion = mockMvc.perform(get("/api/postulaciones/{id}", idPostulacion).header("Authorization", tokenDueno))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado", is("ACEPTADA")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(postulacion).doesNotContainIgnoringCase("puntaje").doesNotContainIgnoringCase("criterio");
+        for (String ruta : List.of("/api/evaluaciones/postulacion/" + idPostulacion, "/api/criterios", "/api/criterios/activos")) {
+            mockMvc.perform(get(ruta).header("Authorization", tokenDueno)).andExpect(status().isForbidden());
+        }
     }
 }
