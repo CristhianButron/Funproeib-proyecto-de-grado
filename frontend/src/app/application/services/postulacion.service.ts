@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { PostulacionRequest, PostulacionResponse, EstadoPostulacion, EstadoAprovechamiento } from '../../domain/models/postulacion.model';
+import { CambioEstadoResponse, PostulacionRequest, PostulacionResponse, EstadoPostulacion, EstadoAprovechamiento } from '../../domain/models/postulacion.model';
 import { PostulacionRepository } from '../../domain/repositories/postulacion.repository';
 
 @Injectable({ providedIn: 'root' })
@@ -25,6 +25,10 @@ export class PostulacionService {
 
   listarPorEstado(estado: EstadoPostulacion): Observable<PostulacionResponse[]> {
     return this.repositorio.listarPorEstado(estado);
+  }
+
+  listarHistorial(id: number): Observable<CambioEstadoResponse[]> {
+    return this.repositorio.listarHistorial(id);
   }
 
   cambiarEstado(id: number, estado: EstadoPostulacion, motivo?: string): Observable<PostulacionResponse> {
