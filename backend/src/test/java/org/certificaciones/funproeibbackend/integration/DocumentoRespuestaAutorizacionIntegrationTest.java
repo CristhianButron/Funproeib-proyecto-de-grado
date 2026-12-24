@@ -28,6 +28,8 @@ import java.time.LocalDate;
 import java.util.Map;
 import java.util.Set;
 
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -205,5 +207,19 @@ class DocumentoRespuestaAutorizacionIntegrationTest {
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/respuestas/postulacion/{id}", idPostulacionA).header("Authorization", tokenAdmin))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("El historial de estados es interno: el administrador ve el recorrido y ni siquiera el dueño puede pedirlo")
+    void historial_soloParaElPersonal() throws Exception {
+        mockMvc.perform(get("/api/postulaciones/{id}/historial", idPostulacionA).header("Authorization", tokenAdmin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].estadoAnterior").value(nullValue()))
+                .andExpect(jsonPath("$[0].estadoNuevo").value("INCOMPLETA"))
+                .andExpect(jsonPath("$[0].nombreUsuario").value("Postulante A"))
+                .andExpect(jsonPath("$[0].motivo").value("Postulación creada"))
+                .andExpect(jsonPath("$[0].fecha").isNotEmpty());
+        mockMvc.perform(get("/api/postulaciones/{id}/historial", idPostulacionA).header("Authorization", tokenA))
+                .andExpect(status().isForbidden());
     }
 }
