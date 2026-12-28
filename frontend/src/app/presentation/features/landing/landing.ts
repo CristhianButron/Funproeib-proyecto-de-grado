@@ -211,7 +211,7 @@ export class LandingComponent implements OnInit, OnDestroy {
   caracteristicas = [
     { icono: 'verified', titulo: 'Postulación en línea', texto: 'Regístrate y postula a las convocatorias abiertas sin trámites en papel.' },
     { icono: 'fact_check', titulo: 'Verificación de requisitos', texto: 'Carga tus documentos y el sistema valida automáticamente los requisitos.' },
-    { icono: 'workspace_premium', titulo: 'Evaluación transparente', texto: 'Tu postulación es evaluada con criterios estandarizados y públicos.' },
+    { icono: 'workspace_premium', titulo: 'Evaluación transparente', texto: 'Tu postulación es evaluada por el equipo de la fundación con los mismos criterios para todos.' },
   ];
 
   slides = [
