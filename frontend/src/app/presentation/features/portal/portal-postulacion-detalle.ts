@@ -1,4 +1,4 @@
-import { Component, OnInit, Signal, signal } from '@angular/core';
+import { Component, OnInit, Signal, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PostulacionService } from '../../../application/services/postulacion.service';
@@ -11,10 +11,12 @@ import { DocumentoResponse, ReqDocumentoResponse, TipoDocumento } from '../../..
 import { PreguntaResponse, RespuestaResponse } from '../../../domain/models/pregunta.model';
 import { ToastService } from '../../shared/services/toast.service';
 import { badgePostulacion } from '../../shared/utils/estado-colores';
+import { errorDeRespuesta, preguntasQueAplican, respuestaLegible } from '../../../domain/rules/respuestas';
+import { CampoRespuestaComponent } from './campo-respuesta';
 
 @Component({
   selector: 'app-portal-postulacion-detalle',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, CampoRespuestaComponent],
   template: `
   <div class="max-w-3xl mx-auto">
     <nav class="text-xs text-on-surface-variant mb-4 flex items-center gap-1">
@@ -103,11 +105,11 @@ import { badgePostulacion } from '../../shared/utils/estado-colores';
             <div>
               <p class="text-sm font-semibold text-on-surface mb-3">Preguntas de postulación</p>
               <div class="space-y-3">
-                @for (q of preguntas(); track q.id) {
+                @for (q of preguntasVisibles(); track q.id) {
                   <div class="bg-surface-low rounded-lg p-3">
-                    <p class="text-sm font-semibold text-primary mb-2">{{ q.orden }}. {{ q.enunciado }}</p>
+                    <p class="text-sm font-semibold text-primary mb-2">{{ $index + 1 }}. {{ q.enunciado }}@if (!q.obligatoria) { <span class="font-normal text-xs text-on-surface-variant"> (opcional)</span> }</p>
                     @if (respuestas()[q.id] && !editando[q.id]) {
-                      <p class="text-sm whitespace-pre-line">{{ respuestas()[q.id].respuesta }}</p>
+                      <p class="text-sm whitespace-pre-line">{{ legible(respuestas()[q.id]) }}</p>
                       @if (esEditable()) {
                         <div class="flex justify-end gap-3 mt-2">
                           <button (click)="iniciarEdicion(q)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
@@ -119,9 +121,9 @@ import { badgePostulacion } from '../../shared/utils/estado-colores';
                         </div>
                       }
                     } @else if (esEditable()) {
-                      <textarea [(ngModel)]="borradores[q.id]" (ngModelChange)="erroresCampo['preg-' + q.id] = false"
-                        rows="3" class="campo w-full" [class.campo-invalido]="erroresCampo['preg-' + q.id]" placeholder="Escribe tu respuesta..."></textarea>
-                      @if (erroresCampo['preg-' + q.id]) { <p class="text-xs text-error mt-1">Campo requerido</p> }
+                      <app-campo-respuesta [pregunta]="q" [invalido]="!!erroresRespuesta[q.id]" [valor]="borradores[q.id] || ''"
+                        (valorChange)="borradores[q.id] = $event; erroresRespuesta[q.id] = null" />
+                      @if (erroresRespuesta[q.id]; as e) { <p class="text-xs text-error mt-1" role="alert">{{ e }}</p> }
                       <div class="flex justify-end gap-3 mt-2">
                         @if (respuestas()[q.id]) {
                           <button (click)="cancelarEdicion(q)" class="px-3 py-1.5 rounded-lg text-on-surface-variant hover:bg-surface-high text-xs font-semibold">Cancelar</button>
@@ -129,7 +131,7 @@ import { badgePostulacion } from '../../shared/utils/estado-colores';
                         <button (click)="responder(q)" class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-dark transition-colors">Guardar respuesta</button>
                       </div>
                     } @else {
-                      <p class="text-sm whitespace-pre-line">{{ respuestas()[q.id]?.respuesta || '(sin respuesta)' }}</p>
+                      <p class="text-sm">(sin respuesta)</p>
                     }
                   </div>
                 }
@@ -186,6 +188,11 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   archivos: Record<number, File> = {};
   subiendo: Record<number, boolean> = {};
   erroresCampo: Record<string, boolean> = {};
+  erroresRespuesta: Record<number, string | null> = {};
+
+  // Las condicionales aparecen al guardar la respuesta de la que dependen.
+  preguntasVisibles = computed(() => preguntasQueAplican(this.preguntas(),
+    Object.fromEntries(Object.entries(this.respuestas()).map(([id, r]) => [id, r.respuesta]))));
 
   private idPostulacion!: number;
 
@@ -348,10 +355,12 @@ export class PortalPostulacionDetalleComponent implements OnInit {
 
   responder(q: PreguntaResponse): void {
     const texto = this.borradores[q.id];
-    if (!texto || !texto.trim()) { this.erroresCampo['preg-' + q.id] = true; return; }
+    const error = errorDeRespuesta(q, texto);
+    if (error) { this.erroresRespuesta[q.id] = error; return; }
     this.respuestaService.guardar({ idPostulacion: this.idPostulacion, idPregunta: q.id, respuesta: texto }).subscribe({
       next: (r) => {
         this.respuestas.update(m => ({ ...m, [q.id]: r }));
+        this.recargarRespuestas();
         this.editando[q.id] = false;
         this.refrescarEstado();
         this.notificar('Respuesta guardada', false);
@@ -375,11 +384,22 @@ export class PortalPostulacionDetalleComponent implements OnInit {
       next: () => {
         this.respuestas.update(m => { const copia = { ...m }; delete copia[q.id]; return copia; });
         this.borradores[q.id] = '';
+        this.recargarRespuestas();
         this.refrescarEstado();
         this.notificar('Respuesta eliminada', false);
       },
       error: (err) => this.notificar(err.mensaje || 'No se pudo eliminar la respuesta', true),
     });
+  }
+
+  // El servidor decide qué respuestas siguen aplicando: una condicional puede dejar de contar o volver a hacerlo.
+  private recargarRespuestas(): void {
+    this.respuestaService.listarPorPostulacion(this.idPostulacion).subscribe(rs =>
+      this.respuestas.set(Object.fromEntries(rs.map(r => [r.idPregunta, r]))));
+  }
+
+  legible(r: RespuestaResponse): string {
+    return respuestaLegible(r.tipo, r.respuesta);
   }
 
   private refrescarEstado(): void {
