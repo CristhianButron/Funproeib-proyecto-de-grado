@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.presentation.exception;
 
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
@@ -47,6 +48,12 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
                 .collect(Collectors.joining(", "));
         return buildResponse(HttpStatus.BAD_REQUEST, errores);
+    }
+
+    // JSON mal formado o con un valor que no existe (p. ej. un tipo de respuesta inventado): es error de quien envía, no del servidor.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleNotReadable(HttpMessageNotReadableException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Los datos enviados no tienen el formato esperado");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -58,12 +59,12 @@ public class PostulacionCompletitudServiceImpl implements PostulacionCompletitud
         boolean docsCompletos = obligatorios.stream().allMatch(req ->
                 cargados.stream().anyMatch(doc -> doc.getReqDocumento().getId().equals(req.getId())));
 
-        // 2) Todas las preguntas deben tener respuesta no vacía
+        // 2) Las preguntas obligatorias que le corresponden según sus respuestas deben estar respondidas
         List<PreguntaPostulacion> preguntas = preguntaRepository.findByProgramaIdOrderByOrdenAsc(idPrograma);
-        List<RespuestaPostulacion> respuestas = respuestaRepository.findByPostulacionId(idPostulacion);
-        boolean preguntasRespondidas = preguntas.stream().allMatch(p ->
-                respuestas.stream().anyMatch(r -> r.getPregunta().getId().equals(p.getId())
-                        && r.getRespuesta() != null && !r.getRespuesta().isBlank()));
+        Map<Long, String> respuestas = RespuestaPostulacion.porPregunta(respuestaRepository.findByPostulacionId(idPostulacion));
+        boolean preguntasRespondidas = preguntas.stream()
+                .filter(p -> p.getObligatoria() && p.aplica(respuestas))
+                .allMatch(p -> respuestas.containsKey(p.getId()));
 
         if (docsCompletos && preguntasRespondidas) {
             if (postulacion.getEstado() != EstadoPostulacion.PENDIENTE) {

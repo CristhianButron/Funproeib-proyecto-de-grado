@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.application.postulaciones.service;
 
+import org.certificaciones.funproeibbackend.domain.model.enums.TipoRespuesta;
 import org.certificaciones.funproeibbackend.domain.repository.HistorialEstadoPostulacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -102,5 +103,41 @@ class PostulacionCompletitudServiceImplTest {
         service.revisar(5L);
 
         verify(postulacionRepository, never()).save(any(Postulacion.class));
+    }
+
+    private void conPreguntas(List<PreguntaPostulacion> preguntas, List<RespuestaPostulacion> respuestas) {
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(reqDocumentoRepository.findByProgramaId(2L)).thenReturn(List.of());
+        when(documentoRepository.findByPostulacionId(5L)).thenReturn(List.of());
+        when(preguntaRepository.findByProgramaIdOrderByOrdenAsc(2L)).thenReturn(preguntas);
+        when(respuestaRepository.findByPostulacionId(5L)).thenReturn(respuestas);
+    }
+
+    @Test
+    @DisplayName("Una pregunta opcional sin responder no impide completar")
+    void revisar_opcionalSinResponder_completa() {
+        pregunta.setObligatoria(false);
+        conPreguntas(List.of(pregunta), List.of());
+
+        service.revisar(5L);
+
+        assertThat(postulacion.getEstado()).isEqualTo(EstadoPostulacion.PENDIENTE);
+    }
+
+    @Test
+    @DisplayName("Una condicional obligatoria solo se exige si se cumple su condición")
+    void revisar_condicional_seExigeSoloSiAplica() {
+        PreguntaPostulacion tiene = PreguntaPostulacion.builder().id(29L).programa(programa).tipo(TipoRespuesta.BOOLEANO).build();
+        pregunta.setCondicion(tiene);
+        pregunta.setValorCondicion("SI");
+        RespuestaPostulacion resp = RespuestaPostulacion.builder().pregunta(tiene).respuesta("NO").build();
+        conPreguntas(List.of(tiene, pregunta), List.of(resp));
+
+        service.revisar(5L);
+        assertThat(postulacion.getEstado()).isEqualTo(EstadoPostulacion.PENDIENTE);
+
+        resp.setRespuesta("SI");
+        service.revisar(5L);
+        assertThat(postulacion.getEstado()).isEqualTo(EstadoPostulacion.INCOMPLETA);
     }
 }
