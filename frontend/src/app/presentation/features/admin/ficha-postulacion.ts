@@ -16,6 +16,7 @@ import { badgePostulacion, badgeAprovechamiento } from '../../shared/utils/estad
 import { descargarBlob } from '../../shared/utils/descargar-archivo';
 import { programaFinalizo } from '../../../domain/rules/fechas';
 import { FormsModule } from '@angular/forms';
+import { HistorialEstadosComponent } from './historial-estados';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
@@ -24,7 +25,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 // Ficha de postulación (página propia); una vez ACEPTADA, "Beneficiarios" apunta a FichaBeneficiarioComponent en vez de acá.
 @Component({
   selector: 'app-ficha-postulacion',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, HistorialEstadosComponent],
   template: `
   <div class="max-w-4xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
@@ -147,6 +148,16 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
             </section>
           }
 
+          <!-- Historial: mismos permisos que exige el servidor -->
+          @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('EVALUACIONES_VER')) {
+            <section class="border-t border-outline-variant pt-6">
+              <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-4 flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">history</span> Historial de estados
+              </h2>
+              <app-historial-estados [idPostulacion]="postulacion()!.id" [estadoActual]="postulacion()!.estado" />
+            </section>
+          }
+
           <!-- Estado final (aprovechamiento): solo una vez aceptado -->
           @if (postulacion()!.estado === 'ACEPTADA' && auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
             <section class="border-t border-outline-variant pt-6">
@@ -247,6 +258,8 @@ export class FichaPostulacionComponent implements OnInit {
       next: () => {
         this.documentos.update(l => l.filter(x => x.id !== d.id));
         this.notificar('Documento eliminado', false);
+        // Quitar un documento obligatorio puede devolver la postulación a INCOMPLETA.
+        this.postulacionService.obtenerPorId(d.idPostulacion).subscribe(po => this.postulacion.set(po));
       },
       error: (err) => this.notificar(err.mensaje || 'No se pudo eliminar el documento', true),
     });
