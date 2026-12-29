@@ -37,7 +37,7 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
       <div class="min-w-0">
         <h1 class="text-2xl font-extrabold text-on-surface truncate">{{ auth.usuario()?.nombreCompleto }}</h1>
         <p class="text-on-surface-variant text-sm truncate">{{ auth.usuario()?.correo }}</p>
-        <span class="inline-block mt-1.5 px-3 py-1 rounded-full text-xs font-bold bg-primary-fixed text-primary">{{ rolLabel() }}</span>
+        <span class="inline-block mt-1.5 px-3 py-1 etiqueta bg-primary-fixed text-primary">{{ rolLabel() }}</span>
       </div>
     </div>
 
@@ -67,15 +67,15 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
           <div class="grid sm:grid-cols-3 gap-4 mb-4">
             <div>
               <label class="block text-sm font-semibold mb-1">Nombre(s) *</label>
-              <input formControlName="nombre" class="campo uppercase" />
+              <input formControlName="nombre" class="campo" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido paterno *</label>
-              <input formControlName="apellidoPaterno" class="campo uppercase" />
+              <input formControlName="apellidoPaterno" class="campo" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido materno</label>
-              <input formControlName="apellidoMaterno" class="campo uppercase" />
+              <input formControlName="apellidoMaterno" class="campo" />
             </div>
           </div>
           <div class="grid sm:grid-cols-2 gap-4">
@@ -135,7 +135,7 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
                 @for (op of opcionesEtnia; track op) { <option [value]="op">{{ op === 'OTRA' ? 'Otra' : op === 'NINGUNA' ? 'Ninguna / Prefiero no indicar' : op }}</option> }
               </select>
               @if (etniaSeleccion.value === 'OTRA') {
-                <input [formControl]="etniaOtroTexto" class="campo mt-2 uppercase" placeholder="Especifica tu autoidentificación étnica" />
+                <input [formControl]="etniaOtroTexto" class="campo mt-2" placeholder="Especifica tu autoidentificación étnica" />
               }
             </div>
             <div>
@@ -165,7 +165,7 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
                 </button>
               </div>
               @if (carreraSeleccionEsOtra()) {
-                <input [(ngModel)]="carreraOtroTexto" [ngModelOptions]="{standalone: true}" class="campo mt-2 uppercase" placeholder="Especifica la carrera o profesión" />
+                <input [(ngModel)]="carreraOtroTexto" [ngModelOptions]="{standalone: true}" class="campo mt-2" placeholder="Especifica la carrera o profesión" />
               }
               @if (carreras().length > 0) {
                 <ul class="mt-2 space-y-1">
@@ -186,7 +186,7 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
         }
 
         @if (pestanaActiva() === 'ubicacion') {
-          <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-wide mb-3">Lugar de nacimiento</h3>
+          <h3 class="text-xs font-bold text-on-surface-variant mb-3">Lugar de nacimiento</h3>
           <div class="grid sm:grid-cols-2 gap-4 mb-5">
             <div>
               <label class="block text-sm font-semibold mb-1">País de nacimiento *</label>
@@ -202,11 +202,11 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
             </div>
             <div class="sm:col-span-2">
               <label class="block text-sm font-semibold mb-1">Provincia de nacimiento</label>
-              <input formControlName="provinciaNacimiento" class="campo uppercase" />
+              <input formControlName="provinciaNacimiento" class="campo" />
             </div>
           </div>
 
-          <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-wide mb-3">Residencia actual</h3>
+          <h3 class="text-xs font-bold text-on-surface-variant mb-3">Residencia actual</h3>
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-semibold mb-1">País de residencia actual *</label>
@@ -222,7 +222,7 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
             </div>
             <div class="sm:col-span-2">
               <label class="block text-sm font-semibold mb-1">Dirección de domicilio</label>
-              <input formControlName="direccionDomicilio" class="campo uppercase" />
+              <input formControlName="direccionDomicilio" class="campo" />
             </div>
           </div>
         }
@@ -240,7 +240,7 @@ type Pestana = 'personal' | 'perfil' | 'ubicacion' | 'seguridad';
 
     @if (pestanaActiva() === 'seguridad') {
       <form [formGroup]="formPassword" (ngSubmit)="cambiarPassword()" class="bg-white rounded-2xl border border-outline-variant shadow-card p-8 space-y-4">
-        <h2 class="text-sm font-bold text-primary uppercase tracking-wide border-b border-outline-variant pb-2 mb-4">Cambiar contraseña</h2>
+        <h2 class="text-lg font-semibold text-on-surface border-b border-outline-variant pb-2 mb-4">Cambiar contraseña</h2>
 
         @if (mensajePassword()) {
           <div class="p-3 rounded-lg text-sm font-semibold flex items-center gap-2" [class]="mensajePasswordError() ? 'bg-error-container text-on-error-container' : 'bg-secondary-light text-on-secondary-container'">

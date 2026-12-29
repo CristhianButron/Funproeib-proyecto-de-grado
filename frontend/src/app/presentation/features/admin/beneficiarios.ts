@@ -10,8 +10,9 @@ import { SelectBuscableComponent } from '../../shared/components/select-buscable
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { PostulacionResponse, EstadoAprovechamiento } from '../../../domain/models/postulacion.model';
 import { ResumenAvance } from '../../../domain/models/seguimiento.model';
-import { badgeAprovechamiento, colorBordeAprovechamiento, colorTextoAprovechamiento } from '../../shared/utils/estado-colores';
+import { badgeAprovechamiento, colorTextoAprovechamiento } from '../../shared/utils/estado-colores';
 import { programaFinalizo } from '../../../domain/rules/fechas';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
@@ -20,11 +21,11 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 // A diferencia de "Postulantes" (trámite) y "Reportes" (solo lectura), acá se registra el estado final de cada beneficiario.
 @Component({
   selector: 'app-beneficiarios',
-  imports: [FormsModule, RouterLink, SelectBuscableComponent],
+  imports: [FechaPipe, LegiblePipe, FormsModule, RouterLink, SelectBuscableComponent],
   template: `
   <div>
     <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Beneficiarios</h1>
+      <h1 class="text-3xl font-extrabold text-tinta">Beneficiarios</h1>
       <p class="text-on-surface-variant">Registra el estado final de los postulantes aceptados en cada programa.</p>
     </div>
 
@@ -45,33 +46,33 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
     @if (!programaSel) {
       @if (programasFinalizados().length > 0) {
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-primary">
-            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Programas finalizados</p>
+          <div class="bg-white p-4 rounded-xl border border-outline-variant">
+            <p class="text-[11px] text-on-surface-variant font-bold">Programas finalizados</p>
             <p class="text-2xl font-extrabold text-primary">{{ programasFinalizados().length }}</p>
           </div>
-          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-secondary">
-            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Total de beneficiarios</p>
+          <div class="bg-white p-4 rounded-xl border border-outline-variant">
+            <p class="text-[11px] text-on-surface-variant font-bold">Total de beneficiarios</p>
             <p class="text-2xl font-extrabold text-secondary">{{ totalBeneficiariosGlobal() }}</p>
           </div>
         </div>
 
-        <p class="text-sm font-bold text-on-surface-variant uppercase tracking-wide mb-3">Elige una convocatoria</p>
+        <p class="text-sm font-bold text-on-surface-variant mb-3">Elige una convocatoria</p>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           @for (p of programasFinalizados(); track p.id) {
             <button type="button" (click)="onProgramaChange(p.id)"
               class="text-left bg-white rounded-xl shadow-card hover:shadow-card-hover transition-shadow border border-outline-variant p-5">
               <div class="flex items-center justify-between mb-2">
-                <span class="inline-flex items-center gap-1 text-xs font-bold uppercase text-on-surface-variant">
-                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+                <span class="inline-flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo | legible }}
                 </span>
-                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-secondary-light text-on-secondary-container">
+                <span class="px-2.5 py-1 etiqueta bg-secondary-light text-on-secondary-container">
                   {{ p.totalBeneficiarios }} beneficiario{{ p.totalBeneficiarios === 1 ? '' : 's' }}
                 </span>
               </div>
               <h3 class="font-bold text-on-surface leading-tight">{{ p.nombre }}</h3>
               @if (p.edicion) { <p class="text-xs text-on-surface-variant mt-0.5">Edición {{ p.edicion }}</p> }
               <p class="text-xs text-on-surface-variant mt-2 flex items-center gap-1">
-                <span class="material-symbols-outlined text-[14px]">event</span> Finalizó el {{ p.fechaFin }}
+                <span class="material-symbols-outlined text-[14px]">event</span> Finalizó el {{ p.fechaFin | fecha }}
               </p>
             </button>
           }
@@ -86,8 +87,8 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
     } @else {
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         @for (e of resumenEstados(); track e.estado) {
-          <div class="bg-white p-4 rounded-xl shadow-card border-l-4" [class]="colorBorde(e.estado)">
-            <p class="text-[11px] text-on-surface-variant uppercase font-bold">{{ LABEL_APROVECHAMIENTO[e.estado] }}</p>
+          <div class="bg-white p-4 rounded-xl border border-outline-variant">
+            <p class="text-[11px] text-on-surface-variant font-bold">{{ LABEL_APROVECHAMIENTO[e.estado] }}</p>
             <p class="text-2xl font-extrabold" [class]="colorTexto(e.estado)">{{ e.cantidad }}</p>
           </div>
         }
@@ -103,18 +104,18 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <table class="w-full text-left">
             <thead class="bg-surface-low">
               <tr>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Beneficiario</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Fecha de postulación</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Avance</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Estado final</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase text-right">Acciones</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Beneficiario</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Fecha de postulación</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Avance</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Estado final</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant text-right">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-outline-variant">
               @for (b of beneficiariosFiltrados(); track b.id) {
                 <tr class="hover:bg-surface-low transition-colors">
                   <td class="px-6 py-4 font-semibold text-primary">{{ b.nombrePostulante }}</td>
-                  <td class="px-6 py-4 text-sm">{{ b.fechaPostulacion }}</td>
+                  <td class="px-6 py-4 text-sm">{{ b.fechaPostulacion | fecha }}</td>
                   <td class="px-6 py-4 text-sm">
                     @if (avances().get(b.id); as a) {
                       <p class="font-bold">{{ a.porcentaje === null ? 'Sin módulos' : a.porcentaje + ' %' }}</p>
@@ -271,7 +272,6 @@ export class BeneficiariosComponent implements OnInit {
   }
 
   badge = badgeAprovechamiento;
-  colorBorde = colorBordeAprovechamiento;
   colorTexto = colorTextoAprovechamiento;
 
   iconoTipo(tipo: string): string {

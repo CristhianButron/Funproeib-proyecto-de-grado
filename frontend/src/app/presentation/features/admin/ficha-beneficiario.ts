@@ -17,6 +17,7 @@ import { descargarBlob } from '../../shared/utils/descargar-archivo';
 import { SeguimientoModulosComponent } from './seguimiento-modulos';
 import { TrayectoriaComponent } from './trayectoria';
 import { programaFinalizo } from '../../../domain/rules/fechas';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
@@ -25,7 +26,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 // Ficha de beneficiario (postulación ya ACEPTADA): página separada, no tiene sentido mostrar "cambiar estado de la postulación".
 @Component({
   selector: 'app-ficha-beneficiario',
-  imports: [RouterLink, SeguimientoModulosComponent, TrayectoriaComponent],
+  imports: [FechaPipe, LegiblePipe, RouterLink, SeguimientoModulosComponent, TrayectoriaComponent],
   template: `
   <div class="max-w-4xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
@@ -50,32 +51,32 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         <div class="bg-secondary text-white px-6 py-5 flex items-center justify-between flex-wrap gap-3">
           <div class="min-w-0">
             <h1 class="font-bold text-xl flex items-center gap-2 truncate"><span class="material-symbols-outlined">verified</span> {{ perfil()?.nombreCompleto }}</h1>
-            <p class="text-secondary-light text-sm mt-1">{{ postulacion()!.nombrePrograma }} · Postulado el {{ postulacion()!.fechaPostulacion }}</p>
+            <p class="text-secondary-light text-sm mt-1">{{ postulacion()!.nombrePrograma }} · Postulado el {{ postulacion()!.fechaPostulacion | fecha }}</p>
           </div>
-          <span class="px-3 py-1 rounded-full text-xs font-bold bg-white/20 shrink-0">BENEFICIARIO</span>
+          <span class="px-3 py-1 etiqueta bg-white/20 shrink-0">BENEFICIARIO</span>
         </div>
 
         <div class="p-6 space-y-8">
           <!-- Datos personales -->
           @if (perfil(); as u) {
             <section>
-              <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-4">Datos personales</h2>
+              <h2 class="text-lg font-semibold text-on-surface mb-4">Datos personales</h2>
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                <div><p class="text-xs text-on-surface-variant uppercase">Nombre</p><p class="font-semibold">{{ u.nombreCompleto }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">CI</p><p class="font-semibold">{{ u.ci }}{{ u.ciExtension ? ' ' + u.ciExtension : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Correo</p><p class="font-semibold">{{ u.correo }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Edad</p><p class="font-semibold">{{ u.edad }} años</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Género</p><p class="font-semibold">{{ u.genero }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Nivel educativo</p><p class="font-semibold">{{ u.nivelEducativo }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Autoidentificación</p><p class="font-semibold">{{ u.autoidentificacionEtnica || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Estado civil</p><p class="font-semibold">{{ u.estadoCivil || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Lugar de nacimiento</p><p class="font-semibold">{{ u.ciudadNacimiento }}{{ u.paisNacimiento ? ', ' + u.paisNacimiento : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Provincia de nacimiento</p><p class="font-semibold">{{ u.provinciaNacimiento || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Ciudad actual de residencia</p><p class="font-semibold">{{ u.ciudad }}{{ u.pais ? ', ' + u.pais : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Dirección de domicilio</p><p class="font-semibold">{{ u.direccionDomicilio || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Nombre</p><p class="font-semibold">{{ u.nombreCompleto }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">CI</p><p class="font-semibold">{{ u.ci }}{{ u.ciExtension ? ' ' + u.ciExtension : '' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Correo</p><p class="font-semibold">{{ u.correo }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Edad</p><p class="font-semibold">{{ u.edad }} años</p></div>
+                <div><p class="text-xs text-on-surface-variant">Género</p><p class="font-semibold">{{ u.genero | legible }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Nivel educativo</p><p class="font-semibold">{{ u.nivelEducativo | legible }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Autoidentificación</p><p class="font-semibold">{{ u.autoidentificacionEtnica || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Estado civil</p><p class="font-semibold">{{ (u.estadoCivil | legible) || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Lugar de nacimiento</p><p class="font-semibold">{{ u.ciudadNacimiento }}{{ u.paisNacimiento ? ', ' + u.paisNacimiento : '' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Provincia de nacimiento</p><p class="font-semibold">{{ u.provinciaNacimiento || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Ciudad actual de residencia</p><p class="font-semibold">{{ u.ciudad }}{{ u.pais ? ', ' + u.pais : '' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Dirección de domicilio</p><p class="font-semibold">{{ u.direccionDomicilio || '—' }}</p></div>
                 @if (u.carreras && u.carreras.length > 0) {
                   <div class="sm:col-span-2 lg:col-span-3">
-                    <p class="text-xs text-on-surface-variant uppercase">Carrera o profesión</p>
+                    <p class="text-xs text-on-surface-variant">Carrera o profesión</p>
                     <p class="font-semibold">{{ u.carreras.join(', ') }}</p>
                   </div>
                 }
@@ -84,18 +85,18 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           }
 
           <section class="border-t border-outline-variant pt-6">
-            <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-4">Avance por módulo</h2>
+            <h2 class="text-lg font-semibold text-on-surface mb-4">Avance por módulo</h2>
             <app-seguimiento-modulos [idPostulacion]="postulacion()!.id" [puedeEditar]="auth.tienePermiso('BENEFICIARIOS_EDITAR')" (registrado)="historial.cargar()" />
           </section>
 
           <section class="border-t border-outline-variant pt-6">
-            <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-4">Historial de programas</h2>
+            <h2 class="text-lg font-semibold text-on-surface mb-4">Historial de programas</h2>
             <app-trayectoria #historial [idUsuario]="postulacion()!.idUsuario" [idPostulacion]="postulacion()!.id" />
           </section>
 
           <!-- Documentos -->
           <section class="border-t border-outline-variant pt-6">
-            <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-4 flex items-center gap-2">
+            <h2 class="text-lg font-semibold text-on-surface mb-4 flex items-center gap-2">
               <span class="material-symbols-outlined text-[18px]">folder</span> Documentos
             </h2>
             <div class="space-y-2">
@@ -103,7 +104,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                 <div class="flex items-center justify-between bg-surface-low rounded-lg px-4 py-3">
                   <div>
                     <p class="font-semibold text-sm">{{ d.nombreReqDocumento }}</p>
-                    <p class="text-xs text-on-surface-variant">{{ d.tipo === 'ENLACE' ? 'Enlace' : 'Archivo' }} · {{ d.fechaCarga }}</p>
+                    <p class="text-xs text-on-surface-variant">{{ d.tipo === 'ENLACE' ? 'Enlace' : 'Archivo' }} · {{ d.fechaCarga | fecha }}</p>
                   </div>
                   <div class="flex items-center gap-2">
                     <button type="button" (click)="verDocumento(d)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
@@ -136,7 +137,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <!-- Estado final (aprovechamiento) -->
           @if (auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
             <section class="border-t border-outline-variant pt-6">
-              <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-2">Estado final (aprovechamiento)</h2>
+              <h2 class="text-lg font-semibold text-on-surface mb-2">Estado final (aprovechamiento)</h2>
               <p class="text-xs text-on-surface-variant mb-4">
                 Abandono se puede marcar en cualquier momento. Aprobado/Reprobado solo una vez que el programa finalice{{ programaYaFinalizo() ? '' : programaSel() ? ' (finaliza el ' + programaSel()!.fechaFin + ')' : '' }}.
               </p>

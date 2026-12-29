@@ -10,6 +10,7 @@ import { Genero, NivelEducativo } from '../../../domain/models/usuario.model';
 import { EstadoAprovechamiento } from '../../../domain/models/postulacion.model';
 import { CiudadResponse, PaisResponse } from '../../../domain/models/ubicacion.model';
 import { hoy, programaFinalizo } from '../../../domain/rules/fechas';
+import { FechaPipe } from '../../shared/pipes/texto.pipes';
 
 const TERRACOTA_OSCURO = 'FF9A4A2E';
 const BLANCO = 'FFFFFFFF';
@@ -71,11 +72,11 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 
 @Component({
   selector: 'app-reportes',
-  imports: [FormsModule],
+  imports: [FechaPipe, FormsModule],
   template: `
   <div>
     <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Reportes de beneficiarios</h1>
+      <h1 class="text-3xl font-extrabold text-tinta">Reportes de beneficiarios</h1>
       <p class="text-on-surface-variant">
         Personas que completaron talleres y diplomados ya finalizados, de todo el histórico. No incluye postulaciones en trámite.
         Es un reporte de solo lectura; para registrar el estado final de un beneficiario ve a <strong>Beneficiarios</strong>.
@@ -86,7 +87,7 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
     <div class="bg-white rounded-xl shadow-card border border-outline-variant p-5 mb-6 space-y-5">
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div>
-          <label class="etiqueta">Género</label>
+          <label class="rotulo">Género</label>
           <select class="campo" [ngModel]="filtro().genero ?? ''" (ngModelChange)="actualizar('genero', $event || null)">
             <option value="">Todos</option>
             @for (g of generos; track g) { <option [value]="g">{{ LABEL_GENERO[g] }}</option> }
@@ -94,7 +95,7 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         </div>
 
         <div>
-          <label class="etiqueta">Tipo de programa</label>
+          <label class="rotulo">Tipo de programa</label>
           <select class="campo" [ngModel]="filtro().tipoPrograma ?? ''" (ngModelChange)="setTipoPrograma($event || null)">
             <option value="">Todos</option>
             @for (t of tipos; track t) { <option [value]="t">{{ LABEL_TIPO[t] }}</option> }
@@ -102,7 +103,7 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         </div>
 
         <div>
-          <label class="etiqueta">Programa específico</label>
+          <label class="rotulo">Programa específico</label>
           <select class="campo" [ngModel]="filtro().idPrograma ?? ''" (ngModelChange)="actualizar('idPrograma', $event ? +$event : null)">
             <option value="">Todos</option>
             @for (p of programasFiltrados(); track p.id) { <option [value]="p.id">{{ p.nombre }} @if (p.edicion) { ({{ p.edicion }}) }</option> }
@@ -110,7 +111,7 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         </div>
 
         <div>
-          <label class="etiqueta">Nivel educativo</label>
+          <label class="rotulo">Nivel educativo</label>
           <select class="campo" [ngModel]="filtro().nivelEducativo ?? ''" (ngModelChange)="actualizar('nivelEducativo', $event || null)">
             <option value="">Todos</option>
             @for (n of niveles; track n) { <option [value]="n">{{ LABEL_NIVEL[n] }}</option> }
@@ -118,7 +119,7 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         </div>
 
         <div>
-          <label class="etiqueta">País de origen</label>
+          <label class="rotulo">País de origen</label>
           <select class="campo" [ngModel]="filtro().idPais ?? ''" (ngModelChange)="setPais($event ? +$event : null)">
             <option value="">Todos</option>
             @for (p of paises(); track p.id) { <option [value]="p.id">{{ p.nombre }}</option> }
@@ -126,7 +127,7 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         </div>
 
         <div>
-          <label class="etiqueta">Ciudad</label>
+          <label class="rotulo">Ciudad</label>
           <select class="campo" [disabled]="!filtro().idPais" [ngModel]="filtro().idCiudad ?? ''" (ngModelChange)="actualizar('idCiudad', $event ? +$event : null)">
             <option value="">Todas</option>
             @for (c of ciudades(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
@@ -134,12 +135,12 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         </div>
 
         <div>
-          <label class="etiqueta">Programa finalizó desde</label>
+          <label class="rotulo">Programa finalizó desde</label>
           <input type="date" class="campo" [ngModel]="filtro().fechaDesde ?? ''" (ngModelChange)="actualizar('fechaDesde', $event || null)" />
         </div>
 
         <div>
-          <label class="etiqueta">Programa finalizó hasta</label>
+          <label class="rotulo">Programa finalizó hasta</label>
           <input type="date" class="campo" [ngModel]="filtro().fechaHasta ?? ''" (ngModelChange)="actualizar('fechaHasta', $event || null)" />
         </div>
       </div>
@@ -157,12 +158,12 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
     <!-- Resumen -->
     <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
       <div class="bg-white p-4 rounded-xl shadow-card border border-outline-variant">
-        <p class="text-xs text-on-surface-variant uppercase">Total beneficiarios</p>
+        <p class="text-xs text-on-surface-variant">Total beneficiarios</p>
         <p class="text-2xl font-extrabold text-primary-dark">{{ beneficiarios().length }}</p>
       </div>
       @for (g of generos; track g) {
         <div class="bg-white p-4 rounded-xl shadow-card border border-outline-variant">
-          <p class="text-xs text-on-surface-variant uppercase">{{ LABEL_GENERO[g] }}</p>
+          <p class="text-xs text-on-surface-variant">{{ LABEL_GENERO[g] }}</p>
           <p class="text-2xl font-extrabold text-primary-dark">{{ resumenGenero()[g] ?? 0 }}</p>
         </div>
       }
@@ -183,14 +184,14 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <table class="w-full text-left">
             <thead class="bg-surface-low">
               <tr>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Beneficiario</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Género</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Edad</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Nivel educativo</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Procedencia</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Programa</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Finalizó</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Estado final</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Beneficiario</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Género</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Edad</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Nivel educativo</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Procedencia</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Programa</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Finalizó</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Estado final</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-outline-variant">
@@ -208,9 +209,9 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                     <p class="font-medium">{{ b.nombrePrograma }}</p>
                     <p class="text-xs text-on-surface-variant">{{ LABEL_TIPO[b.tipoPrograma] }}{{ b.edicion ? ' · ' + b.edicion : '' }}</p>
                   </td>
-                  <td class="px-6 py-4 text-sm">{{ b.fechaFinPrograma }}</td>
+                  <td class="px-6 py-4 text-sm">{{ b.fechaFinPrograma | fecha }}</td>
                   <td class="px-6 py-4 text-sm">
-                    <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badgeAprovechamiento(b.estadoAprovechamiento)">
+                    <span class="px-3 py-1 etiqueta" [class]="badgeAprovechamiento(b.estadoAprovechamiento)">
                       {{ LABEL_APROVECHAMIENTO[b.estadoAprovechamiento] }}
                     </span>
                   </td>
@@ -228,7 +229,7 @@ const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   styles: [`
     .campo { width:100%; padding:.5rem .7rem; border:1px solid #c5c5d3; border-radius:.5rem; outline:none; font-size:.875rem; }
     .campo:focus { border-color:#1d4e74; box-shadow:0 0 0 2px rgba(29,78,116,.2); }
-    .etiqueta { display:block; font-size:.7rem; font-weight:700; text-transform:uppercase; color:#6b7280; margin-bottom:.3rem; }
+    .rotulo { display:block; font-size:.8rem; font-weight:600; color:#43454f; margin-bottom:.3rem; }
   `],
 })
 export class ReportesComponent implements OnInit {

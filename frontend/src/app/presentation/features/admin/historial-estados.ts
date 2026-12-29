@@ -25,10 +25,10 @@ import { badgePostulacion } from '../../shared/utils/estado-colores';
           <li class="bg-surface-low rounded-lg px-4 py-3">
             <div class="flex flex-wrap items-center gap-2">
               @if (c.estadoAnterior) {
-                <span class="px-2.5 py-1 rounded-full text-xs font-bold" [class]="badge(c.estadoAnterior)">{{ c.estadoAnterior }}</span>
+                <span class="px-2.5 py-1 etiqueta" [class]="badge(c.estadoAnterior)">{{ c.estadoAnterior }}</span>
                 <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-label="pasó a">arrow_forward</span>
               }
-              <span class="px-2.5 py-1 rounded-full text-xs font-bold" [class]="badge(c.estadoNuevo)">{{ c.estadoNuevo }}</span>
+              <span class="px-2.5 py-1 etiqueta" [class]="badge(c.estadoNuevo)">{{ c.estadoNuevo }}</span>
             </div>
             <p class="text-xs text-on-surface-variant mt-2">{{ c.fecha | date:'dd/MM/yyyy HH:mm' }} · {{ c.nombreUsuario || 'Sistema' }}</p>
             @if (c.motivo) { <p class="text-sm mt-1 break-words">{{ c.motivo }}</p> }
