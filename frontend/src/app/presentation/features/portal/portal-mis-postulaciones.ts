@@ -4,14 +4,15 @@ import { PostulacionService } from '../../../application/services/postulacion.se
 import { AuthService } from '../../../application/services/auth.service';
 import { PostulacionResponse } from '../../../domain/models/postulacion.model';
 import { badgePostulacion } from '../../shared/utils/estado-colores';
+import { FechaPipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-portal-mis-postulaciones',
-  imports: [RouterLink],
+  imports: [FechaPipe, RouterLink],
   template: `
   <div>
     <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Mis postulaciones</h1>
+      <h1 class="text-3xl font-extrabold text-tinta">Mis postulaciones</h1>
       <p class="text-on-surface-variant">Elige una postulación para completar sus documentos y preguntas.</p>
     </div>
 
@@ -29,9 +30,9 @@ import { badgePostulacion } from '../../shared/utils/estado-colores';
             class="bg-white rounded-xl shadow-card border border-outline-variant p-5 hover:border-primary hover:shadow-lg transition-all flex flex-col gap-3">
             <div class="flex items-start justify-between gap-2">
               <h3 class="font-bold text-primary leading-tight">{{ po.nombrePrograma }}</h3>
-              <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold" [class]="badge(po.estado)">{{ po.estado }}</span>
+              <span class="shrink-0 px-2.5 py-1 etiqueta" [class]="badge(po.estado)">{{ po.estado }}</span>
             </div>
-            <p class="text-xs text-on-surface-variant">Postulado el {{ po.fechaPostulacion }}</p>
+            <p class="text-xs text-on-surface-variant">Postulado el {{ po.fechaPostulacion | fecha }}</p>
             <div class="mt-auto pt-2 border-t border-outline-variant flex items-center justify-between text-sm font-semibold text-primary">
               Ver y completar
               <span class="material-symbols-outlined text-[18px]">arrow_forward</span>

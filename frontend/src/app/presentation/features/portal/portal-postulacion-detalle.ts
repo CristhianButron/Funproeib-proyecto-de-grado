@@ -1,6 +1,7 @@
 import { Component, OnInit, Signal, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { PostulacionService } from '../../../application/services/postulacion.service';
 import { DocumentoService } from '../../../application/services/documento.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
@@ -14,13 +15,15 @@ import { badgePostulacion } from '../../shared/utils/estado-colores';
 import { errorDeRespuesta, preguntasQueAplican, respuestaLegible } from '../../../domain/rules/respuestas';
 import { CampoRespuestaComponent } from './campo-respuesta';
 
+type PasoPostulacion = 'documentos' | 'preguntas' | 'revision';
+
 @Component({
   selector: 'app-portal-postulacion-detalle',
   imports: [FormsModule, RouterLink, CampoRespuestaComponent],
   template: `
   <div class="max-w-3xl mx-auto">
     <nav class="text-xs text-on-surface-variant mb-4 flex items-center gap-1">
-      <a routerLink="/portal/mis-postulaciones" class="hover:underline hover:text-primary transition-colors">Mis postulaciones</a>
+      <a routerLink="/portal/mis-postulaciones" class="shrink-0 hover:underline hover:text-primary transition-colors">Mis postulaciones</a>
       <span class="material-symbols-outlined text-[14px]">chevron_right</span>
       <span class="font-semibold text-on-surface truncate">{{ postulacion()?.nombrePrograma || '...' }}</span>
     </nav>
@@ -28,30 +31,41 @@ import { CampoRespuestaComponent } from './campo-respuesta';
     @if (cargando()) {
       <p class="text-on-surface-variant py-10 text-center">Cargando...</p>
     } @else if (postulacion(); as po) {
-      <div class="bg-white rounded-xl shadow-card border border-outline-variant overflow-hidden">
-        <div class="px-6 py-4 flex items-center justify-between border-b border-outline-variant">
-          <div>
-            <h1 class="font-bold text-primary text-lg">{{ po.nombrePrograma }}</h1>
-            <p class="text-xs text-on-surface-variant">Postulado el {{ po.fechaPostulacion }}</p>
-          </div>
-          <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badge(po.estado)">{{ po.estado }}</span>
-        </div>
+      <div class="flex items-baseline justify-between gap-3 flex-wrap">
+        <h1 class="text-3xl font-semibold text-tinta">{{ po.nombrePrograma }}</h1>
+        <span class="px-2 py-0.5 etiqueta" [class]="badge(po.estado)">{{ po.estado }}</span>
+      </div>
+      <p class="mt-1 mb-6 text-on-surface-variant">{{ queSigue() }}</p>
+
+      @if (errorCarga()) {
+        <p class="mb-6 p-4 rounded-lg bg-error-container text-on-error-container">No se pudo cargar toda tu postulación. Actualiza la página antes de continuar.</p>
+      }
+
+      <nav aria-label="Pasos de tu postulación" class="grid grid-cols-3 border border-outline-variant rounded-t-xl bg-white overflow-hidden divide-x divide-outline-variant">
+        @for (p of pasos(); track p.id; let i = $index) {
+          <button type="button" (click)="paso.set(p.id)" [attr.aria-current]="paso() === p.id ? 'step' : null"
+            class="min-w-0 px-3 sm:px-5 py-3 text-left transition-colors"
+            [class]="paso() === p.id ? 'shadow-[inset_0_-3px_0_#1d4e74]' : 'shadow-[inset_0_-1px_0_#d8dade] hover:bg-surface-low'">
+            <span class="flex items-center gap-1.5 text-sm sm:text-base font-semibold" [class.text-primary]="paso() === p.id">
+              @if (p.listo) { <span class="hidden sm:inline" aria-hidden="true"><span class="material-symbols-outlined text-[18px] text-secondary">check_circle</span></span> } @else { <span class="hidden sm:inline">{{ i + 1 }}.</span> }
+              {{ p.titulo }}
+            </span>
+            <span class="block text-sm text-on-surface-variant">{{ p.detalle }}</span>
+          </button>
+        }
+      </nav>
+      <div class="bg-white rounded-b-xl border border-t-0 border-outline-variant">
         <div class="p-6 space-y-6">
 
-          <!-- Documentos -->
+          @if (paso() === 'documentos') {
           <div>
-            <div class="flex items-center justify-between mb-3">
-              <p class="text-sm font-semibold text-on-surface">Documentos requeridos</p>
-              @if (requisitos().length > 0) {
-                <span class="text-xs text-on-surface-variant">{{ docsCargados() }}/{{ docsObligatorios() }} obligatorios</span>
-              }
-            </div>
+            <p class="mb-4 text-on-surface-variant">Sube cada archivo en el formato indicado. Puedes seguir otro día: lo que cargues queda guardado.</p>
             <div class="space-y-2">
               @for (req of requisitos(); track req.id) {
                 <div class="flex items-center justify-between gap-3 bg-surface-low rounded-lg px-4 py-3">
                   <div class="flex-1">
                     <p class="text-sm font-semibold">{{ req.nombreDocumento }}
-                      <span class="text-xs ml-1" [class]="req.obligatorio ? 'text-error' : 'text-on-surface-variant'">{{ req.obligatorio ? '(obligatorio)' : '(opcional)' }}</span>
+                      <span class="text-xs ml-1" [class]="req.obligatorio ? 'text-primary' : 'text-on-surface-variant'">{{ req.obligatorio ? '(obligatorio)' : '(opcional)' }}</span>
                     </p>
                     <p class="text-xs text-on-surface-variant">{{ req.descripcion }} · {{ labelTipo(req.tipoPermitido) }}</p>
                   </div>
@@ -96,14 +110,16 @@ import { CampoRespuestaComponent } from './campo-respuesta';
                     <span class="text-xs text-error font-semibold">No cargado</span>
                   }
                 </div>
-              } @empty { <p class="text-sm text-on-surface-variant">Este programa no definió requisitos.</p> }
+              } @empty { <p class="text-sm text-on-surface-variant">Este programa no pide documentos.</p> }
             </div>
           </div>
 
-          <!-- Preguntas -->
-          @if (preguntas().length > 0) {
+          }
+
+          @if (paso() === 'preguntas') {
             <div>
-              <p class="text-sm font-semibold text-on-surface mb-3">Preguntas de postulación</p>
+              <p class="mb-4 text-on-surface-variant">Guarda cada respuesta. Según lo que contestes pueden aparecer otras preguntas.</p>
+              @if (preguntas().length === 0) { <p class="text-on-surface-variant">Este programa no tiene preguntas.</p> }
               <div class="space-y-3">
                 @for (q of preguntasVisibles(); track q.id) {
                   <div class="bg-surface-low rounded-lg p-3">
@@ -139,7 +155,27 @@ import { CampoRespuestaComponent } from './campo-respuesta';
             </div>
           }
 
-          <!-- Estado / resultado -->
+          @if (paso() === 'revision') {
+            <ol class="flex flex-wrap gap-x-2 gap-y-1 text-on-surface-variant" aria-label="Recorrido de tu postulación">
+              @for (e of ETAPAS; track e; let i = $index; let ultima = $last) {
+                <li [attr.aria-current]="i === etapa() ? 'step' : null"><span [class]="i === etapa() ? 'font-semibold text-primary' : i < etapa() ? 'text-secondary' : ''">{{ e }}</span>{{ ultima ? '' : ' →' }}</li>
+              }
+            </ol>
+            @if (po.estado === 'INCOMPLETA' && !errorCarga()) {
+              @if (faltantes().length > 0) {
+                <div>
+                  <p class="font-semibold mb-2">Te falta:</p>
+                  <ul class="space-y-1.5">
+                    @for (f of faltantes(); track f.paso + f.nombre) {
+                      <li class="flex items-baseline justify-between gap-4 border-b border-outline-variant pb-1.5"><span>{{ f.nombre }}</span>
+                        <button type="button" (click)="paso.set(f.paso)" class="text-primary font-semibold hover:underline shrink-0" [attr.aria-label]="'Completar ' + f.nombre">Completar</button></li>
+                    }
+                  </ul>
+                </div>
+              } @else if (cargado()) {
+                <p>Ya no te falta nada por completar.</p>
+              }
+            }
           @if (po.estado === 'PENDIENTE') {
             <div class="p-3 rounded-lg bg-primary-fixed text-primary text-sm flex items-center gap-2">
               <span class="material-symbols-outlined text-[20px]">hourglass_top</span>
@@ -160,7 +196,13 @@ import { CampoRespuestaComponent } from './campo-respuesta';
               </p>
             </div>
           }
+          }
         </div>
+        @if (paso() !== 'revision') {
+          <div class="flex justify-end px-6 py-4 border-t border-outline-variant">
+            <button type="button" (click)="siguiente()" class="px-5 py-2.5 rounded-lg font-semibold bg-primary text-white hover:bg-primary-dark transition-colors">{{ paso() === 'documentos' ? 'Seguir con las preguntas' : 'Revisar mi postulación' }}</button>
+          </div>
+        }
       </div>
     }
   </div>
@@ -172,6 +214,10 @@ import { CampoRespuestaComponent } from './campo-respuesta';
   `],
 })
 export class PortalPostulacionDetalleComponent implements OnInit {
+  readonly ETAPAS = ['Completar', 'Evaluación', 'Decisión', 'Resultado'];
+  paso = signal<PasoPostulacion>('revision');
+  cargado = signal(false);
+  errorCarga = signal(false);
   postulacion = signal<PostulacionResponse | null>(null);
   cargando = signal(true);
   readonly mensaje: Signal<string | null>;
@@ -193,6 +239,36 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   // Las condicionales aparecen al guardar la respuesta de la que dependen.
   preguntasVisibles = computed(() => preguntasQueAplican(this.preguntas(),
     Object.fromEntries(Object.entries(this.respuestas()).map(([id, r]) => [id, r.respuesta]))));
+
+  /** Lo obligatorio que aún no entregó, con el paso donde se completa. */
+  faltantes = computed<{ nombre: string; paso: PasoPostulacion }[]>(() => [
+    ...this.requisitos().filter(r => r.obligatorio && !this.docDe(r.id)).map(r => ({ nombre: r.nombreDocumento, paso: 'documentos' as const })),
+    ...this.preguntasVisibles().filter(q => q.obligatoria && !this.respuestas()[q.id]).map(q => ({ nombre: q.enunciado, paso: 'preguntas' as const })),
+  ]);
+
+  pasos = computed<{ id: PasoPostulacion; titulo: string; detalle: string; listo: boolean }[]>(() => {
+    const faltan = (paso: PasoPostulacion) => this.faltantes().filter(f => f.paso === paso).length;
+    const detalle = (n: number) => !this.cargado() ? '' : n === 0 ? 'Completo' : n === 1 ? 'Falta 1' : `Faltan ${n}`;
+    return [
+      { id: 'documentos', titulo: 'Documentos', detalle: detalle(faltan('documentos')), listo: this.cargado() && faltan('documentos') === 0 },
+      { id: 'preguntas', titulo: 'Preguntas', detalle: detalle(faltan('preguntas')), listo: this.cargado() && faltan('preguntas') === 0 },
+      { id: 'revision', titulo: 'Revisión', detalle: this.decidida() ? 'Con resultado' : this.postulacion()?.estado === 'INCOMPLETA' ? 'Por completar' : 'Entregada', listo: this.etapa() > 0 },
+    ];
+  });
+
+  etapa = computed(() => {
+    const estado = this.postulacion()?.estado;
+    return estado === 'INCOMPLETA' ? 0 : estado === 'PENDIENTE' ? 1 : estado === 'EVALUADA' ? 2 : 3;
+  });
+
+  queSigue = computed(() => {
+    switch (this.postulacion()?.estado) {
+      case 'INCOMPLETA': return 'Completa los pasos. Cuando no falte nada, se entrega sola para evaluación.';
+      case 'PENDIENTE': return 'Entregada. Todavía puedes corregirla hasta que la evalúen.';
+      case 'EVALUADA': return 'Ya no se puede modificar.';
+      default: return 'Este proceso terminó.';
+    }
+  });
 
   private idPostulacion!: number;
 
@@ -227,14 +303,28 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   }
 
   private cargarDependencias(po: PostulacionResponse): void {
-    this.reqDocService.listarPorPrograma(po.idPrograma).subscribe(r => this.requisitos.set(r));
-    this.documentoService.listarPorPostulacion(po.id).subscribe(d => this.documentos.set(d));
-    this.preguntaService.listarPorPrograma(po.idPrograma).subscribe(q => this.preguntas.set(q));
-    this.respuestaService.listarPorPostulacion(po.id).subscribe(rs => {
-      const mapa: Record<number, RespuestaResponse> = {};
-      rs.forEach(r => { mapa[r.idPregunta] = r; this.borradores[r.idPregunta] = r.respuesta; });
-      this.respuestas.set(mapa);
+    forkJoin({
+      requisitos: this.reqDocService.listarPorPrograma(po.idPrograma),
+      documentos: this.documentoService.listarPorPostulacion(po.id),
+      preguntas: this.preguntaService.listarPorPrograma(po.idPrograma),
+      respuestas: this.respuestaService.listarPorPostulacion(po.id),
+    }).subscribe({
+      next: (d) => {
+        this.requisitos.set(d.requisitos);
+        this.documentos.set(d.documentos);
+        this.preguntas.set(d.preguntas);
+        d.respuestas.forEach(r => { this.borradores[r.idPregunta] = r.respuesta; });
+        this.respuestas.set(Object.fromEntries(d.respuestas.map(r => [r.idPregunta, r])));
+        this.cargado.set(true);
+        // Empieza donde quedó: en lo primero que falta.
+        if (po.estado === 'INCOMPLETA') this.paso.set(this.faltantes()[0]?.paso ?? 'revision');
+      },
+      error: () => this.errorCarga.set(true),
     });
+  }
+
+  siguiente(): void {
+    this.paso.set(this.paso() === 'documentos' ? 'preguntas' : 'revision');
   }
 
   decidida(): boolean {
@@ -249,13 +339,6 @@ export class PortalPostulacionDetalleComponent implements OnInit {
 
   docDe(idReq: number): DocumentoResponse | undefined {
     return this.documentos().find(d => d.idReqDocumento === idReq);
-  }
-
-  docsCargados(): number {
-    return this.requisitos().filter(r => r.obligatorio && this.docDe(r.id)).length;
-  }
-  docsObligatorios(): number {
-    return this.requisitos().filter(r => r.obligatorio).length;
   }
 
   subirEnlace(req: ReqDocumentoResponse): void {
