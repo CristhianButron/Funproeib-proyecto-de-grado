@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { ProgramaRequest, ProgramaResponse } from '../../domain/models/programa.model';
+import { NuevaEdicionRequest, ProgramaRequest, ProgramaResponse } from '../../domain/models/programa.model';
 import { UsuarioResponse } from '../../domain/models/usuario.model';
 import { ProgramaRepository } from '../../domain/repositories/programa.repository';
 
@@ -18,6 +18,10 @@ export class ProgramaService {
 
   crear(request: ProgramaRequest): Observable<ProgramaResponse> {
     return this.repositorio.crear(request);
+  }
+
+  crearNuevaEdicion(idOrigen: number, request: NuevaEdicionRequest): Observable<ProgramaResponse> {
+    return this.repositorio.crearNuevaEdicion(idOrigen, request);
   }
 
   actualizar(id: number, request: ProgramaRequest): Observable<ProgramaResponse> {

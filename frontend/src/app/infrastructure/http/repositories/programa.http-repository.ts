@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../api.service';
-import { ProgramaRequest, ProgramaResponse } from '../../../domain/models/programa.model';
+import { NuevaEdicionRequest, ProgramaRequest, ProgramaResponse } from '../../../domain/models/programa.model';
 import { UsuarioResponse } from '../../../domain/models/usuario.model';
 import { ProgramaRepository } from '../../../domain/repositories/programa.repository';
 
@@ -21,6 +21,10 @@ export class ProgramaHttpRepository extends ProgramaRepository {
 
   override crear(request: ProgramaRequest): Observable<ProgramaResponse> {
     return this.api.post<ProgramaResponse>('/programas', request);
+  }
+
+  override crearNuevaEdicion(idOrigen: number, request: NuevaEdicionRequest): Observable<ProgramaResponse> {
+    return this.api.post<ProgramaResponse>(`/programas/${idOrigen}/nueva-edicion`, request);
   }
 
   override actualizar(id: number, request: ProgramaRequest): Observable<ProgramaResponse> {
