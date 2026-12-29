@@ -52,6 +52,14 @@ describe('ProgramaFormComponent - pasos y datos del programa', () => {
     expect(component.seccionActiva()).toBe('datos');
   });
 
+  it('después de guardar toma los id de los módulos nuevos, para no duplicarlos al guardar otra vez', () => {
+    const component = crear('9').componentInstance;
+    component.form.modulos = [{ nombre: 'Uno' }];
+    programaService.actualizar.mockReturnValue(of({ ...programaDePrueba(), modulos: [{ id: 5, nombre: 'Uno' }] }));
+    component.guardarDatos();
+    expect(component.form.modulos).toEqual([{ id: 5, nombre: 'Uno' }]);
+  });
+
   it('con datos inválidos no guarda y muestra qué falta, aunque se guarde desde otra sección', () => {
     const fixture = crear('nuevo');
     fixture.componentInstance.irASeccion('descripcion');
