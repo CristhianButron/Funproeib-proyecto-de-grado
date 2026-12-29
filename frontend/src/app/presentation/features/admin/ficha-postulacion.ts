@@ -30,7 +30,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   <div class="max-w-4xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
       <nav class="flex items-center gap-1.5 text-sm min-w-0" aria-label="Ruta de navegación">
-        <a routerLink="../postulantes" class="font-semibold text-on-surface-variant hover:text-primary transition-colors">Postulantes</a>
+        <a routerLink="../../postulantes" class="font-semibold text-on-surface-variant hover:text-primary transition-colors">Postulantes</a>
         <span class="material-symbols-outlined text-[16px] text-on-surface-variant">chevron_right</span>
         <span class="font-semibold text-on-surface truncate">{{ perfil()?.nombreCompleto || 'Ficha' }}</span>
       </nav>
