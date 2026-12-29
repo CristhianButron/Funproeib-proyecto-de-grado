@@ -1,5 +1,7 @@
 package org.certificaciones.funproeibbackend.application.programas.service;
 
+import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
+import org.certificaciones.funproeibbackend.domain.repository.RespuestaPostulacionRepository;
 import org.certificaciones.funproeibbackend.application.postulaciones.usecase.PostulacionCompletitudService;
 import org.certificaciones.funproeibbackend.application.programas.dto.PreguntaRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.PreguntaResponse;
@@ -14,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -21,6 +24,7 @@ import java.util.List;
 public class PreguntaServiceImpl implements PreguntaService {
 
     private final PreguntaPostulacionRepository preguntaRepository;
+    private final RespuestaPostulacionRepository respuestaRepository;
     private final ProgramaRepository programaRepository;
     private final AccesoPrograma accesoPrograma;
     private final PostulacionCompletitudService completitudService;
@@ -36,7 +40,16 @@ public class PreguntaServiceImpl implements PreguntaService {
                 .programa(programa)
                 .enunciado(request.getEnunciado())
                 .orden(request.getOrden() != null ? request.getOrden() : 1)
+                .tipo(request.getTipo())
+                .obligatoria(request.getObligatoria())
+                .opciones(request.getOpciones() == null ? new ArrayList<>()
+                        : new ArrayList<>(request.getOpciones().stream().map(String::strip).toList()))
+                .minimo(vacioANull(request.getMinimo()))
+                .maximo(vacioANull(request.getMaximo()))
+                .condicion(request.getIdPreguntaCondicion() == null ? null : buscar(request.getIdPreguntaCondicion()))
+                .valorCondicion(request.getValorCondicion())
                 .build();
+        pregunta.validarConfiguracion();
 
         PreguntaPostulacion guardada = preguntaRepository.save(pregunta);
         completitudService.revisarPrograma(programa.getId());
@@ -54,11 +67,25 @@ public class PreguntaServiceImpl implements PreguntaService {
     @Override
     @Transactional
     public void eliminar(Long id) {
-        PreguntaPostulacion pregunta = preguntaRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Pregunta no encontrada con id: " + id));
+        PreguntaPostulacion pregunta = buscar(id);
         accesoPrograma.verificarAcceso(pregunta.getPrograma().getId());
+        if (respuestaRepository.existsByPreguntaId(id)) {
+            throw new BusinessException("No se puede eliminar: ya hay postulantes que respondieron esta pregunta");
+        }
+        if (preguntaRepository.existsByCondicionId(id)) {
+            throw new BusinessException("No se puede eliminar: otra pregunta depende de esta. Elimina primero la otra");
+        }
         preguntaRepository.delete(pregunta);
         completitudService.revisarPrograma(pregunta.getPrograma().getId());
+    }
+
+    private PreguntaPostulacion buscar(Long id) {
+        return preguntaRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Pregunta no encontrada con id: " + id));
+    }
+
+    private static String vacioANull(String valor) {
+        return valor == null || valor.isBlank() ? null : valor;
     }
 
     private PreguntaResponse mapToResponse(PreguntaPostulacion p) {
@@ -67,6 +94,13 @@ public class PreguntaServiceImpl implements PreguntaService {
                 .idPrograma(p.getPrograma().getId())
                 .enunciado(p.getEnunciado())
                 .orden(p.getOrden())
+                .tipo(p.getTipo())
+                .obligatoria(p.getObligatoria())
+                .opciones(List.copyOf(p.getOpciones()))
+                .minimo(p.getMinimo())
+                .maximo(p.getMaximo())
+                .idPreguntaCondicion(p.getCondicion() == null ? null : p.getCondicion().getId())
+                .valorCondicion(p.getValorCondicion())
                 .build();
     }
 }

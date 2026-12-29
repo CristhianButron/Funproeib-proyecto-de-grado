@@ -9,4 +9,6 @@ public interface RespuestaPostulacionRepository extends RepositorioBase<Respuest
     List<RespuestaPostulacion> findByPostulacionId(Long idPostulacion);
 
     Optional<RespuestaPostulacion> findByPostulacionIdAndPreguntaId(Long idPostulacion, Long idPregunta);
+
+    boolean existsByPreguntaId(Long idPregunta);
 }

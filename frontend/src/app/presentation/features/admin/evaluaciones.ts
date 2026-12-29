@@ -15,6 +15,7 @@ import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { PostulacionResponse, EstadoPostulacion } from '../../../domain/models/postulacion.model';
 import { CriterioEvaluacionResponse, EvaluacionResponse } from '../../../domain/models/evaluacion.model';
 import { RespuestaResponse } from '../../../domain/models/pregunta.model';
+import { respuestaLegible } from '../../../domain/rules/respuestas';
 import { DocumentoResponse, ReqDocumentoResponse } from '../../../domain/models/documento.model';
 import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPostulacion } from '../../shared/utils/estado-colores';
 
@@ -117,7 +118,7 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
                   @for (r of respuestas(); track r.id) {
                     <div class="bg-surface-low rounded-lg p-3">
                       <p class="text-xs font-bold text-primary">{{ r.enunciado }}</p>
-                      <p class="text-sm mt-1 whitespace-pre-line">{{ r.respuesta || '(sin respuesta)' }}</p>
+                      <p class="text-sm mt-1 whitespace-pre-line">{{ r.respuesta ? legible(r.tipo, r.respuesta) : '(sin respuesta)' }}</p>
                     </div>
                   }
                 </div>
@@ -273,6 +274,7 @@ export class EvaluacionesComponent implements OnInit {
   postulaciones = signal<PostulacionResponse[]>([]);
   criterios = signal<CriterioEvaluacionResponse[]>([]);
   respuestas = signal<RespuestaResponse[]>([]);
+  legible = respuestaLegible;
   documentos = signal<DocumentoResponse[]>([]);
   requisitos = signal<ReqDocumentoResponse[]>([]);
   programaSel: number | null = null;

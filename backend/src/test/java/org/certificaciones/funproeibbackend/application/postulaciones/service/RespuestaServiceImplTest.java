@@ -1,5 +1,7 @@
 package org.certificaciones.funproeibbackend.application.postulaciones.service;
 
+import org.certificaciones.funproeibbackend.domain.model.enums.TipoRespuesta;
+import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.RespuestaRequest;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.RespuestaResponse;
@@ -50,7 +52,8 @@ class RespuestaServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new RespuestaServiceImpl(respuestaRepository, postulacionRepository, preguntaRepository, completitudService, new AccesoProgramaService());
-        postulacion = Postulacion.builder().id(5L).programa(Programa.builder().id(2L).build()).build();
+        postulacion = Postulacion.builder().id(5L).programa(Programa.builder().id(2L).build())
+                .estado(EstadoPostulacion.INCOMPLETA).build();
         pregunta = PreguntaPostulacion.builder().id(3L).programa(postulacion.getPrograma()).enunciado("¿Por qué?").build();
     }
 
@@ -142,5 +145,65 @@ class RespuestaServiceImplTest {
         assertThatThrownBy(() -> service.guardar(request))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("programa");
         verify(respuestaRepository, never()).save(any());
+    }
+
+    private RespuestaRequest responder(String valor) {
+        RespuestaRequest request = new RespuestaRequest();
+        request.setIdPostulacion(5L);
+        request.setIdPregunta(3L);
+        request.setRespuesta(valor);
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(preguntaRepository.findById(3L)).thenReturn(Optional.of(pregunta));
+        return request;
+    }
+
+    @Test
+    @DisplayName("El servidor rechaza un dato del tipo equivocado aunque la pantalla lo deje pasar")
+    void guardar_tipoEquivocado_noGuarda() {
+        pregunta.setTipo(TipoRespuesta.NUMERO);
+        RespuestaRequest request = responder("muchos");
+
+        assertThatThrownBy(() -> service.guardar(request)).isInstanceOf(BusinessException.class).hasMessageContaining("número");
+        verify(respuestaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("No se responde una pregunta condicional que no corresponde")
+    void guardar_condicionNoCumplida_noGuarda() {
+        pregunta.setCondicion(PreguntaPostulacion.builder().id(1L).tipo(TipoRespuesta.BOOLEANO).build());
+        pregunta.setValorCondicion("SI");
+        RespuestaRequest request = responder("3 años");
+
+        assertThatThrownBy(() -> service.guardar(request)).isInstanceOf(BusinessException.class).hasMessageContaining("no corresponde");
+        verify(respuestaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Una respuesta que dejó de aplicar se conserva pero no se lista")
+    void listar_ocultaLasQueNoAplican() {
+        PreguntaPostulacion condicion = PreguntaPostulacion.builder().id(1L).tipo(TipoRespuesta.BOOLEANO).build();
+        pregunta.setCondicion(condicion);
+        pregunta.setValorCondicion("SI");
+        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(respuestaRepository.findByPostulacionId(5L)).thenReturn(List.of(
+                RespuestaPostulacion.builder().id(1L).pregunta(condicion).respuesta("NO").build(),
+                RespuestaPostulacion.builder().id(2L).pregunta(pregunta).respuesta("3 años").build()));
+
+        assertThat(service.listarPorPostulacion(5L)).extracting(RespuestaResponse::getId).containsExactly(1L);
+        verify(respuestaRepository, never()).delete(any());
+    }
+
+    @Test
+    @DisplayName("Con la postulación ya evaluada no se cambian ni eliminan respuestas")
+    void respuestas_postulacionEvaluada_quedanFijas() {
+        postulacion.cambiarEstado(EstadoPostulacion.PENDIENTE);
+        postulacion.cambiarEstado(EstadoPostulacion.EVALUADA);
+        RespuestaRequest request = responder("otra");
+        when(respuestaRepository.findById(8L)).thenReturn(Optional.of(RespuestaPostulacion.builder().id(8L).postulacion(postulacion).build()));
+
+        assertThatThrownBy(() -> service.guardar(request)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.eliminar(8L)).isInstanceOf(BusinessException.class);
+        verify(respuestaRepository, never()).save(any());
+        verify(respuestaRepository, never()).delete(any());
     }
 }

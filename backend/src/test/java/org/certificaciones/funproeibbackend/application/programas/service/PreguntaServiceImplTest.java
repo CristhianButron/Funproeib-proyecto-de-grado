@@ -1,5 +1,8 @@
 package org.certificaciones.funproeibbackend.application.programas.service;
 
+import org.certificaciones.funproeibbackend.domain.model.enums.TipoRespuesta;
+import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
+import org.certificaciones.funproeibbackend.domain.repository.RespuestaPostulacionRepository;
 import org.certificaciones.funproeibbackend.application.postulaciones.usecase.PostulacionCompletitudService;
 import org.certificaciones.funproeibbackend.application.programas.dto.PreguntaRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.PreguntaResponse;
@@ -30,6 +33,7 @@ import static org.mockito.Mockito.*;
 class PreguntaServiceImplTest {
 
     @Mock private PreguntaPostulacionRepository preguntaRepository;
+    @Mock private RespuestaPostulacionRepository respuestaRepository;
     @Mock private ProgramaRepository programaRepository;
     @Mock private PostulacionCompletitudService completitudService;
     @Mock(answer = Answers.CALLS_REAL_METHODS) private AccesoProgramaService accesoPrograma;
@@ -38,7 +42,7 @@ class PreguntaServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new PreguntaServiceImpl(preguntaRepository, programaRepository, accesoPrograma, completitudService);
+        service = new PreguntaServiceImpl(preguntaRepository, respuestaRepository, programaRepository, accesoPrograma, completitudService);
     }
 
     @Test
@@ -154,6 +158,48 @@ class PreguntaServiceImplTest {
 
         assertThatThrownBy(() -> service.eliminar(1L))
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        verify(preguntaRepository, never()).delete(any());
+    }
+
+    // --- Tipos de respuesta ---
+
+    @Test
+    @DisplayName("Crear guarda tipo, opciones y condición")
+    void crear_seleccionCondicional() {
+        Programa programa = Programa.builder().id(2L).build();
+        PreguntaPostulacion condicion = PreguntaPostulacion.builder().id(1L).programa(programa).tipo(TipoRespuesta.BOOLEANO).build();
+        when(programaRepository.findById(2L)).thenReturn(Optional.of(programa));
+        when(preguntaRepository.findById(1L)).thenReturn(Optional.of(condicion));
+        when(preguntaRepository.save(any(PreguntaPostulacion.class))).thenAnswer(inv -> inv.getArgument(0));
+        PreguntaRequest request = new PreguntaRequest();
+        request.setIdPrograma(2L);
+        request.setEnunciado("¿En qué área?");
+        request.setTipo(TipoRespuesta.SELECCION_UNICA);
+        request.setObligatoria(false);
+        request.setOpciones(List.of(" Educación ", "Salud"));
+        request.setIdPreguntaCondicion(1L);
+        request.setValorCondicion("SI");
+
+        PreguntaResponse res = service.crear(request);
+
+        assertThat(res.getOpciones()).containsExactly("Educación", "Salud");
+        assertThat(res.getObligatoria()).isFalse();
+        assertThat(res.getIdPreguntaCondicion()).isEqualTo(1L);
+        assertThat(res.getValorCondicion()).isEqualTo("SI");
+    }
+
+    @Test
+    @DisplayName("Una pregunta respondida o de la que depende otra no se elimina")
+    void eliminar_enUso_lanzaExcepcion() {
+        PreguntaPostulacion pregunta = PreguntaPostulacion.builder().id(1L).programa(Programa.builder().id(2L).build()).build();
+        when(preguntaRepository.findById(1L)).thenReturn(Optional.of(pregunta));
+
+        when(respuestaRepository.existsByPreguntaId(1L)).thenReturn(true);
+        assertThatThrownBy(() -> service.eliminar(1L)).isInstanceOf(BusinessException.class).hasMessageContaining("respondieron");
+
+        when(respuestaRepository.existsByPreguntaId(1L)).thenReturn(false);
+        when(preguntaRepository.existsByCondicionId(1L)).thenReturn(true);
+        assertThatThrownBy(() -> service.eliminar(1L)).isInstanceOf(BusinessException.class).hasMessageContaining("depende");
         verify(preguntaRepository, never()).delete(any());
     }
 }
