@@ -14,6 +14,7 @@ import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import org.certificaciones.funproeibbackend.domain.model.Documento;
 import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.AvanceModuloRepository;
+import org.certificaciones.funproeibbackend.domain.repository.CorreoSalienteRepository;
 import org.certificaciones.funproeibbackend.domain.repository.HistorialEstadoPostulacionRepository;
 import org.certificaciones.funproeibbackend.infrastructure.security.UsuarioActualSpring;
 import org.certificaciones.funproeibbackend.infrastructure.security.AccesoProgramaService;
@@ -82,6 +83,7 @@ class UsuarioServiceImplTest {
 
     @Mock private HistorialEstadoPostulacionRepository historialRepository;
     @Mock private AvanceModuloRepository avanceModuloRepository;
+    @Mock private CorreoSalienteRepository correoRepository;
     @Mock private DetalleEvaluacionRepository detalleEvaluacionRepository;
 
     private UsuarioServiceImpl service;
@@ -106,7 +108,7 @@ class UsuarioServiceImplTest {
     void setUp() {
         var almacenamiento = new AlmacenamientoArchivosLocal(carpetaSubidas.toString());
         var baja = new BajaDeCuentaService(usuarioRepository, postulacionRepository, historialRepository, avanceModuloRepository, evaluacionRepository,
-                detalleEvaluacionRepository, respuestaPostulacionRepository, documentoRepository, almacenamiento);
+                detalleEvaluacionRepository, respuestaPostulacionRepository, documentoRepository, correoRepository, almacenamiento);
         service = new UsuarioServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService,
                 postulacionRepository, evaluacionRepository, programaRepository, baja, new AccesoProgramaService(), new UsuarioActualSpring());
         registro = new RegistroCuentaServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService, almacenamiento);

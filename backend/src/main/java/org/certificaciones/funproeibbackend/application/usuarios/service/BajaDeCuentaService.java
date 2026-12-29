@@ -7,6 +7,7 @@ import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import org.certificaciones.funproeibbackend.domain.repository.AvanceModuloRepository;
+import org.certificaciones.funproeibbackend.domain.repository.CorreoSalienteRepository;
 import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.domain.repository.EvaluacionRepository;
@@ -34,6 +35,7 @@ public class BajaDeCuentaService {
     private final DetalleEvaluacionRepository detalleEvaluacionRepository;
     private final RespuestaPostulacionRepository respuestaRepository;
     private final DocumentoRepository documentoRepository;
+    private final CorreoSalienteRepository correoRepository;
     private final AlmacenamientoArchivos almacenamiento;
 
     @Transactional
@@ -41,6 +43,7 @@ public class BajaDeCuentaService {
         List<Postulacion> postulaciones = postulacionRepository.findByUsuarioId(usuario.getId());
         postulaciones.forEach(p -> eliminarContenido(p.getId()));
         postulacionRepository.deleteAll(postulaciones);
+        correoRepository.deleteByDestinatario(usuario.getCorreo());
 
         eliminarArchivo(usuario.getRutaCarnetAnverso());
         eliminarArchivo(usuario.getRutaCarnetReverso());

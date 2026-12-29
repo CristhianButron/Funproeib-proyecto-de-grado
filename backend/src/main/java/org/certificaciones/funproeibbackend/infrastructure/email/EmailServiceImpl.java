@@ -1,35 +1,39 @@
 package org.certificaciones.funproeibbackend.infrastructure.email;
 
-import org.certificaciones.funproeibbackend.infrastructure.transaction.TransaccionActual;
+import org.certificaciones.funproeibbackend.application.correos.dto.NuevoCorreo;
+import org.certificaciones.funproeibbackend.application.correos.service.BandejaCorreos;
+import org.certificaciones.funproeibbackend.application.correos.service.DespachoCorreos;
 import org.certificaciones.funproeibbackend.application.port.EmailService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.certificaciones.funproeibbackend.domain.model.enums.TipoCorreo;
+import org.certificaciones.funproeibbackend.infrastructure.transaction.TransaccionActual;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.stream.Collectors;
 
-// Envía correos reales solo con app.mail.enabled=true y SMTP configurado; si no, el correo se escribe en el log.
+// Redacta cada correo y lo deja en la bandeja; al confirmarse la operación intenta enviarlo enseguida, sin hacer esperar a la persona.
 @Service
 public class EmailServiceImpl implements EmailService {
 
-    private static final Logger log = LoggerFactory.getLogger(EmailServiceImpl.class);
-
-    private final Optional<JavaMailSender> mailSender;
-    private final boolean mailEnabled;
-    private final String remitente;
+    private final BandejaCorreos bandeja;
+    private final DespachoCorreos despacho;
+    private final TaskExecutor ejecutor;
     private final String frontendUrl;
 
     public EmailServiceImpl(
-            Optional<JavaMailSender> mailSender,
-            @Value("${app.mail.enabled:false}") boolean mailEnabled,
-            @Value("${app.mail.remitente:no-responder@funproeib.org}") String remitente,
+            BandejaCorreos bandeja,
+            DespachoCorreos despacho,
+            @Qualifier("applicationTaskExecutor") TaskExecutor ejecutor,
             @Value("${app.frontend.url:http://localhost:4200}") String frontendUrl) {
-        this.mailSender = mailSender;
-        this.mailEnabled = mailEnabled;
-        this.remitente = remitente;
+        this.bandeja = bandeja;
+        this.despacho = despacho;
+        this.ejecutor = ejecutor;
         this.frontendUrl = frontendUrl;
     }
 
@@ -53,7 +57,7 @@ public class EmailServiceImpl implements EmailService {
                 Este enlace vence en 24 horas.
                 """.formatted(nombre, enlace, contrasenaTemporal);
 
-        enviar(destinatario, asunto, cuerpo, "Correo de verificación enviado a {}");
+        encolar(new NuevoCorreo(TipoCorreo.VERIFICACION_CUENTA, destinatario, asunto, cuerpo, TipoCorreo.VERIFICACION_CUENTA.name(), null, LocalDateTime.now().plusHours(24)));
     }
 
     @Override
@@ -72,7 +76,7 @@ public class EmailServiceImpl implements EmailService {
                 tu contraseña actual seguirá funcionando con normalidad.
                 """.formatted(nombre, enlace);
 
-        enviar(destinatario, asunto, cuerpo, "Correo de recuperación de contraseña enviado a {}");
+        encolar(new NuevoCorreo(TipoCorreo.RECUPERACION_CONTRASENA, destinatario, asunto, cuerpo, TipoCorreo.RECUPERACION_CONTRASENA.name(), null, LocalDateTime.now().plusHours(1)));
     }
 
     @Override
@@ -89,7 +93,7 @@ public class EmailServiceImpl implements EmailService {
                 cambies por una nueva en tu primer ingreso.
                 """.formatted(nombre, contrasenaTemporal);
 
-        enviar(destinatario, asunto, cuerpo, "Correo de cuenta creada por administrador enviado a {}");
+        encolar(new NuevoCorreo(TipoCorreo.CUENTA_CREADA, destinatario, asunto, cuerpo, TipoCorreo.CUENTA_CREADA.name(), null, LocalDateTime.now().plusDays(7)));
     }
 
     @Override
@@ -109,7 +113,7 @@ public class EmailServiceImpl implements EmailService {
                 FUNPROEIB ANDES para aclararlo.
                 """.formatted(nombre);
 
-        enviar(destinatario, asunto, cuerpo, "Correo de rechazo de identidad enviado a {}");
+        encolar(new NuevoCorreo(TipoCorreo.RECHAZO_IDENTIDAD, destinatario, asunto, cuerpo, TipoCorreo.RECHAZO_IDENTIDAD.name(), null, null));
     }
 
     @Override
@@ -129,24 +133,32 @@ public class EmailServiceImpl implements EmailService {
                 %s/portal/mis-postulaciones
                 """.formatted(nombre, nombrePrograma, decision, frontendUrl);
 
-        enviar(destinatario, asunto, cuerpo, "Correo de resultado de postulación enviado a {}");
+        encolar(new NuevoCorreo(TipoCorreo.RESULTADO_POSTULACION, destinatario, asunto, cuerpo, "RESULTADO:" + nombrePrograma, null, null));
     }
 
-    private void enviar(String destinatario, String asunto, String cuerpo, String logExito) {
-        if (!mailEnabled || mailSender.isEmpty()) {
-            log.info("[EMAIL SIMULADO - app.mail.enabled=false o SMTP no configurado] Para: {} | Asunto: {}\n{}",
-                    destinatario, asunto, cuerpo);
-            return;
-        }
+    @Override
+    public void enviarRecordatorioPostulacion(String destinatario, String nombre, String nombrePrograma, LocalDate fechaInicio,
+                                              List<String> faltantes, String clave) {
+        String asunto = "Tu postulación está incompleta - FUNPROEIB ANDES";
+        String cuerpo = """
+                Hola %s,
 
-        SimpleMailMessage mensaje = new SimpleMailMessage();
-        mensaje.setFrom(remitente);
-        mensaje.setTo(destinatario);
-        mensaje.setSubject(asunto);
-        mensaje.setText(cuerpo);
-        TransaccionActual.alConfirmar("enviar el correo \"" + asunto + "\"", () -> {
-            mailSender.get().send(mensaje);
-            log.info(logExito, destinatario);
-        });
+                Tu postulación al programa "%s" todavía está incompleta. El programa inicia el %s.
+
+                Te falta:
+                %s
+
+                Puedes completarla en "Mis postulaciones", dentro del portal:
+                %s/portal/mis-postulaciones
+                """.formatted(nombre, nombrePrograma, fechaInicio.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")),
+                faltantes.stream().map(f -> "- " + f).collect(Collectors.joining("\n")), frontendUrl);
+
+        encolar(new NuevoCorreo(TipoCorreo.RECORDATORIO, destinatario, asunto, cuerpo, "RECORDATORIO:" + nombrePrograma, clave,
+                fechaInicio.atStartOfDay()));
+    }
+
+    private void encolar(NuevoCorreo correo) {
+        bandeja.encolar(correo).ifPresent(id ->
+                TransaccionActual.alConfirmar("enviar el correo " + id, () -> ejecutor.execute(() -> despacho.despachar(id))));
     }
 }

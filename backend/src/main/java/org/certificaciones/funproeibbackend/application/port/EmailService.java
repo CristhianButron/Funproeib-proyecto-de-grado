@@ -1,6 +1,9 @@
 package org.certificaciones.funproeibbackend.application.port;
 
-// El correo sale recién cuando la operación queda guardada; si el envío falla, lo guardado se conserva.
+import java.time.LocalDate;
+import java.util.List;
+
+// El correo se guarda junto con la operación y sale recién cuando esta se confirma; si el envío falla, se reintenta solo.
 public interface EmailService {
 
     void enviarVerificacionCuenta(String destinatario, String nombre, String tokenVerificacion, String contrasenaTemporal);
@@ -10,6 +13,10 @@ public interface EmailService {
     void enviarRechazoIdentidad(String destinatario, String nombre);
 
     void enviarDecisionPostulacion(String destinatario, String nombre, String nombrePrograma, boolean aceptada);
+
+    /** La clave identifica el aviso: con una ya usada no se envía otra vez. */
+    void enviarRecordatorioPostulacion(String destinatario, String nombre, String nombrePrograma, LocalDate fechaInicio,
+                                       List<String> faltantes, String clave);
 
     void enviarCuentaCreadaPorAdmin(String destinatario, String nombre, String contrasenaTemporal);
 }
