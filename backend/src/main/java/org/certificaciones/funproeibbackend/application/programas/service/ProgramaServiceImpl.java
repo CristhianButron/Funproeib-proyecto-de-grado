@@ -1,15 +1,19 @@
 package org.certificaciones.funproeibbackend.application.programas.service;
 
+import org.certificaciones.funproeibbackend.application.programas.dto.NuevaEdicionRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.ProgramaRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.ProgramaResponse;
 import org.certificaciones.funproeibbackend.application.programas.usecase.ProgramaService;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
+import org.certificaciones.funproeibbackend.domain.model.PreguntaPostulacion;
 import org.certificaciones.funproeibbackend.domain.model.Programa;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPrograma;
 import org.certificaciones.funproeibbackend.domain.repository.PostulacionRepository;
+import org.certificaciones.funproeibbackend.domain.repository.PreguntaPostulacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.ProgramaRepository;
+import org.certificaciones.funproeibbackend.domain.repository.ReqDocumentoRepository;
 import org.certificaciones.funproeibbackend.application.port.AccesoPrograma;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -19,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,6 +36,8 @@ public class ProgramaServiceImpl implements ProgramaService {
 
     private final ProgramaRepository programaRepository;
     private final PostulacionRepository postulacionRepository;
+    private final ReqDocumentoRepository reqDocumentoRepository;
+    private final PreguntaPostulacionRepository preguntaRepository;
     private final AccesoPrograma accesoPrograma;
 
     @Override
@@ -52,6 +59,48 @@ public class ProgramaServiceImpl implements ProgramaService {
                 .build();
 
         return mapToResponse(programaRepository.save(programa));
+    }
+
+    // Todo en una transacción: si algo falla no queda una edición a medio copiar.
+    @Override
+    @Transactional
+    public ProgramaResponse crearNuevaEdicion(Long idOrigen, NuevaEdicionRequest request) {
+        Programa origen = buscarPrograma(idOrigen);
+        accesoPrograma.verificarAcceso(idOrigen);
+        validarFechas(request.getFechaInicio(), request.getFechaFin(), "La fecha de fin no puede ser anterior a hoy");
+        String edicion = request.getEdicion().strip();
+        validarEdicionLibre(origen.getNombre(), edicion);
+
+        Programa copia = programaRepository.save(origen.nuevaEdicion(
+                edicion, request.getFechaInicio(), request.getFechaFin(), request.getCuposDisponibles()));
+        reqDocumentoRepository.findByProgramaId(idOrigen)
+                .forEach(requisito -> reqDocumentoRepository.save(requisito.copiarPara(copia)));
+        copiarPreguntas(idOrigen, copia);
+
+        return mapToResponse(copia);
+    }
+
+    // Primero todas las preguntas y luego sus condiciones, que deben apuntar a las copias y no a las originales.
+    private void copiarPreguntas(Long idOrigen, Programa copia) {
+        List<PreguntaPostulacion> originales = preguntaRepository.findByProgramaIdOrderByOrdenAsc(idOrigen);
+        Map<Long, PreguntaPostulacion> copias = new HashMap<>();
+        originales.forEach(p -> copias.put(p.getId(), preguntaRepository.save(p.copiarPara(copia))));
+        for (PreguntaPostulacion original : originales) {
+            if (original.getCondicion() != null) {
+                PreguntaPostulacion copiada = copias.get(original.getId());
+                copiada.setCondicion(copias.get(original.getCondicion().getId()));
+                copiada.setValorCondicion(original.getValorCondicion());
+                preguntaRepository.save(copiada);
+            }
+        }
+    }
+
+    private void validarEdicionLibre(String nombre, String edicion) {
+        boolean ocupada = programaRepository.findByNombreContainingIgnoreCase(nombre).stream()
+                .anyMatch(p -> p.getNombre().equalsIgnoreCase(nombre) && edicion.equalsIgnoreCase(p.getEdicion()));
+        if (ocupada) {
+            throw new BusinessException("Ya existe la edición " + edicion + " de este programa");
+        }
     }
 
     @Override
@@ -170,6 +219,8 @@ public class ProgramaServiceImpl implements ProgramaService {
                 .estado(programa.getEstado())
                 .descripcion(programa.getDescripcion())
                 .modulos(List.copyOf(programa.getModulos()))
+                .idProgramaOrigen(programa.getOrigen() == null ? null : programa.getOrigen().getId())
+                .edicionOrigen(programa.getOrigen() == null ? null : programa.getOrigen().getEdicion())
                 .totalPostulantes(totalPostulantes)
                 .totalBeneficiarios(totalBeneficiarios)
                 .build();
