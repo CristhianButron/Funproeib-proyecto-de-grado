@@ -102,7 +102,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                 <a [routerLink]="['../../expediente', postulacion()!.idUsuario]" class="text-xs font-semibold text-primary hover:underline">Ver expediente completo</a>
               }
             </div>
-            <app-expediente-documentos [documentos]="documentos()" [estadoPostulacion]="postulacion()!.estado" (revisado)="documentoRevisado($event)" />
+            <app-expediente-documentos [documentos]="documentos()" [estadoPostulacion]="postulacion()!.estado" [historialAbierto]="true" (revisado)="documentoRevisado($event)" />
           </section>
 
           <!-- Estado final (aprovechamiento) -->

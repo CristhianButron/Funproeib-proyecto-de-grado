@@ -1,17 +1,21 @@
 import { Component, OnInit, Signal, computed, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { DocumentoService } from '../../../application/services/documento.service';
 import { ProgramaService } from '../../../application/services/programa.service';
 import { PostulacionService } from '../../../application/services/postulacion.service';
 import { SeguimientoService } from '../../../application/services/seguimiento.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../../application/services/auth.service';
 import { SelectBuscableComponent } from '../../shared/components/select-buscable.component';
+import { DocumentoResponse } from '../../../domain/models/documento.model';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { PostulacionResponse, EstadoAprovechamiento } from '../../../domain/models/postulacion.model';
 import { ResumenAvance } from '../../../domain/models/seguimiento.model';
 import { badgeAprovechamiento, colorBordeAprovechamiento, colorTextoAprovechamiento } from '../../shared/utils/estado-colores';
 import { programaFinalizo } from '../../../domain/rules/fechas';
+import { ExpedienteDocumentosComponent } from './expediente-documentos';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
@@ -20,7 +24,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 // A diferencia de "Postulantes" (trámite) y "Reportes" (solo lectura), acá se registra el estado final de cada beneficiario.
 @Component({
   selector: 'app-beneficiarios',
-  imports: [FormsModule, RouterLink, SelectBuscableComponent],
+  imports: [FormsModule, RouterLink, SelectBuscableComponent, ExpedienteDocumentosComponent],
   template: `
   <div>
     <div class="mb-6">
@@ -138,11 +142,28 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                     }
                   </td>
                   <td class="px-6 py-4 text-right">
+                    <div class="flex flex-wrap justify-end gap-2">
+                    <button type="button" (click)="alternarDocumentos(b)" [attr.aria-expanded]="abierto() === b.id" [attr.aria-label]="'Documentos de ' + b.nombrePostulante"
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant text-on-surface-variant hover:bg-surface-high transition-colors text-sm font-semibold">
+                      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">{{ abierto() === b.id ? 'expand_less' : 'expand_more' }}</span> Documentos
+                    </button>
                     <a [routerLink]="['../beneficiarios', b.id]" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white transition-colors text-sm font-semibold">
                       <span class="material-symbols-outlined text-[18px]">badge</span> Ver ficha
                     </a>
+                    </div>
                   </td>
                 </tr>
+                @if (abierto() === b.id) {
+                  <tr>
+                    <td colspan="5" class="px-6 py-4">
+                      @if (documentos(); as docs) {
+                        <app-expediente-documentos [documentos]="docs" [estadoPostulacion]="b.estado" [historialAbierto]="true" (revisado)="documentoRevisado($event)" />
+                      } @else {
+                        <p class="text-sm text-on-surface-variant" role="status">Cargando documentos...</p>
+                      }
+                    </td>
+                  </tr>
+                }
               } @empty {
                 <tr><td colspan="5" class="px-6 py-10 text-center text-on-surface-variant">
                   @if (busqueda.trim()) {
@@ -201,6 +222,11 @@ export class BeneficiariosComponent implements OnInit {
     this.programasFinalizados().reduce((suma, p) => suma + p.totalBeneficiarios, 0)
   );
 
+  /** La postulación con sus documentos desplegados. */
+  abierto = signal<number | null>(null);
+  documentos = signal<DocumentoResponse[] | null>(null);
+  private pedidoDocumentos?: Subscription;
+
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
 
@@ -208,6 +234,7 @@ export class BeneficiariosComponent implements OnInit {
     private programaService: ProgramaService,
     private postulacionService: PostulacionService,
     private seguimientoService: SeguimientoService,
+    private documentoService: DocumentoService,
     private route: ActivatedRoute,
     private toast: ToastService,
     public auth: AuthService,
@@ -242,7 +269,29 @@ export class BeneficiariosComponent implements OnInit {
     return p ? 'finaliza el ' + p.fechaFin : '';
   }
 
+  alternarDocumentos(b: PostulacionResponse): void {
+    const cerrar = this.abierto() === b.id;
+    this.cerrarDocumentos();
+    if (cerrar) return;
+    this.abierto.set(b.id);
+    this.pedidoDocumentos = this.documentoService.listarPorPostulacion(b.id).subscribe({
+      next: (docs) => this.documentos.set(docs),
+      error: () => { this.cerrarDocumentos(); this.notificar('No se pudieron cargar los documentos.', true); },
+    });
+  }
+
+  documentoRevisado(d: DocumentoResponse): void {
+    this.documentos.update(l => l && l.map(x => x.id === d.id ? d : x));
+  }
+
+  private cerrarDocumentos(): void {
+    this.pedidoDocumentos?.unsubscribe();
+    this.abierto.set(null);
+    this.documentos.set(null);
+  }
+
   cargarBeneficiarios(idPrograma: number | null): void {
+    this.cerrarDocumentos();
     if (!idPrograma) { this.beneficiarios.set([]); return; }
     this.cargando.set(true);
     this.avances.set(new Map());

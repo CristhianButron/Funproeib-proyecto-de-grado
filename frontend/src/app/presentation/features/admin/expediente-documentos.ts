@@ -83,7 +83,7 @@ import { HistorialVersionesComponent } from './historial-versiones';
             </div>
           }
 
-          <details class="mt-2">
+          <details class="mt-2" [open]="historialAbierto()">
             <summary class="text-xs font-semibold text-on-surface-variant cursor-pointer">Historial de versiones ({{ d.versiones.length }})</summary>
             <app-historial-versiones class="block mt-2" [versiones]="d.versiones" (ver)="ver(d, $event)" (descargar)="descargar(d, $event)" />
           </details>
@@ -108,6 +108,8 @@ import { HistorialVersionesComponent } from './historial-versiones';
 export class ExpedienteDocumentosComponent {
   documentos = input.required<DocumentoResponse[]>();
   estadoPostulacion = input.required<EstadoPostulacion>();
+  /** Muestra el historial de cada documento sin tener que desplegarlo. */
+  historialAbierto = input(false);
   /** El documento ya revisado; la postulación pudo cambiar de estado. */
   revisado = output<DocumentoResponse>();
 
