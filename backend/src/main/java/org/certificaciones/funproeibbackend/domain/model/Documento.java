@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 // Lo entregado para un requisito de una postulación: uno solo por requisito (índice uk_documento_requisito, ver migración 006).
-// ruta, tipo, fecha y estado son los de la versión actual; el historial completo está en "versiones".
+// ruta, tipo, fechas, emisor y estado son los de la versión actual; el historial completo está en "versiones".
 @Entity
 @Table(name = "documento")
 @Getter
@@ -49,6 +49,14 @@ public class Documento {
     @Column(name = "fecha_carga", nullable = false)
     private LocalDate fechaCarga;
 
+    @Setter(AccessLevel.NONE)
+    @Column(name = "emisor", length = DatosEmision.EMISOR_MAXIMO)
+    private String emisor;
+
+    @Setter(AccessLevel.NONE)
+    @Column(name = "fecha_emision")
+    private LocalDate fechaEmision;
+
     // Sin setter: solo cambia con agregarVersion(), aprobar() y observar().
     @Setter(AccessLevel.NONE)
     @Builder.Default
@@ -79,6 +87,21 @@ public class Documento {
         tipo = tipoArchivo;
         fechaCarga = ahora.toLocalDate();
         estado = EstadoDocumento.PENDIENTE;
+        emisor = null;
+        fechaEmision = null;
+    }
+
+    /** Datos de la versión actual: los escribe quien la entrega y los puede corregir quien la revisa. */
+    public void describir(DatosEmision datos) {
+        DocumentoVersion actual = versionActual();
+        actual.setEmisor(datos.emisor());
+        actual.setFechaEmision(datos.fechaEmision());
+        emisor = datos.emisor();
+        fechaEmision = datos.fechaEmision();
+    }
+
+    public DocumentoVersion versionActual() {
+        return versiones.get(versiones.size() - 1);
     }
 
     public void verificarQueAdmiteVersion() {
@@ -114,7 +137,7 @@ public class Documento {
     }
 
     private void revisar(EstadoDocumento resultado, String motivo, Long idRevisor, String nombreRevisor, LocalDateTime ahora) {
-        DocumentoVersion actual = versiones.get(versiones.size() - 1);
+        DocumentoVersion actual = versionActual();
         actual.setEstado(resultado);
         actual.setMotivo(motivo);
         actual.setIdRevisor(idRevisor);

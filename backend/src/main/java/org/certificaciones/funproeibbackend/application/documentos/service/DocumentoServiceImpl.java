@@ -14,7 +14,11 @@ import org.certificaciones.funproeibbackend.application.port.UsuarioActual;
 import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchivos;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
+import org.certificaciones.funproeibbackend.domain.model.DatosEmision;
 import org.certificaciones.funproeibbackend.domain.model.Documento;
+import org.certificaciones.funproeibbackend.domain.model.enums.AccionDocumento;
+import org.certificaciones.funproeibbackend.application.documentos.dto.AccesoDocumentoResponse;
+import org.certificaciones.funproeibbackend.application.documentos.dto.DatosDocumentoRequest;
 import org.certificaciones.funproeibbackend.domain.model.DocumentoVersion;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
@@ -29,6 +33,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -58,6 +63,7 @@ public class DocumentoServiceImpl implements DocumentoService {
     private final UsuarioActual usuarioActual;
     private final UsuarioRepository usuarioRepository;
     private final EmailService emailService;
+    private final RegistroAccesosDocumento registroAccesos;
 
     @Override
     @Transactional
@@ -81,12 +87,13 @@ public class DocumentoServiceImpl implements DocumentoService {
             throw new BusinessException("El enlace debe empezar con http:// o https://");
         }
 
-        return entregar(documentoPara(postulacion, reqDocumento), request.getRutaArchivo().strip(), TipoDocumento.ENLACE);
+        return entregar(documentoPara(postulacion, reqDocumento), request.getRutaArchivo().strip(), TipoDocumento.ENLACE,
+                DatosEmision.de(request.getEmisor(), request.getFechaEmision(), LocalDate.now()));
     }
 
     @Override
     @Transactional
-    public DocumentoResponse subirArchivo(Long idPostulacion, Long idReqDocumento, ArchivoSubido archivo) {
+    public DocumentoResponse subirArchivo(Long idPostulacion, Long idReqDocumento, ArchivoSubido archivo, DatosDocumentoRequest datos) {
         Postulacion postulacion = buscarPostulacionEditable(idPostulacion);
 
         ReqDocumento reqDocumento = reqDocumentoRepository.findById(idReqDocumento)
@@ -121,12 +128,13 @@ public class DocumentoServiceImpl implements DocumentoService {
         }
 
         // Se comprueba antes de guardar el archivo, para no subir algo que se va a rechazar.
+        DatosEmision emision = DatosEmision.de(datos.emisor(), datos.fechaEmision(), LocalDate.now());
         Documento documento = documentoPara(postulacion, reqDocumento);
 
         String ruta = almacenamiento.guardar("postulacion-" + idPostulacion,
                 UUID.randomUUID() + "__" + sanitizar(nombreOriginal), archivo.contenido(), "No se pudo guardar el archivo");
 
-        return entregar(documento, ruta, reqDocumento.getTipoPermitido());
+        return entregar(documento, ruta, reqDocumento.getTipoPermitido(), emision);
     }
 
     private Documento documentoPara(Postulacion postulacion, ReqDocumento reqDocumento) {
@@ -136,9 +144,10 @@ public class DocumentoServiceImpl implements DocumentoService {
         return documento;
     }
 
-    private DocumentoResponse entregar(Documento documento, String ruta, TipoDocumento tipo) {
+    private DocumentoResponse entregar(Documento documento, String ruta, TipoDocumento tipo, DatosEmision emision) {
         Long idAutor = usuarioActual.id().orElse(null);
         documento.agregarVersion(ruta, tipo, idAutor, nombreDe(idAutor), LocalDateTime.now());
+        documento.describir(emision);
         Documento guardado = documentoRepository.save(documento);
         // Revisa si con este documento la postulación queda completa (docs + preguntas)
         completitudService.revisar(documento.getPostulacion().getId());
@@ -146,18 +155,53 @@ public class DocumentoServiceImpl implements DocumentoService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public ArchivoDescargable descargar(Long idDocumento) {
+    @Transactional
+    public ArchivoDescargable descargar(Long idDocumento, AccionDocumento accion) {
+        return leerYRegistrar(idDocumento, null, accion);
+    }
+
+    @Override
+    @Transactional
+    public ArchivoDescargable descargarVersion(Long idDocumento, int numero, AccionDocumento accion) {
+        return leerYRegistrar(idDocumento, numero, accion);
+    }
+
+    private ArchivoDescargable leerYRegistrar(Long idDocumento, Integer numero, AccionDocumento accion) {
+        DocumentoVersion version = buscarVersion(idDocumento, numero);
+        ArchivoDescargable archivo = leer(version.getTipo(), version.getRutaArchivo());
+        registroAccesos.registrar(idDocumento, version.getNumero(), accion);
+        return archivo;
+    }
+
+    @Override
+    @Transactional
+    public void registrarConsultaDeEnlace(Long idDocumento, Integer numero) {
+        DocumentoVersion version = buscarVersion(idDocumento, numero);
+        if (version.getTipo() != TipoDocumento.ENLACE) {
+            throw new BusinessException("Este documento es un archivo: su consulta se registra al abrirlo");
+        }
+        registroAccesos.registrar(idDocumento, version.getNumero(), AccionDocumento.CONSULTA);
+    }
+
+    private DocumentoVersion buscarVersion(Long idDocumento, Integer numero) {
         Documento documento = buscarDocumento(idDocumento);
-        return leer(documento.getTipo(), documento.getRutaArchivo());
+        return numero == null ? documento.versionActual() : documento.version(numero)
+                .orElseThrow(() -> new ResourceNotFoundException("Este documento no tiene una versión " + numero));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public ArchivoDescargable descargarVersion(Long idDocumento, int numero) {
-        DocumentoVersion version = buscarDocumento(idDocumento).version(numero)
-                .orElseThrow(() -> new ResourceNotFoundException("Este documento no tiene una versión " + numero));
-        return leer(version.getTipo(), version.getRutaArchivo());
+    public List<AccesoDocumentoResponse> listarAccesos(Long idDocumento) {
+        return registroAccesos.listar(buscarDocumento(idDocumento).getId());
+    }
+
+    // No cambia el estado ni el archivo: solo corrige lo que el postulante escribió sobre él.
+    @Override
+    @Transactional
+    public DocumentoResponse actualizarDatos(Long idDocumento, DatosDocumentoRequest datos) {
+        Documento documento = buscarDocumentoParaActualizar(idDocumento);
+        documento.describir(DatosEmision.de(datos.emisor(), datos.fechaEmision(), LocalDate.now()));
+        return mapToResponse(documentoRepository.save(documento));
     }
 
     private ArchivoDescargable leer(TipoDocumento tipo, String ruta) {
@@ -169,7 +213,7 @@ public class DocumentoServiceImpl implements DocumentoService {
     }
 
     // Nombre en disco: "<uuid>__<original-sanitizado>"; recupera la parte legible para mostrarla o forzar la descarga.
-    private String nombreOriginalDe(TipoDocumento tipo, String ruta) {
+    static String nombreOriginalDe(TipoDocumento tipo, String ruta) {
         if (tipo == TipoDocumento.ENLACE || ruta == null) {
             return null;
         }
@@ -307,6 +351,7 @@ public class DocumentoServiceImpl implements DocumentoService {
                 .idPostulacion(d.getPostulacion().getId())
                 .idReqDocumento(d.getReqDocumento().getId())
                 .nombreReqDocumento(d.getReqDocumento().getNombreDocumento())
+                .categoria(d.getReqDocumento().getCategoria())
                 .rutaArchivo(d.getRutaArchivo())
                 .nombreArchivo(nombreOriginalDe(d.getTipo(), d.getRutaArchivo()))
                 .tipo(d.getTipo())
@@ -324,6 +369,8 @@ public class DocumentoServiceImpl implements DocumentoService {
                 .tipo(v.getTipo())
                 .enlace(v.getTipo() == TipoDocumento.ENLACE ? v.getRutaArchivo() : null)
                 .nombreArchivo(nombreOriginalDe(v.getTipo(), v.getRutaArchivo()))
+                .emisor(v.getEmisor())
+                .fechaEmision(v.getFechaEmision())
                 .fechaCarga(v.getFechaCarga())
                 .nombreAutor(v.getNombreAutor())
                 .estado(v.getEstado())

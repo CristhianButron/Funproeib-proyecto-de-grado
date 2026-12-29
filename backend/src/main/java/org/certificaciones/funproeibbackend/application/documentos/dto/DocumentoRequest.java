@@ -4,6 +4,8 @@ import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.time.LocalDate;
+
 @Data
 public class DocumentoRequest {
 
@@ -18,4 +20,8 @@ public class DocumentoRequest {
 
     @NotNull
     private TipoDocumento tipo;
+
+    private String emisor;
+
+    private LocalDate fechaEmision;
 }

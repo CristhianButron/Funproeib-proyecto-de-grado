@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.application.programas.dto;
 
+import org.certificaciones.funproeibbackend.domain.model.enums.CategoriaDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import lombok.Builder;
 import lombok.Data;
@@ -14,4 +15,6 @@ public class ReqDocumentoResponse {
     private String descripcion;
     private Boolean obligatorio;
     private TipoDocumento tipoPermitido;
+    // Null = sin clasificar.
+    private CategoriaDocumento categoria;
 }

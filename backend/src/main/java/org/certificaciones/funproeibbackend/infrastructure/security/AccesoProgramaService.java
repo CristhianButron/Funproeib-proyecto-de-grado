@@ -7,6 +7,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.ToLongFunction;
 
@@ -63,6 +64,12 @@ public class AccesoProgramaService implements AccesoPrograma {
                 && idsProgramas.stream().noneMatch(programasAsignados(authentication)::contains)) {
             throw new AccessDeniedException("No tienes acceso a los programas de este postulante");
         }
+    }
+
+    @Override
+    public Optional<Set<Long>> programasPermitidos() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return esEvaluadorRestringido(authentication) ? Optional.of(programasAsignados(authentication)) : Optional.empty();
     }
 
     @Override
