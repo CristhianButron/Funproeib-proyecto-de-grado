@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AdminDashboardComponent } from './dashboard';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { UsuarioResponse } from '../../../domain/models/usuario.model';
@@ -27,13 +27,16 @@ describe('AdminDashboardComponent', () => {
   let component: AdminDashboardComponent;
   let programaServiceFake: any;
   let usuarioServiceFake: any;
+  let postulacionServiceFake: any;
 
   beforeEach(() => {
     programaServiceFake = { listarTodos: vi.fn(() => of([programaFake()])) };
     usuarioServiceFake = {
       listarPendientesIdentidad: vi.fn(() => of([usuarioFake({ id: 5, identidadVerificada: false })])),
     };
-    component = new AdminDashboardComponent(programaServiceFake, usuarioServiceFake);
+    postulacionServiceFake = { listarPorEstado: vi.fn(() => of([])) };
+    component = new AdminDashboardComponent(programaServiceFake, usuarioServiceFake, postulacionServiceFake,
+      { listarTodos: () => of([{ activo: true }]) } as any, { resumen: () => of({ FALLIDO: 0 }) } as any);
   });
 
   it('carga las cuentas pendientes de verificación de identidad al iniciar', () => {
@@ -60,15 +63,25 @@ describe('AdminDashboardComponent', () => {
     expect(component.pendientesIdentidad()).toEqual([]);
   });
 
-  it('calcula los KPIs de programas por estado', () => {
+  it('cuenta los programas por etapa', () => {
     component.ngOnInit();
-
-    expect(component.kpis()).toEqual(expect.arrayContaining([
-      expect.objectContaining({ label: 'Total programas', valor: 1 }),
-      expect.objectContaining({ label: 'Programas abiertos', valor: 1 }),
-      expect.objectContaining({ label: 'Programas en curso', valor: 0 }),
-      expect.objectContaining({ label: 'Programas finalizados', valor: 0 }),
-    ]));
+    expect(component.kpis().map(k => [k.label, k.valor])).toEqual([['en borrador', 0], ['abiertos', 1], ['activos', 0], ['cerrados', 0]]);
     expect(component.cargando()).toBe(false);
+  });
+
+  it('reúne lo pendiente, con las personas que esperan antes que los borradores', () => {
+    programaServiceFake.listarTodos.mockReturnValue(of([programaFake({ id: 3, estado: 'BORRADOR' })]));
+    postulacionServiceFake.listarPorEstado.mockImplementation((e: string) => of(e === 'PENDIENTE' ? [{}, {}] : [{}]));
+    component.ngOnInit();
+    expect(component.tareas().map(t => t.titulo)).toEqual([
+      '1 cuenta por verificar', '2 postulaciones por evaluar', '1 postulación por decidir', 'Terminar de configurar «Diplomado EIB»',
+    ]);
+    expect(component.tareas()[3]).toMatchObject({ ruta: ['/admin/programas', 3], paso: 'revision' });
+  });
+
+  it('si algo falla no afirma que no haya pendientes', () => {
+    postulacionServiceFake.listarPorEstado.mockReturnValue(throwError(() => new Error('falló')));
+    component.ngOnInit();
+    expect(component.incompleto()).toBe(true);
   });
 });

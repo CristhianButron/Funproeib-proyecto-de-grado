@@ -1,154 +1,144 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { CorreoService } from '../../../application/services/correo.service';
+import { CriterioService } from '../../../application/services/criterio.service';
+import { PostulacionService } from '../../../application/services/postulacion.service';
 import { ProgramaService } from '../../../application/services/programa.service';
 import { UsuarioService } from '../../../application/services/usuario.service';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { UsuarioResponse } from '../../../domain/models/usuario.model';
 import { badgePrograma } from '../../shared/utils/estado-colores';
 
+interface Tarea { titulo: string; detalle: string; accion: string; ruta: (string | number)[]; paso?: string; }
+
 @Component({
   selector: 'app-admin-dashboard',
   imports: [RouterLink],
   template: `
-  <div>
-    <div class="mb-8">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Resumen general</h1>
-      <p class="text-on-surface-variant">Estado actual de los programas de formación.</p>
+  <div class="max-w-6xl mx-auto">
+    <div class="mb-8 flex items-end justify-between gap-4 flex-wrap">
+      <h1 class="text-3xl font-semibold text-tinta">Inicio</h1>
+      <a routerLink="/admin/programas/nuevo" class="px-5 py-2.5 rounded-lg bg-primary text-white font-semibold hover:bg-primary-dark transition-colors">Crear programa</a>
     </div>
 
-    <!-- KPIs -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
-      @for (kpi of kpis(); track kpi.label) {
-        <div class="bg-white p-5 rounded-xl shadow-card border border-outline-variant">
-          <div class="w-10 h-10 rounded-lg flex items-center justify-center mb-3" [class]="kpi.bg">
-            <span class="material-symbols-outlined" [class]="kpi.fg">{{ kpi.icono }}</span>
-          </div>
-          <p class="text-sm text-on-surface-variant">{{ kpi.label }}</p>
-          <p class="text-3xl font-extrabold text-primary-dark mt-1">{{ kpi.valor }}</p>
-        </div>
-      }
-    </div>
-
-    <!-- Solicitudes de verificación de identidad -->
-    @if (pendientesIdentidad().length > 0) {
-      <div class="bg-white rounded-xl shadow-card border border-outline-variant overflow-hidden mb-8">
-        <div class="px-6 py-4 border-b border-outline-variant flex items-center justify-between">
-          <h2 class="font-bold text-primary-dark flex items-center gap-2">
-            <span class="material-symbols-outlined text-primary">fingerprint</span>
-            Cuentas por verificar
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-error-container text-on-error-container">{{ pendientesIdentidad().length }}</span>
-          </h2>
-          <a routerLink="/admin/usuarios" class="text-primary text-sm font-semibold hover:underline">Ver todas</a>
-        </div>
-        <div class="divide-y divide-outline-variant max-h-80 overflow-y-auto">
-          @for (u of pendientesIdentidad(); track u.id) {
-            <div class="px-6 py-3 flex items-center justify-between">
-              <div>
-                <p class="font-semibold text-sm text-on-surface">{{ u.nombreCompleto }}</p>
-                <p class="text-xs text-on-surface-variant">{{ u.correo }} · registrado el {{ u.fechaRegistro }}</p>
+    <section class="mb-10">
+      <h2 class="text-xl font-semibold mb-3">Te toca a ti</h2>
+      @if (tareas().length > 0) {
+        <ul class="bg-white border border-outline-variant rounded-xl divide-y divide-outline-variant">
+          @for (t of tareas(); track t.titulo) {
+            <li class="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold break-words">{{ t.titulo }}</p>
+                <p class="text-sm text-on-surface-variant">{{ t.detalle }}</p>
               </div>
-              <a [routerLink]="['/admin/usuarios', u.id]"
-                class="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary-dark transition-colors flex items-center gap-1 shrink-0">
-                <span class="material-symbols-outlined text-[16px]">visibility</span> Revisar
-              </a>
-            </div>
+              <a [routerLink]="t.ruta" [queryParams]="t.paso ? { paso: t.paso } : {}" class="px-4 py-2 rounded-lg border border-primary text-primary font-semibold hover:bg-primary-fixed transition-colors">{{ t.accion }}</a>
+            </li>
           }
-        </div>
-      </div>
-    }
-
-    <!-- Acciones rápidas -->
-    <h2 class="font-bold text-lg text-on-surface mb-4 flex items-center gap-2">
-      <span class="material-symbols-outlined text-primary">bolt</span> Acciones rápidas
-    </h2>
-    <div class="grid sm:grid-cols-3 gap-5 mb-8">
-      <a routerLink="/admin/programas" class="flex flex-col items-center justify-center gap-3 bg-primary text-white py-8 rounded-xl shadow-card hover:bg-primary-dark transition-all">
-        <span class="material-symbols-outlined text-4xl">add_circle</span>
-        <span class="font-bold">Crear programa</span>
-      </a>
-      <a routerLink="/admin/postulantes" class="flex flex-col items-center justify-center gap-3 bg-white border-2 border-primary text-primary py-8 rounded-xl shadow-card hover:bg-primary hover:text-white transition-all">
-        <span class="material-symbols-outlined text-4xl">visibility</span>
-        <span class="font-bold">Ver postulantes</span>
-      </a>
-      <a routerLink="/admin/evaluaciones" class="flex flex-col items-center justify-center gap-3 bg-secondary text-white py-8 rounded-xl shadow-card hover:opacity-90 transition-all">
-        <span class="material-symbols-outlined text-4xl">fact_check</span>
-        <span class="font-bold">Evaluar postulaciones</span>
-      </a>
-    </div>
-
-    <!-- Tabla programas -->
-    <div class="bg-white rounded-xl shadow-card border border-outline-variant overflow-hidden">
-      <div class="px-6 py-4 border-b border-outline-variant flex items-center justify-between">
-        <h2 class="font-bold text-primary-dark">Programas actuales</h2>
-        <a routerLink="/admin/programas" class="text-primary text-sm font-semibold hover:underline">Ver todos</a>
-      </div>
-      @if (cargando()) {
-        <p class="p-6 text-on-surface-variant">Cargando...</p>
-      } @else {
-        <div class="overflow-x-auto">
-        <table class="w-full text-left">
-          <thead class="bg-surface-low">
-            <tr>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Programa</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Tipo</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Cupos</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Estado</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-outline-variant">
-            @for (p of programas(); track p.id) {
-              <tr class="hover:bg-surface-low transition-colors">
-                <td class="px-6 py-4 font-semibold text-primary">{{ p.nombre }}</td>
-                <td class="px-6 py-4 text-on-surface-variant text-sm">{{ p.tipo }}</td>
-                <td class="px-6 py-4 text-sm">{{ p.cuposDisponibles }}</td>
-                <td class="px-6 py-4">
-                  <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badge(p.estado)">{{ p.estado }}</span>
-                </td>
-              </tr>
-            } @empty {
-              <tr><td colspan="4" class="px-6 py-8 text-center text-on-surface-variant">Aún no hay programas. Crea el primero.</td></tr>
-            }
-          </tbody>
-        </table>
-        </div>
+        </ul>
+      } @else if (!cargando()) {
+        <p class="bg-white border border-outline-variant rounded-xl px-5 py-6 text-on-surface-variant">
+          {{ incompleto() ? 'No se pudo comprobar todo lo pendiente. Actualiza la página para reintentar.' : 'No tienes nada pendiente.' }}
+        </p>
       }
-    </div>
+    </section>
+
+    <section>
+      <div class="flex items-baseline justify-between mb-3">
+        <h2 class="text-xl font-semibold">Programas</h2>
+        <a routerLink="/admin/programas" class="text-primary font-semibold hover:underline">Ver todos</a>
+      </div>
+      <p class="mb-3 text-on-surface-variant">
+        @for (kpi of kpis(); track kpi.label; let ultimo = $last) {<span><b class="text-on-surface">{{ kpi.valor }}</b> {{ kpi.label }}{{ ultimo ? '' : ' · ' }}</span>}
+      </p>
+      <div class="bg-white border border-outline-variant rounded-xl overflow-x-auto">
+        @if (cargando()) {
+          <p class="p-6 text-on-surface-variant">Cargando...</p>
+        } @else {
+          <table class="w-full text-left">
+            <thead>
+              <tr class="border-b border-outline-variant text-sm text-on-surface-variant">
+                <th class="px-5 py-3 font-semibold">Programa</th>
+                <th class="px-5 py-3 font-semibold">Etapa</th>
+                <th class="px-5 py-3 font-semibold text-right">Postulantes</th>
+                <th class="px-5 py-3 font-semibold text-right">Cupos</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant">
+              @for (p of programas(); track p.id) {
+                <tr class="hover:bg-surface-low transition-colors">
+                  <td class="px-5 py-3"><a [routerLink]="['/admin/programas', p.id]" class="font-semibold text-primary hover:underline">{{ p.nombre }}</a>{{ p.edicion ? ' · ' + p.edicion : '' }}</td>
+                  <td class="px-5 py-3"><span class="px-2 py-0.5 etiqueta" [class]="badge(p.estado)">{{ p.estado }}</span></td>
+                  <td class="px-5 py-3 text-right">{{ p.totalPostulantes }}</td>
+                  <td class="px-5 py-3 text-right">{{ p.cuposDisponibles }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="px-5 py-8 text-on-surface-variant">Todavía no hay programas. Crea el primero y te guiaremos paso a paso.</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    </section>
   </div>
   `,
 })
 export class AdminDashboardComponent implements OnInit {
   programas = signal<ProgramaResponse[]>([]);
-  totalPostulantes = signal(0);
   cargando = signal(true);
   pendientesIdentidad = signal<UsuarioResponse[]>([]);
+  porEvaluar = signal(0);
+  porDecidir = signal(0);
+  correosFallidos = signal(0);
+  sinCriterios = signal(false);
+  /** Alguna consulta falló: no se puede asegurar que no haya nada pendiente. */
+  incompleto = signal(false);
 
-  kpis = signal<{ label: string; valor: number; icono: string; bg: string; fg: string }[]>([]);
+  kpis = computed(() => {
+    const cuenta = (estado: string) => this.programas().filter(p => p.estado === estado).length;
+    return [
+      { label: 'en borrador', valor: cuenta('BORRADOR') },
+      { label: 'abiertos', valor: cuenta('ABIERTO') },
+      { label: 'activos', valor: cuenta('ACTIVO') },
+      { label: 'cerrados', valor: cuenta('CERRADO') },
+    ];
+  });
 
-  constructor(private programaService: ProgramaService, private usuarioService: UsuarioService) {}
-
-  ngOnInit(): void {
-    this.cargarPendientesIdentidad();
-    this.programaService.listarTodos().subscribe({
-      next: (data) => {
-        this.programas.set(data);
-        this.kpis.set([
-          { label: 'Total programas', valor: data.length, icono: 'library_books', bg: 'bg-secondary-light', fg: 'text-on-secondary-container' },
-          { label: 'Programas abiertos', valor: data.filter(p => p.estado === 'ABIERTO').length, icono: 'school', bg: 'bg-primary-fixed', fg: 'text-primary' },
-          { label: 'Programas en curso', valor: data.filter(p => p.estado === 'ACTIVO').length, icono: 'play_circle', bg: 'bg-blue-100', fg: 'text-blue-800' },
-          { label: 'Programas finalizados', valor: data.filter(p => p.estado === 'CERRADO').length, icono: 'check_circle', bg: 'bg-surface-high', fg: 'text-on-surface-variant' },
-        ]);
-        this.cargando.set(false);
-      },
-      error: () => this.cargando.set(false),
-    });
-  }
-
-  private cargarPendientesIdentidad(): void {
-    this.usuarioService.listarPendientesIdentidad().subscribe({
-      next: (d) => this.pendientesIdentidad.set(d),
-      error: () => {},
-    });
-  }
+  // En orden de urgencia: primero lo que tiene a una persona esperando.
+  tareas = computed<Tarea[]>(() => {
+    const lista: Tarea[] = [];
+    const varias = (n: number, una: string, muchas: string) => n === 1 ? `1 ${una}` : `${n} ${muchas}`;
+    if (this.sinCriterios()) lista.push({ titulo: 'Definir los criterios de evaluación', detalle: 'Sin criterios activos no se puede calificar ni abrir programas.', accion: 'Definir', ruta: ['/admin/configuracion/criterios'] });
+    const cuentas = this.pendientesIdentidad().length;
+    if (cuentas) lista.push({ titulo: varias(cuentas, 'cuenta por verificar', 'cuentas por verificar'), detalle: 'Compara el carnet con los datos registrados.', accion: 'Verificar', ruta: cuentas === 1 ? ['/admin/usuarios', this.pendientesIdentidad()[0].id] : ['/admin/usuarios'] });
+    if (this.porEvaluar()) lista.push({ titulo: varias(this.porEvaluar(), 'postulación por evaluar', 'postulaciones por evaluar'), detalle: 'Ya entregaron todo y esperan su calificación.', accion: 'Evaluar', ruta: ['/admin/evaluaciones'] });
+    if (this.porDecidir()) lista.push({ titulo: varias(this.porDecidir(), 'postulación por decidir', 'postulaciones por decidir'), detalle: 'Ya están calificadas. Falta aceptar o rechazar.', accion: 'Decidir', ruta: ['/admin/evaluaciones'] });
+    if (this.correosFallidos()) lista.push({ titulo: varias(this.correosFallidos(), 'correo no se pudo enviar', 'correos no se pudieron enviar'), detalle: 'El sistema ya no los reintentará solo.', accion: 'Revisar', ruta: ['/admin/correos'] });
+    for (const p of this.programas().filter(x => x.estado === 'BORRADOR')) {
+      lista.push({ titulo: `Terminar de configurar «${p.nombre}»${p.edicion ? ' ' + p.edicion : ''}`, detalle: 'Está en borrador: todavía no recibe postulaciones.', accion: 'Continuar', ruta: ['/admin/programas', p.id], paso: 'revision' });
+    }
+    return lista;
+  });
 
   badge = badgePrograma;
+
+  constructor(
+    private programaService: ProgramaService,
+    private usuarioService: UsuarioService,
+    private postulacionService: PostulacionService,
+    private criterioService: CriterioService,
+    private correoService: CorreoService,
+  ) {}
+
+  ngOnInit(): void {
+    const fallo = () => this.incompleto.set(true);
+    this.programaService.listarTodos().subscribe({
+      next: (data) => { this.programas.set(data); this.cargando.set(false); },
+      error: () => { fallo(); this.cargando.set(false); },
+    });
+    this.usuarioService.listarPendientesIdentidad().subscribe({ next: (d) => this.pendientesIdentidad.set(d), error: fallo });
+    this.postulacionService.listarPorEstado('PENDIENTE').subscribe({ next: (d) => this.porEvaluar.set(d.length), error: fallo });
+    this.postulacionService.listarPorEstado('EVALUADA').subscribe({ next: (d) => this.porDecidir.set(d.length), error: fallo });
+    this.criterioService.listarTodos().subscribe({ next: (d) => this.sinCriterios.set(!d.some(c => c.activo)), error: fallo });
+    this.correoService.resumen().subscribe({ next: (r) => this.correosFallidos.set(r.FALLIDO), error: fallo });
+  }
 }
