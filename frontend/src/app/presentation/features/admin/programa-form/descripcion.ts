@@ -9,7 +9,7 @@ import { ESTILOS_CAMPO } from './estilos-campo';
   imports: [FormsModule, SeccionEncabezadoComponent],
   template: `
   <section>
-    <app-seccion-encabezado icono="description" titulo="Descripción pública">Esto es lo que verá cualquier visitante en la convocatoria completa antes de postularse.</app-seccion-encabezado>
+    <app-seccion-encabezado titulo="Convocatoria">Lo que leerá cualquier persona antes de postular. Los módulos también sirven para registrar después el avance de cada beneficiario.</app-seccion-encabezado>
     <div class="max-w-xl mt-6">
       <div class="mb-6">
         <label class="block text-sm font-semibold mb-1.5">Descripción general</label>

@@ -12,7 +12,7 @@ import { ESTILOS_CAMPO } from './estilos-campo';
   imports: [FormsModule, SeccionEncabezadoComponent],
   template: `
   <section>
-    <app-seccion-encabezado icono="checklist" titulo="Criterios de evaluación">Son los mismos para todos los programas. Cada uno se califica de 1 a 10, y el puntaje total se ajusta para sumar 100: hay <b>{{ criteriosActivos().length }}</b> activo(s), cada uno vale hasta <b>{{ valorPorCriterio() }}</b> pts.</app-seccion-encabezado>
+    <app-seccion-encabezado titulo="Criterios de evaluación">Con qué se califica a cada postulante, de 1 a 10. Hay <b>{{ criteriosActivos().length }}</b> activos y cada uno vale hasta <b>{{ valorPorCriterio() }}</b> de los 100 puntos. <b>Son los mismos para todos los programas:</b> si cambias uno aquí, cambia en todos.</app-seccion-encabezado>
     <div class="space-y-2 my-6 max-w-2xl">
       @for (c of criterios(); track c.id) {
         <div class="rounded-xl border border-outline-variant px-5 py-3" [class.opacity-50]="!c.activo">
@@ -27,7 +27,7 @@ import { ESTILOS_CAMPO } from './estilos-campo';
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
                 <p class="font-semibold text-sm text-on-surface">{{ c.orden }}. {{ c.nombreCriterio }}
-                  @if (!c.activo) { <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-bold bg-surface-high text-on-surface-variant">Inactivo</span> }
+                  @if (!c.activo) { <span class="ml-1 px-2 py-0.5 etiqueta bg-surface-high text-on-surface-variant">Inactivo</span> }
                 </p>
                 @if (c.descripcion) { <p class="text-xs text-on-surface-variant mt-0.5">{{ c.descripcion }}</p> }
               </div>

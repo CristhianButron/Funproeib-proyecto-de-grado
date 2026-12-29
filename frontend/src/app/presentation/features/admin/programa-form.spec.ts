@@ -4,6 +4,8 @@ import { of } from 'rxjs';
 import { ProgramaFormComponent } from './programa-form';
 import { ProgramaService } from '../../../application/services/programa.service';
 import { ReqDocumentoService } from '../../../application/services/reqdoc.service';
+import { PreguntaService } from '../../../application/services/pregunta.service';
+import { CriterioService } from '../../../application/services/criterio.service';
 import { AuthService } from '../../../application/services/auth.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
@@ -23,6 +25,7 @@ describe('ProgramaFormComponent - pasos y datos del programa', () => {
       obtenerPorId: vi.fn(() => of(programaDePrueba())),
       crear: vi.fn(() => of(programaDePrueba())),
       actualizar: vi.fn(() => of(programaDePrueba())),
+      evaluadoresAsignados: vi.fn(() => of([])),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -30,6 +33,8 @@ describe('ProgramaFormComponent - pasos y datos del programa', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => id }, queryParamMap: { get: () => paso } } } },
         { provide: ProgramaService, useValue: programaService },
         { provide: ReqDocumentoService, useValue: { listarPorPrograma: () => of([]) } },
+        { provide: PreguntaService, useValue: { listarPorPrograma: () => of([]) } },
+        { provide: CriterioService, useValue: { listarTodos: () => of([{ activo: true }]) } },
         { provide: AuthService, useValue: { esAdmin: () => esAdmin } },
         { provide: ToastService, useValue: new ToastService() },
       ],
@@ -75,6 +80,23 @@ describe('ProgramaFormComponent - pasos y datos del programa', () => {
     expect(programaService.actualizar).toHaveBeenCalledWith(9, expect.objectContaining({ nombre: 'Diplomado EIB' }));
     fixture.componentInstance.continuar();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Sin requisitos aún.');
+    expect(fixture.nativeElement.textContent).toContain('Todavía no pides ningún documento.');
+  });
+
+  it('al pasar a otro paso desde la lista guarda lo escrito, y si no hay cambios no', () => {
+    const component = crear('9').componentInstance;
+    component.irASeccion('descripcion');
+    expect(programaService.actualizar).not.toHaveBeenCalled();
+    component.form.descripcion = 'Texto nuevo';
+    component.irASeccion('requisitos');
+    expect(programaService.actualizar).toHaveBeenCalledTimes(1);
+    expect(component.seccionActiva()).toBe('requisitos');
+  });
+
+  it('indica cuántos pasos están listos y cuál falta', () => {
+    const component = crear('9').componentInstance;
+    expect(component.revision()).toHaveLength(6);
+    expect(component.estadoDe('criterios')).toBe('listo');
+    expect(component.estadoDe('datos')).toBe('falta');
   });
 });

@@ -6,17 +6,18 @@ import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../../application/services/auth.service';
 import { ProgramaResponse, EstadoPrograma } from '../../../domain/models/programa.model';
 import { NuevaEdicionComponent } from './nueva-edicion';
-import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../shared/utils/estado-colores';
+import { badgePrograma, colorTextoPrograma } from '../../shared/utils/estado-colores';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-programas-admin',
-  imports: [FormsModule, RouterLink, NuevaEdicionComponent],
+  imports: [FechaPipe, LegiblePipe, FormsModule, RouterLink, NuevaEdicionComponent],
   template: `
   <div>
     <div class="flex items-center justify-between mb-6">
       <div>
-        <h1 class="text-3xl font-extrabold text-primary-dark">Programas de formación</h1>
-        <p class="text-on-surface-variant">Crea y gestiona las convocatorias.</p>
+        <h1 class="text-3xl font-extrabold text-tinta">Programas de formación</h1>
+        <p class="text-on-surface-variant">Cada tarjeta lleva a sus postulantes. Desde abajo la configuras o la copias.</p>
       </div>
       @if (auth.tienePermiso('PROGRAMAS_EDITAR')) {
         <a [routerLink]="['../programas/nuevo']" class="px-5 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary-dark transition-colors flex items-center gap-2 shadow-card">
@@ -44,8 +45,8 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../sha
     <!-- Resumen por estado -->
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
       @for (e of estados; track e) {
-        <div class="bg-white p-4 rounded-xl shadow-card border-l-4" [class]="colorBorde(e)">
-          <p class="text-xs text-on-surface-variant uppercase font-bold">{{ e }}</p>
+        <div class="bg-white p-4 rounded-xl border border-outline-variant">
+          <p class="text-xs text-on-surface-variant font-bold">{{ e | legible }}</p>
           <p class="text-2xl font-extrabold" [class]="colorTexto(e)">{{ contarEstado(e) }}</p>
         </div>
       }
@@ -58,14 +59,14 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../sha
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
         @for (p of programasFiltrados(); track p.id) {
           <div [routerLink]="destinoRuta(p.estado)" [queryParams]="{ programa: p.id }"
-            class="group bg-white rounded-xl shadow-card hover:shadow-card-hover transition-shadow border-l-4 flex flex-col cursor-pointer" [class]="colorBorde(p.estado)"
+            class="group bg-white rounded-xl border border-outline-variant hover:border-primary transition-colors flex flex-col cursor-pointer"
             [title]="esFinalizado(p.estado) ? 'Ver beneficiarios de este programa' : 'Ver postulantes de este programa'">
             <div class="p-5 flex-1">
               <div class="flex items-center justify-between mb-3">
-                <span class="inline-flex items-center gap-1 text-xs font-bold uppercase text-on-surface-variant">
-                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+                <span class="inline-flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo | legible }}
                 </span>
-                <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badge(p.estado)">{{ p.estado }}</span>
+                <span class="px-3 py-1 etiqueta" [class]="badge(p.estado)">{{ p.estado }}</span>
               </div>
               <h3 class="font-bold text-lg text-on-surface leading-tight group-hover:text-primary transition-colors">{{ p.nombre }}</h3>
               @if (p.edicion) { <p class="text-xs text-on-surface-variant mt-0.5">Edición {{ p.edicion }}</p> }
@@ -73,7 +74,7 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../sha
                 <p class="text-xs text-on-surface-variant mt-0.5">Copiado de {{ p.edicionOrigen ? 'la edición ' + p.edicionOrigen : 'un programa anterior' }}</p>
               }
               <div class="mt-4 space-y-2 text-sm text-on-surface-variant">
-                <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">event</span>{{ p.fechaInicio }} → {{ p.fechaFin }}</p>
+                <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">event</span>{{ p.fechaInicio | fecha }} → {{ p.fechaFin | fecha }}</p>
                 <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">groups</span>{{ p.cuposDisponibles }} cupos</p>
                 <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">how_to_reg</span>{{ p.totalPostulantes }} postulante{{ p.totalPostulantes === 1 ? '' : 's' }}</p>
                 @if (esFinalizado(p.estado)) {
@@ -95,8 +96,8 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../sha
                 <button type="button" (click)="aCopiar.set(p)" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed transition-colors text-xs font-bold flex items-center gap-1">
                   <span class="material-symbols-outlined text-[16px]">content_copy</span> Crear nueva edición
                 </button>
-                <a [routerLink]="['../programas', p.id]" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed transition-colors text-xs font-bold flex items-center gap-1">
-                  <span class="material-symbols-outlined text-[16px]">edit</span> Editar programa
+                <a [routerLink]="['../programas', p.id]" [queryParams]="p.estado === 'BORRADOR' ? { paso: 'revision' } : {}" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed transition-colors text-xs font-bold flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">edit</span> {{ p.estado === 'BORRADOR' ? 'Continuar configuración' : 'Editar programa' }}
                 </a>
               </div>
             }
@@ -163,6 +164,11 @@ export class ProgramasAdminComponent implements OnInit {
   }
 
   cambiarEstado(p: ProgramaResponse, estado: EstadoPrograma): void {
+    // Abrir pasa siempre por la revisión, para no publicar un programa a medio configurar.
+    if (estado === 'ABIERTO') {
+      this.router.navigate(['../programas', p.id], { relativeTo: this.route, queryParams: { paso: 'revision' } });
+      return;
+    }
     this.programaService.cambiarEstado(p.id, estado).subscribe({
       next: (a) => { this.programas.update(l => l.map(x => x.id === p.id ? { ...x, estado: a.estado } : x)); this.notificar('Estado actualizado', false); },
       error: (err) => this.notificar(err.mensaje || 'Error al cambiar estado', true),
@@ -173,11 +179,10 @@ export class ProgramasAdminComponent implements OnInit {
   abrirCopia(copia: ProgramaResponse): void {
     this.aCopiar.set(null);
     this.notificar('Edición creada en borrador. Revísala antes de abrirla.', false);
-    this.router.navigate(['../programas', copia.id], { relativeTo: this.route });
+    this.router.navigate(['../programas', copia.id], { relativeTo: this.route, queryParams: { paso: 'revision' } });
   }
 
   badge = badgePrograma;
-  colorBorde = colorBordePrograma;
   colorTexto = colorTextoPrograma;
 
   iconoTipo(tipo: string): string {
