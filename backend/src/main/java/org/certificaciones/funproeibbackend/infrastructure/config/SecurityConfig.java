@@ -68,7 +68,7 @@ public class SecurityConfig {
                                 "/api/documentos/postulacion/*/verificar-todos").hasRole("ADMIN")
 
                         // Crear/editar programas, preguntas, requisitos y criterios (mismo formulario, ver programa-form.ts): ADMIN o PERM_PROGRAMAS_EDITAR.
-                        .requestMatchers(HttpMethod.POST, "/api/programas", "/api/preguntas", "/api/req-documentos", "/api/criterios")
+                        .requestMatchers(HttpMethod.POST, "/api/programas", "/api/programas/*/nueva-edicion", "/api/preguntas", "/api/req-documentos", "/api/criterios")
                         .hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")
                         .requestMatchers(HttpMethod.PUT, "/api/programas/**", "/api/req-documentos/**", "/api/criterios/**")
                         .hasAnyAuthority("ROLE_ADMIN", "PERM_PROGRAMAS_EDITAR")

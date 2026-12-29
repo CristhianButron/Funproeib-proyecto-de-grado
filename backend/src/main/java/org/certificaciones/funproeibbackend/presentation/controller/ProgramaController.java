@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.presentation.controller;
 
+import org.certificaciones.funproeibbackend.application.programas.dto.NuevaEdicionRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.ProgramaRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.ProgramaResponse;
 import org.certificaciones.funproeibbackend.application.programas.usecase.ProgramaService;
@@ -26,6 +27,11 @@ public class ProgramaController {
     @PostMapping
     public ResponseEntity<ProgramaResponse> crear(@Valid @RequestBody ProgramaRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(programaService.crear(request));
+    }
+
+    @PostMapping("/{id}/nueva-edicion")
+    public ResponseEntity<ProgramaResponse> crearNuevaEdicion(@PathVariable Long id, @Valid @RequestBody NuevaEdicionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(programaService.crearNuevaEdicion(id, request));
     }
 
     @GetMapping("/{id}")

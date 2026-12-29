@@ -12,6 +12,14 @@ export interface ProgramaRequest {
   modulos?: string[];
 }
 
+/** Lo que se pide al copiar un programa; el resto se toma del original. */
+export interface NuevaEdicionRequest {
+  edicion: string;
+  fechaInicio: string;
+  fechaFin: string;
+  cuposDisponibles: number;
+}
+
 export interface ProgramaResponse {
   id: number;
   nombre: string;
@@ -23,6 +31,9 @@ export interface ProgramaResponse {
   estado: EstadoPrograma;
   descripcion?: string;
   modulos: string[];
+  /** Programa del que se copió esta edición, si no se creó desde cero. */
+  idProgramaOrigen?: number | null;
+  edicionOrigen?: string | null;
   totalPostulantes: number;
   totalBeneficiarios: number;
 }

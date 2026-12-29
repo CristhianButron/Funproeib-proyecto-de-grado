@@ -1,15 +1,16 @@
 import { Component, OnInit, Signal, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProgramaService } from '../../../application/services/programa.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../../application/services/auth.service';
 import { ProgramaResponse, EstadoPrograma } from '../../../domain/models/programa.model';
+import { NuevaEdicionComponent } from './nueva-edicion';
 import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../shared/utils/estado-colores';
 
 @Component({
   selector: 'app-programas-admin',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, NuevaEdicionComponent],
   template: `
   <div>
     <div class="flex items-center justify-between mb-6">
@@ -68,6 +69,9 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../sha
               </div>
               <h3 class="font-bold text-lg text-on-surface leading-tight group-hover:text-primary transition-colors">{{ p.nombre }}</h3>
               @if (p.edicion) { <p class="text-xs text-on-surface-variant mt-0.5">Edición {{ p.edicion }}</p> }
+              @if (p.idProgramaOrigen) {
+                <p class="text-xs text-on-surface-variant mt-0.5">Copiado de {{ p.edicionOrigen ? 'la edición ' + p.edicionOrigen : 'un programa anterior' }}</p>
+              }
               <div class="mt-4 space-y-2 text-sm text-on-surface-variant">
                 <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">event</span>{{ p.fechaInicio }} → {{ p.fechaFin }}</p>
                 <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">groups</span>{{ p.cuposDisponibles }} cupos</p>
@@ -81,13 +85,16 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../sha
               </p>
             </div>
             @if (auth.tienePermiso('PROGRAMAS_EDITAR')) {
-              <div class="border-t border-outline-variant px-5 py-3 flex items-center justify-between gap-2" (click)="$event.stopPropagation()">
+              <div class="border-t border-outline-variant px-5 py-3 flex flex-wrap items-center justify-between gap-2" (click)="$event.stopPropagation()">
                 <select [ngModel]="p.estado" (ngModelChange)="cambiarEstado(p, $event)" class="text-xs font-semibold rounded-lg px-2 py-1.5 border border-outline-variant bg-white cursor-pointer">
                   <option value="BORRADOR">Borrador</option>
                   <option value="ACTIVO">Activo</option>
                   <option value="ABIERTO">Abierto</option>
                   <option value="CERRADO">Cerrado</option>
                 </select>
+                <button type="button" (click)="aCopiar.set(p)" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed transition-colors text-xs font-bold flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">content_copy</span> Crear nueva edición
+                </button>
                 <a [routerLink]="['../programas', p.id]" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed transition-colors text-xs font-bold flex items-center gap-1">
                   <span class="material-symbols-outlined text-[16px]">edit</span> Editar programa
                 </a>
@@ -101,6 +108,10 @@ import { badgePrograma, colorBordePrograma, colorTextoPrograma } from '../../sha
           </div>
         }
       </div>
+    }
+
+    @if (aCopiar(); as p) {
+      <app-nueva-edicion [programa]="p" (cerrar)="aCopiar.set(null)" (creada)="abrirCopia($event)" />
     }
   </div>
 
@@ -128,11 +139,13 @@ export class ProgramasAdminComponent implements OnInit {
     });
   });
 
+  aCopiar = signal<ProgramaResponse | null>(null);
   cargando = signal(true);
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
 
-  constructor(private programaService: ProgramaService, private toast: ToastService, public auth: AuthService) {
+  constructor(private programaService: ProgramaService, private toast: ToastService, public auth: AuthService,
+    private router: Router, private route: ActivatedRoute) {
     this.mensaje = toast.mensaje;
     this.mensajeError = toast.esError;
   }
@@ -154,6 +167,13 @@ export class ProgramasAdminComponent implements OnInit {
       next: (a) => { this.programas.update(l => l.map(x => x.id === p.id ? { ...x, estado: a.estado } : x)); this.notificar('Estado actualizado', false); },
       error: (err) => this.notificar(err.mensaje || 'Error al cambiar estado', true),
     });
+  }
+
+  // Lleva a la copia para revisarla antes de abrirla: nace en borrador.
+  abrirCopia(copia: ProgramaResponse): void {
+    this.aCopiar.set(null);
+    this.notificar('Edición creada en borrador. Revísala antes de abrirla.', false);
+    this.router.navigate(['../programas', copia.id], { relativeTo: this.route });
   }
 
   badge = badgePrograma;

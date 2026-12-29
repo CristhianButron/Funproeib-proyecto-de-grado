@@ -35,4 +35,14 @@ public class ReqDocumento {
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_permitido", length = 20)
     private TipoDocumento tipoPermitido;
+
+    public ReqDocumento copiarPara(Programa otro) {
+        return ReqDocumento.builder()
+                .programa(otro)
+                .nombreDocumento(nombreDocumento)
+                .descripcion(descripcion)
+                .obligatorio(obligatorio)
+                .tipoPermitido(tipoPermitido)
+                .build();
+    }
 }

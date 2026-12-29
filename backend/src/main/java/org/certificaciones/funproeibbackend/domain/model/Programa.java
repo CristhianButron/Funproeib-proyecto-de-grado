@@ -56,6 +56,27 @@ public class Programa {
     @Builder.Default
     private List<String> modulos = new ArrayList<>();
 
+    // De qué programa se copió esta edición; vacío si se creó desde cero.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_programa_origen")
+    private Programa origen;
+
+    /** Copia del contenido de este programa, en borrador y con sus propias fechas y cupos. No incluye postulaciones. */
+    public Programa nuevaEdicion(String edicion, LocalDate fechaInicio, LocalDate fechaFin, Integer cuposDisponibles) {
+        return Programa.builder()
+                .nombre(nombre)
+                .tipo(tipo)
+                .descripcion(descripcion)
+                .modulos(new ArrayList<>(modulos))
+                .edicion(edicion)
+                .fechaInicio(fechaInicio)
+                .fechaFin(fechaFin)
+                .cuposDisponibles(cuposDisponibles)
+                .estado(EstadoPrograma.BORRADOR)
+                .origen(this)
+                .build();
+    }
+
     // Cuenta como finalizado desde el propio día de fechaFin.
     public boolean haFinalizado(LocalDate hoy) {
         return !fechaFin.isAfter(hoy);
