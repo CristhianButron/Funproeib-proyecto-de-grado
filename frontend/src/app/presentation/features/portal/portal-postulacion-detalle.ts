@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, Signal, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -7,16 +8,17 @@ import { ConfirmDialogService } from '../../shared/services/confirm-dialog.servi
 import { ReqDocumentoService } from '../../../application/services/reqdoc.service';
 import { PreguntaService, RespuestaService } from '../../../application/services/pregunta.service';
 import { PostulacionResponse } from '../../../domain/models/postulacion.model';
-import { DocumentoResponse, ReqDocumentoResponse, TipoDocumento } from '../../../domain/models/documento.model';
+import { DocumentoResponse, DocumentoVersion, ReqDocumentoResponse, TipoDocumento } from '../../../domain/models/documento.model';
 import { PreguntaResponse, RespuestaResponse } from '../../../domain/models/pregunta.model';
 import { ToastService } from '../../shared/services/toast.service';
-import { badgePostulacion } from '../../shared/utils/estado-colores';
+import { abrirBlob, abrirEnlace } from '../../shared/utils/abrir-documento';
+import { badgeDocumento, badgePostulacion, labelDocumento } from '../../shared/utils/estado-colores';
 import { errorDeRespuesta, preguntasQueAplican, respuestaLegible } from '../../../domain/rules/respuestas';
 import { CampoRespuestaComponent } from './campo-respuesta';
 
 @Component({
   selector: 'app-portal-postulacion-detalle',
-  imports: [FormsModule, RouterLink, CampoRespuestaComponent],
+  imports: [DatePipe, FormsModule, RouterLink, CampoRespuestaComponent],
   template: `
   <div class="max-w-3xl mx-auto">
     <nav class="text-xs text-on-surface-variant mb-4 flex items-center gap-1">
@@ -48,7 +50,8 @@ import { CampoRespuestaComponent } from './campo-respuesta';
             </div>
             <div class="space-y-2">
               @for (req of requisitos(); track req.id) {
-                <div class="flex items-center justify-between gap-3 bg-surface-low rounded-lg px-4 py-3">
+                <div class="bg-surface-low rounded-lg px-4 py-3">
+                <div class="flex items-center justify-between gap-3 flex-wrap">
                   <div class="flex-1">
                     <p class="text-sm font-semibold">{{ req.nombreDocumento }}
                       <span class="text-xs ml-1" [class]="req.obligatorio ? 'text-error' : 'text-on-surface-variant'">{{ req.obligatorio ? '(obligatorio)' : '(opcional)' }}</span>
@@ -57,20 +60,28 @@ import { CampoRespuestaComponent } from './campo-respuesta';
                   </div>
                   @if (docDe(req.id); as doc) {
                     <div class="flex items-center gap-2">
-                      <span class="px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1" [class]="doc.verificado ? 'bg-secondary-light text-on-secondary-container' : 'bg-primary-fixed text-primary'">
-                        <span class="material-symbols-outlined text-[16px]">{{ doc.verificado ? 'verified' : 'schedule' }}</span>
-                        {{ doc.verificado ? 'Verificado' : 'Cargado' }}
-                      </span>
+                      <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badgeDocumento(doc.estado)">{{ labelDocumento(doc.estado) }}</span>
                       <button type="button" (click)="verDocumento(doc)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
                         <span class="material-symbols-outlined text-[16px]">visibility</span> Ver
                       </button>
-                      @if (esEditable() && !doc.verificado) {
+                      @if (doc.puedeQuitarse) {
                         <button type="button" (click)="quitarDocumento(doc)" class="text-xs font-semibold text-error hover:underline flex items-center gap-1">
                           <span class="material-symbols-outlined text-[16px]">delete</span> Quitar
                         </button>
                       }
                     </div>
-                  } @else if (esEditable()) {
+                  } @else if (!esEditable()) {
+                    <span class="text-xs text-error font-semibold">No cargado</span>
+                  }
+                </div>
+                @if (docDe(req.id); as doc) {
+                  @if (doc.motivo) {
+                    <p class="mt-3 p-3 rounded-lg bg-error-container text-on-error-container text-sm break-words whitespace-pre-line"><b>Debes corregirlo:</b> {{ doc.motivo }}</p>
+                  }
+                }
+                @if (esEditable() && admiteEntrega(req.id)) {
+                  <div class="mt-3">
+                    @if (docDe(req.id)) { <p class="text-xs font-semibold mb-1">Subir versión corregida</p> }
                     @if (req.tipoPermitido !== 'ENLACE') {
                       <div>
                         <div class="flex items-center gap-2">
@@ -92,9 +103,24 @@ import { CampoRespuestaComponent } from './campo-respuesta';
                         @if (erroresCampo['doc-' + req.id]) { <p class="text-xs text-error mt-1">Campo requerido</p> }
                       </div>
                     }
-                  } @else {
-                    <span class="text-xs text-error font-semibold">No cargado</span>
+                  </div>
+                }
+                @if (docDe(req.id); as doc) {
+                  @if (doc.versiones.length > 1) {
+                    <details class="mt-2">
+                      <summary class="text-xs font-semibold text-on-surface-variant cursor-pointer">Versiones anteriores ({{ doc.versiones.length - 1 }})</summary>
+                      <ul class="mt-2 space-y-1">
+                        @for (v of doc.versiones.slice(0, -1); track v.numero) {
+                          <li class="text-xs">
+                            <b>Versión {{ v.numero }}</b> · {{ v.fechaCarga | date:'dd/MM/yyyy HH:mm' }}
+                            <button type="button" (click)="verDocumento(doc, v)" [attr.aria-label]="'Ver versión ' + v.numero" class="ml-1 font-semibold text-primary hover:underline">Ver</button>
+                            @if (v.motivo) { <span class="block text-on-surface-variant break-words">{{ v.motivo }}</span> }
+                          </li>
+                        }
+                      </ul>
+                    </details>
                   }
+                }
                 </div>
               } @empty { <p class="text-sm text-on-surface-variant">Este programa no definió requisitos.</p> }
             </div>
@@ -251,8 +277,20 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     return this.documentos().find(d => d.idReqDocumento === idReq);
   }
 
+  /** Falta entregarlo, o hay que corregirlo. */
+  admiteEntrega(idReq: number): boolean {
+    const doc = this.docDe(idReq);
+    return !doc || doc.estado === 'OBSERVADO';
+  }
+
+  // Una corrección devuelve el mismo documento, con otra versión.
+  private documentoEntregado(doc: DocumentoResponse): void {
+    this.documentos.update(l => [...l.filter(d => d.id !== doc.id), doc]);
+    delete this.rutas[doc.idReqDocumento];
+  }
+
   docsCargados(): number {
-    return this.requisitos().filter(r => r.obligatorio && this.docDe(r.id)).length;
+    return this.requisitos().filter(r => r.obligatorio && !this.admiteEntrega(r.id)).length;
   }
   docsObligatorios(): number {
     return this.requisitos().filter(r => r.obligatorio).length;
@@ -264,7 +302,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     this.documentoService.registrar({ idPostulacion: this.idPostulacion, idReqDocumento: req.id, rutaArchivo: ruta, tipo: req.tipoPermitido as TipoDocumento })
       .subscribe({
         next: (doc) => {
-          this.documentos.update(l => [...l, doc]);
+          this.documentoEntregado(doc);
           this.refrescarEstado();
           this.notificar('Documento cargado', false);
         },
@@ -286,7 +324,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
       next: (doc) => {
         delete this.subiendo[req.id];
         delete this.archivos[req.id];
-        this.documentos.update(l => [...l, doc]);
+        this.documentoEntregado(doc);
         this.refrescarEstado();
         this.notificar('Documento cargado', false);
       },
@@ -316,18 +354,13 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     });
   }
 
-  // El endpoint exige el JWT de quien lo pide; un <a href> normal no manda ese header, hay que pedirlo por HttpClient.
-  verDocumento(doc: DocumentoResponse): void {
-    if (doc.tipo === 'ENLACE') {
-      window.open(doc.rutaArchivo, '_blank', 'noopener');
+  verDocumento(doc: DocumentoResponse, version: DocumentoVersion = doc.versiones[doc.versiones.length - 1]): void {
+    if (version.tipo === 'ENLACE') {
+      if (!abrirEnlace(version.enlace ?? '')) this.notificar('El enlace no es una dirección web válida.', true);
       return;
     }
-    this.documentoService.obtenerArchivo(doc.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      },
+    this.documentoService.obtenerVersion(doc.id, version.numero).subscribe({
+      next: abrirBlob,
       error: () => this.notificar('No se pudo abrir el archivo.', true),
     });
   }
@@ -408,6 +441,8 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   }
 
   badge = badgePostulacion;
+  badgeDocumento = badgeDocumento;
+  labelDocumento = labelDocumento;
 
   private notificar(msg: string, error: boolean): void {
     this.toast.notificar(msg, error);

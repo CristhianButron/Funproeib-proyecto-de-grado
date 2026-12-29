@@ -1,3 +1,7 @@
+import { EstadoPostulacion } from './postulacion.model';
+
+export type EstadoDocumento = 'PENDIENTE' | 'OBSERVADO' | 'APROBADO';
+
 // Un formato por requisito; ENLACE no es un archivo, es una URL.
 export type TipoDocumento = 'PDF' | 'WORD' | 'PNG' | 'ENLACE';
 
@@ -36,5 +40,39 @@ export interface DocumentoResponse {
   nombreArchivo?: string;
   tipo: TipoDocumento;
   fechaCarga: string;
-  verificado: boolean;
+  estado: EstadoDocumento;
+  /** Lo que se pidió corregir; solo mientras está OBSERVADO. */
+  motivo: string | null;
+  puedeQuitarse: boolean;
+  /** De la primera a la actual; nunca vacío. */
+  versiones: DocumentoVersion[];
+}
+
+export interface DocumentoVersion {
+  numero: number;
+  tipo: TipoDocumento;
+  enlace: string | null;
+  nombreArchivo: string | null;
+  fechaCarga: string;
+  /** Null si se subió antes de que se registrara el autor. */
+  nombreAutor: string | null;
+  estado: EstadoDocumento;
+  motivo: string | null;
+  /** Null también cuando consulta el propio postulante. */
+  nombreRevisor: string | null;
+  fechaRevision: string | null;
+}
+
+export interface ExpedienteResponse {
+  idUsuario: number;
+  nombreCompleto: string;
+  ci: string;
+  postulaciones: {
+    idPostulacion: number;
+    nombrePrograma: string;
+    edicion: string | null;
+    fechaPostulacion: string;
+    estado: EstadoPostulacion;
+    documentos: DocumentoResponse[];
+  }[];
 }

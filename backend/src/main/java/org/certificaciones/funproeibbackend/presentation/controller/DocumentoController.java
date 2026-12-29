@@ -49,7 +49,7 @@ public class DocumentoController {
         return ArchivoWebMapper.aRespuesta(documentoService.descargar(id));
     }
 
-    // Lo usan Postulantes, Beneficiarios y Evaluaciones (para saber si ya están todos verificados antes de calificar).
+    // Lo usan Postulantes, Beneficiarios y Evaluaciones (para saber si ya están todos aprobados antes de calificar).
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER','PERM_EVALUACIONES_VER') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
     @GetMapping("/postulacion/{idPostulacion}")
     public ResponseEntity<List<DocumentoResponse>> listarPorPostulacion(@PathVariable Long idPostulacion) {

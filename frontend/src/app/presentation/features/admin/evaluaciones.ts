@@ -211,12 +211,12 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
               <div class="bg-surface-low rounded-lg p-4 text-sm text-on-surface-variant">
                 Solo se pueden evaluar postulaciones en estado <b>PENDIENTE</b> (con todos los requisitos y preguntas completados).
               </div>
-            } @else if (documentosPendientesDeVerificar().length > 0) {
+            } @else if (documentosSinAprobar().length > 0) {
               <div class="bg-primary-fixed text-primary rounded-lg p-4 text-sm">
                 <p class="font-bold flex items-center gap-2"><span class="material-symbols-outlined">pending_actions</span> Todavía no se puede evaluar</p>
-                <p class="mt-1">Un administrador tiene que verificar estos documentos primero:</p>
+                <p class="mt-1">Primero hay que aprobar estos documentos, desde la ficha del postulante:</p>
                 <ul class="mt-2 space-y-1 list-disc list-inside">
-                  @for (req of documentosPendientesDeVerificar(); track req.id) {
+                  @for (req of documentosSinAprobar(); track req.id) {
                     <li>{{ req.nombreDocumento }}</li>
                   }
                 </ul>
@@ -382,12 +382,12 @@ export class EvaluacionesComponent implements OnInit {
     }
   }
 
-  // Documentos obligatorios sin verificar (o ni cargados): si hay alguno, el backend rechaza evaluar.
-  documentosPendientesDeVerificar = computed(() => {
+  // Documentos obligatorios sin aprobar (o ni cargados): si hay alguno, el backend rechaza evaluar.
+  documentosSinAprobar = computed(() => {
     const docs = this.documentos();
     return this.requisitos().filter(req => req.obligatorio).filter(req => {
       const doc = docs.find(d => d.idReqDocumento === req.id);
-      return !doc || !doc.verificado;
+      return !doc || doc.estado !== 'APROBADO';
     });
   });
 

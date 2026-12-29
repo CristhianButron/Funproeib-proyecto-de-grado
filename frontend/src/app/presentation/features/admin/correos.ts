@@ -17,6 +17,7 @@ const ESTADOS: Record<EstadoCorreo, { label: string; badge: string }> = {
 const TIPOS: Record<TipoCorreo, string> = {
   VERIFICACION_CUENTA: 'Verificación de cuenta', RECUPERACION_CONTRASENA: 'Recuperación de contraseña', CUENTA_CREADA: 'Cuenta creada',
   RECHAZO_IDENTIDAD: 'Rechazo de identidad', RESULTADO_POSTULACION: 'Resultado de postulación', RECORDATORIO: 'Recordatorio',
+  DOCUMENTO_OBSERVADO: 'Documento observado',
 };
 
 /** Correos enviados, por enviar y fallidos. No muestra su contenido. */
