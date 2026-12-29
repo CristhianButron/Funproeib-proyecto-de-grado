@@ -3,11 +3,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ProgramaService } from '../../../application/services/programa.service';
 import { PostulacionService } from '../../../application/services/postulacion.service';
+import { SeguimientoService } from '../../../application/services/seguimiento.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../../application/services/auth.service';
 import { SelectBuscableComponent } from '../../shared/components/select-buscable.component';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { PostulacionResponse, EstadoAprovechamiento } from '../../../domain/models/postulacion.model';
+import { ResumenAvance } from '../../../domain/models/seguimiento.model';
 import { badgeAprovechamiento, colorBordeAprovechamiento, colorTextoAprovechamiento } from '../../shared/utils/estado-colores';
 import { programaFinalizo } from '../../../domain/rules/fechas';
 
@@ -103,6 +105,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
               <tr>
                 <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Beneficiario</th>
                 <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Fecha de postulación</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Avance</th>
                 <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Estado final</th>
                 <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase text-right">Acciones</th>
               </tr>
@@ -112,6 +115,12 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                 <tr class="hover:bg-surface-low transition-colors">
                   <td class="px-6 py-4 font-semibold text-primary">{{ b.nombrePostulante }}</td>
                   <td class="px-6 py-4 text-sm">{{ b.fechaPostulacion }}</td>
+                  <td class="px-6 py-4 text-sm">
+                    @if (avances().get(b.id); as a) {
+                      <p class="font-bold">{{ a.porcentaje === null ? 'Sin módulos' : a.porcentaje + ' %' }}</p>
+                      @if (a.sinInformacion > 0) { <p class="text-xs text-amber-700">Faltan datos de {{ a.sinInformacion }} de {{ a.total }} módulos</p> }
+                    }
+                  </td>
                   <td class="px-6 py-4">
                     @if (auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
                       <div class="flex flex-wrap gap-2">
@@ -135,7 +144,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="4" class="px-6 py-10 text-center text-on-surface-variant">
+                <tr><td colspan="5" class="px-6 py-10 text-center text-on-surface-variant">
                   @if (busqueda.trim()) {
                     Ningún beneficiario coincide con "{{ busqueda }}".
                   } @else {
@@ -163,6 +172,8 @@ export class BeneficiariosComponent implements OnInit {
   programas = signal<ProgramaResponse[]>([]);
   opcionesPrograma = computed(() => this.programas().map(p => ({ id: p.id, nombre: p.nombre })));
   beneficiarios = signal<PostulacionResponse[]>([]);
+  // Por postulación; si no se pudo cargar, la lista funciona igual sin la columna.
+  avances = signal<Map<number, ResumenAvance>>(new Map());
   programaSel: number | null = null;
   busqueda = '';
   cargando = signal(false);
@@ -196,6 +207,7 @@ export class BeneficiariosComponent implements OnInit {
   constructor(
     private programaService: ProgramaService,
     private postulacionService: PostulacionService,
+    private seguimientoService: SeguimientoService,
     private route: ActivatedRoute,
     private toast: ToastService,
     public auth: AuthService,
@@ -233,6 +245,11 @@ export class BeneficiariosComponent implements OnInit {
   cargarBeneficiarios(idPrograma: number | null): void {
     if (!idPrograma) { this.beneficiarios.set([]); return; }
     this.cargando.set(true);
+    this.avances.set(new Map());
+    this.seguimientoService.listarPorPrograma(idPrograma).subscribe({
+      next: (lista) => { if (this.programaSel === idPrograma) this.avances.set(new Map(lista.map(p => [p.idPostulacion, p.resumen]))); },
+      error: () => this.notificar('No se pudo cargar el avance por módulo.', true),
+    });
     this.postulacionService.listarPorPrograma(idPrograma).subscribe({
       next: (d) => {
         this.beneficiarios.set(d.filter(po => po.estado === 'ACEPTADA'));
