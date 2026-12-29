@@ -10,11 +10,12 @@ import { abrirBlob, abrirEnlace, esEnlaceWeb } from '../../shared/utils/abrir-do
 import { descargarBlob } from '../../shared/utils/descargar-archivo';
 import { hoy, labelCategoria } from '../../shared/utils/documentos';
 import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colores';
+import { HistorialVersionesComponent } from './historial-versiones';
 
 /** Documentos de una postulación para quien los revisa: aprobar, observar con un motivo y consultar cada versión. */
 @Component({
   selector: 'app-expediente-documentos',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, HistorialVersionesComponent],
   template: `
     <div class="space-y-2">
       @for (d of documentos(); track d.id) {
@@ -84,26 +85,7 @@ import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colore
 
           <details class="mt-2">
             <summary class="text-xs font-semibold text-on-surface-variant cursor-pointer">Historial de versiones ({{ d.versiones.length }})</summary>
-            <ol class="mt-2 space-y-2">
-              @for (v of d.versiones; track v.numero) {
-                <li class="bg-white rounded-lg px-3 py-2 text-xs">
-                  <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <p><b>Versión {{ v.numero }}</b> · {{ v.fechaCarga | date:'dd/MM/yyyy HH:mm' }} · {{ v.nombreAutor || 'autor no registrado' }}</p>
-                    <div class="flex items-center gap-2">
-                      <button type="button" (click)="ver(d, v)" [attr.aria-label]="'Ver versión ' + v.numero" class="font-semibold text-primary hover:underline">Ver</button>
-                      @if (v.tipo !== 'ENLACE') {
-                        <button type="button" (click)="descargar(d, v)" [attr.aria-label]="'Descargar versión ' + v.numero" class="font-semibold text-primary hover:underline">Descargar</button>
-                      }
-                      <span class="px-2 py-0.5 rounded-full font-bold" [class]="badge(v.estado)">{{ label(v.estado) }}</span>
-                    </div>
-                  </div>
-                  @if (v.fechaRevision) {
-                    <p class="text-on-surface-variant mt-1">Revisado el {{ v.fechaRevision | date:'dd/MM/yyyy HH:mm' }}{{ v.nombreRevisor ? ' por ' + v.nombreRevisor : '' }}</p>
-                  }
-                  @if (v.motivo) { <p class="mt-1 break-words whitespace-pre-line">{{ v.motivo }}</p> }
-                </li>
-              }
-            </ol>
+            <app-historial-versiones class="block mt-2" [versiones]="d.versiones" (ver)="ver(d, $event)" (descargar)="descargar(d, $event)" />
           </details>
           @if (esAdmin()) {
             <details class="mt-2" (toggle)="cargarAccesos(d, $event)">

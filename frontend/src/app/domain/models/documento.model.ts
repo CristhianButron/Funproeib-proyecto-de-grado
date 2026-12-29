@@ -104,6 +104,8 @@ export interface DocumentoEncontrado {
   emisor: string | null;
   fechaEmision: string | null;
   fechaCarga: string;
+  /** La actual; también es cuántas se entregaron. */
+  numeroVersion: number;
   estado: EstadoDocumento;
   idPostulacion: number;
   idUsuario: number;

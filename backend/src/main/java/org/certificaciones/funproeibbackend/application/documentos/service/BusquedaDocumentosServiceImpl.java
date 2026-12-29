@@ -42,7 +42,7 @@ public class BusquedaDocumentosServiceImpl implements BusquedaDocumentosService 
         return new DocumentoEncontradoResponse(d.getId(), d.getReqDocumento().getNombreDocumento(), d.getReqDocumento().getCategoria(),
                 d.getTipo(), DocumentoServiceImpl.nombreOriginalDe(d.getTipo(), d.getRutaArchivo()),
                 d.getTipo() == TipoDocumento.ENLACE ? d.getRutaArchivo() : null, d.getEmisor(), d.getFechaEmision(),
-                d.getFechaCarga(), d.getEstado(), p.getId(), p.getUsuario().getId(), p.getUsuario().getNombreCompleto(),
+                d.getFechaCarga(), d.getVersiones().size(), d.getEstado(), p.getId(), p.getUsuario().getId(), p.getUsuario().getNombreCompleto(),
                 p.getUsuario().getCi(), p.getPrograma().getNombre(), p.getPrograma().getEdicion());
     }
 }

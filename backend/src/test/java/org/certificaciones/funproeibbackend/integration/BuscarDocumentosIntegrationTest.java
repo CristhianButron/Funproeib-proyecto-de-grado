@@ -171,6 +171,18 @@ class BuscarDocumentosIntegrationTest {
     }
 
     @Test
+    @DisplayName("Una corrección aparece una sola vez en la búsqueda, con el número de su versión actual")
+    void numeroDeVersion() throws Exception {
+        enviar(patch("/api/documentos/" + tituloDeAna + "/observar"), admin, Map.of("motivo", "Falta el sello")).andExpect(status().isOk());
+        var datos = jdbc.queryForMap("SELECT id_postulacion, id_req_doc FROM documento WHERE id_documento = ?", tituloDeAna);
+        subir(ana, (Long) datos.get("id_postulacion"), (Long) datos.get("id_req_doc"), null, null).andExpect(status().isCreated());
+        em.flush();
+        em.clear();
+        buscar(admin, "texto", "titulo ana " + apellido).andExpect(jsonPath("$.totalElementos").value(1))
+                .andExpect(jsonPath("$.contenido[0].numeroVersion").value(2)).andExpect(jsonPath("$.contenido[0].estado").value("PENDIENTE"));
+    }
+
+    @Test
     @DisplayName("Encuentra por postulante, carnet, documento y emisor, sin importar tildes, mayúsculas ni orden")
     void porTexto() throws Exception {
         assertThat(ids(buscar(admin, "texto", apellido))).containsExactly(tituloDeLuis, carnetDeAna, tituloDeAna);
@@ -258,6 +270,7 @@ class BuscarDocumentosIntegrationTest {
         mockMvc.perform(post("/api/documentos/{id}/consulta", enlace).header("Authorization", admin)).andExpect(status().isNoContent());
         mockMvc.perform(get("/api/documentos/{id}/accesos", enlace).header("Authorization", admin)).andExpect(jsonPath("$.length()").value(1));
         buscar(admin, "texto", apellido, "formato", "ENLACE").andExpect(jsonPath("$.contenido[0].enlace").value("https://ejemplo.com/p"))
+                .andExpect(jsonPath("$.contenido[0].numeroVersion").value(1))
                 .andExpect(jsonPath("$.contenido[0].emisor").value("Ministerio"));
     }
 

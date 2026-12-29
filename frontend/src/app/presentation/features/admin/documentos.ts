@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { DocumentoService } from '../../../application/services/documento.service';
 import { ProgramaService } from '../../../application/services/programa.service';
-import { DocumentoEncontrado, EstadoDocumento, FiltroDocumentos } from '../../../domain/models/documento.model';
+import { DocumentoEncontrado, DocumentoVersion, EstadoDocumento, FiltroDocumentos } from '../../../domain/models/documento.model';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { PageResponse } from '../../../domain/models/usuario.model';
 import { ToastService } from '../../shared/services/toast.service';
@@ -13,17 +13,18 @@ import { abrirBlob, abrirEnlace, esEnlaceWeb } from '../../shared/utils/abrir-do
 import { descargarBlob } from '../../shared/utils/descargar-archivo';
 import { CATEGORIAS, FORMATOS, labelCategoria } from '../../shared/utils/documentos';
 import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colores';
+import { HistorialVersionesComponent } from './historial-versiones';
 import { ESTILOS_CAMPO } from './programa-form/estilos-campo';
 
 /** Buscador de documentos de todas las postulaciones que puede ver quien lo usa (el servidor limita los programas). */
 @Component({
   selector: 'app-documentos',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, HistorialVersionesComponent],
   template: `
   <div>
     <div class="mb-6">
       <h1 class="text-3xl font-extrabold text-primary-dark">Documentos</h1>
-      <p class="text-on-surface-variant">Encuentra un documento sin abrir cada postulación. Se muestra la versión actual de cada uno.</p>
+      <p class="text-on-surface-variant">Encuentra un documento sin abrir cada postulación. Haz clic en uno para ver el historial de sus versiones.</p>
     </div>
 
     <form (ngSubmit)="buscar()" class="bg-white rounded-xl shadow-card border border-outline-variant p-5 mb-5">
@@ -77,12 +78,17 @@ import { ESTILOS_CAMPO } from './programa-form/estilos-campo';
         </p>
         <ul class="divide-y divide-outline-variant">
           @for (d of p.contenido; track d.id) {
-            <li class="px-6 py-4 flex items-start justify-between gap-4 flex-wrap">
+            <li class="px-6 py-4">
+             <div class="flex items-start justify-between gap-4 flex-wrap">
               <div class="min-w-0 flex-1 basis-72">
-                <p class="font-semibold text-sm break-words">{{ d.nombreDocumento }} · {{ d.nombrePostulante }}</p>
+                <button type="button" (click)="alternarHistorial(d)" [attr.aria-expanded]="abierto() === d.id" [attr.aria-controls]="'historial-' + d.id"
+                  class="flex items-start gap-1 text-left font-semibold text-sm hover:text-primary">
+                  <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">{{ abierto() === d.id ? 'expand_less' : 'expand_more' }}</span>
+                  <span class="min-w-0 break-words">{{ d.nombreDocumento }} · {{ d.nombrePostulante }}</span>
+                </button>
                 <p class="text-xs text-on-surface-variant mt-0.5 break-words">CI {{ d.ci }} · {{ d.nombrePrograma }}{{ d.edicion ? ' · ' + d.edicion : '' }}</p>
                 <p class="text-xs text-on-surface-variant mt-0.5 break-words">
-                  {{ labelCategoria(d.categoria) }} · Cargado {{ d.fechaCarga | date:'dd/MM/yyyy' }}
+                  Versión {{ d.numeroVersion }} · {{ labelCategoria(d.categoria) }} · Cargado {{ d.fechaCarga | date:'dd/MM/yyyy' }}
                   @if (d.emisor) { · {{ d.emisor }} }
                   @if (d.fechaEmision) { · Emitido {{ d.fechaEmision | date:'dd/MM/yyyy' }} }
                 </p>
@@ -95,6 +101,17 @@ import { ESTILOS_CAMPO } from './programa-form/estilos-campo';
                 }
                 <a [routerLink]="['../postulaciones', d.idPostulacion]" class="hover:underline">Ficha</a>
               </div>
+             </div>
+             @if (abierto() === d.id) {
+               <div [id]="'historial-' + d.id" class="mt-3 bg-surface-low rounded-lg p-3">
+                 <p class="text-xs font-semibold text-on-surface-variant mb-2">Historial de versiones</p>
+                 @if (historial(); as versiones) {
+                   <app-historial-versiones [versiones]="versiones" (ver)="ver(d, $event)" (descargar)="descargar(d, $event)" />
+                 } @else {
+                   <p class="text-xs text-on-surface-variant" role="status">Cargando...</p>
+                 }
+               </div>
+             }
             </li>
           } @empty {
             <li class="px-6 py-10 text-center text-on-surface-variant">Ningún documento coincide con la búsqueda.</li>
@@ -131,6 +148,10 @@ export class DocumentosComponent implements OnInit {
   // Lo último que se buscó: al cambiar de página no debe contar lo que se esté escribiendo sin haber pulsado Buscar.
   private aplicado: FiltroDocumentos = {};
   private pedido?: Subscription;
+  /** El documento con el historial desplegado. */
+  abierto = signal<number | null>(null);
+  historial = signal<DocumentoVersion[] | null>(null);
+  private pedidoHistorial?: Subscription;
 
   constructor(private documentoService: DocumentoService, private programaService: ProgramaService, private toast: ToastService) {}
 
@@ -151,6 +172,7 @@ export class DocumentosComponent implements OnInit {
 
   cargar(numero: number): void {
     this.pedido?.unsubscribe();
+    this.cerrarHistorial();
     this.cargando.set(true);
     this.error.set(null);
     this.pedido = this.documentoService.buscar(this.aplicado, numero, 20).subscribe({
@@ -159,24 +181,44 @@ export class DocumentosComponent implements OnInit {
     });
   }
 
-  ver(d: DocumentoEncontrado): void {
-    if (d.tipo === 'ENLACE') {
-      if (!esEnlaceWeb(d.enlace)) { this.toast.notificar('El enlace no es una dirección web válida.', true); return; }
-      this.documentoService.registrarConsultaDeEnlace(d.id).subscribe({
-        next: () => abrirEnlace(d.enlace!),
+  // Se pide al desplegarlo, para no traer el historial de toda la página.
+  alternarHistorial(d: DocumentoEncontrado): void {
+    const cerrar = this.abierto() === d.id;
+    this.cerrarHistorial();
+    if (cerrar) return;
+    this.abierto.set(d.id);
+    this.pedidoHistorial = this.documentoService.listarPorPostulacion(d.idPostulacion).subscribe({
+      next: (docs) => this.historial.set(docs.find(x => x.id === d.id)?.versiones ?? []),
+      error: () => { this.cerrarHistorial(); this.toast.notificar('No se pudo cargar el historial.', true); },
+    });
+  }
+
+  private cerrarHistorial(): void {
+    this.pedidoHistorial?.unsubscribe();
+    this.abierto.set(null);
+    this.historial.set(null);
+  }
+
+  /** Sin versión, la actual. */
+  ver(d: DocumentoEncontrado, v?: DocumentoVersion): void {
+    if ((v ?? d).tipo === 'ENLACE') {
+      const enlace = (v ?? d).enlace;
+      if (!esEnlaceWeb(enlace)) { this.toast.notificar('El enlace no es una dirección web válida.', true); return; }
+      this.documentoService.registrarConsultaDeEnlace(d.id, v?.numero).subscribe({
+        next: () => abrirEnlace(enlace!),
         error: () => this.toast.notificar('No se pudo abrir el enlace.', true),
       });
       return;
     }
-    this.documentoService.obtenerArchivo(d.id, 'CONSULTA').subscribe({
+    this.documentoService.obtenerArchivo(d.id, 'CONSULTA', v?.numero).subscribe({
       next: abrirBlob,
       error: () => this.toast.notificar('No se pudo abrir el archivo.', true),
     });
   }
 
-  descargar(d: DocumentoEncontrado): void {
-    this.documentoService.obtenerArchivo(d.id, 'DESCARGA').subscribe({
-      next: (blob) => descargarBlob(blob, d.nombreArchivo ?? d.nombreDocumento),
+  descargar(d: DocumentoEncontrado, v?: DocumentoVersion): void {
+    this.documentoService.obtenerArchivo(d.id, 'DESCARGA', v?.numero).subscribe({
+      next: (blob) => descargarBlob(blob, (v ?? d).nombreArchivo ?? d.nombreDocumento),
       error: () => this.toast.notificar('No se pudo descargar el archivo.', true),
     });
   }

@@ -8,7 +8,7 @@ import { DocumentosComponent } from './documentos';
 
 function documento(cambios: Partial<DocumentoEncontrado> = {}): DocumentoEncontrado {
   return { id: 7, nombreDocumento: 'Título', categoria: null, tipo: 'PDF', nombreArchivo: 'titulo.pdf', enlace: null, emisor: null, fechaEmision: null,
-    fechaCarga: '2026-12-28', estado: 'PENDIENTE', idPostulacion: 5, idUsuario: 3, nombrePostulante: 'Ana Quispe', ci: '123', nombrePrograma: 'Taller',
+    fechaCarga: '2026-12-28', numeroVersion: 1, estado: 'PENDIENTE', idPostulacion: 5, idUsuario: 3, nombrePostulante: 'Ana Quispe', ci: '123', nombrePrograma: 'Taller',
     edicion: null, ...cambios };
 }
 
@@ -74,7 +74,32 @@ describe('DocumentosComponent', () => {
     URL.revokeObjectURL = vi.fn();
     const { pulsar } = await crear([documento()]);
     pulsar('Descargar');
-    expect(servicio['obtenerArchivo']).toHaveBeenCalledWith(7, 'DESCARGA');
+    expect(servicio['obtenerArchivo']).toHaveBeenCalledWith(7, 'DESCARGA', undefined);
+  });
+
+  it('al hacer clic despliega el historial de ese documento, y cada versión se abre por su número', async () => {
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    const version = (numero: number, motivo: string | null) => ({ numero, tipo: 'PDF', enlace: null, nombreArchivo: `v${numero}.pdf`, emisor: null, fechaEmision: null,
+      fechaCarga: '2026-12-28T10:00:00', nombreAutor: 'Ana Quispe', estado: motivo ? 'OBSERVADO' : 'PENDIENTE', motivo, nombreRevisor: null, fechaRevision: null });
+    const { fixture, el } = await crear([documento({ numeroVersion: 2 })]);
+    servicio['listarPorPostulacion'] = vi.fn(() => of([{ id: 6, versiones: [version(1, 'De otro documento')] }, { id: 7, versiones: [version(1, 'Falta el sello'), version(2, null)] }]));
+    const titulo = el.querySelector('button[aria-expanded]') as HTMLButtonElement;
+    expect(el.textContent).toContain('Versión 2');
+
+    titulo.click();
+    fixture.detectChanges();
+    expect(servicio['listarPorPostulacion']).toHaveBeenCalledWith(5);
+    expect(titulo.getAttribute('aria-expanded')).toBe('true');
+    expect(el.textContent).toContain('Falta el sello');
+    expect(el.textContent).not.toContain('De otro documento');
+    (el.querySelector('button[aria-label="Ver versión 1"]') as HTMLButtonElement).click();
+    expect(servicio['obtenerArchivo']).toHaveBeenCalledWith(7, 'CONSULTA', 1);
+
+    titulo.click();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Falta el sello');
+    abrir.mockRestore();
   });
 
   it('muestra el motivo si el servidor rechaza la búsqueda', async () => {
