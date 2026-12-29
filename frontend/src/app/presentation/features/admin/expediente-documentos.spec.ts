@@ -6,21 +6,22 @@ import { DocumentoResponse, EstadoDocumento } from '../../../domain/models/docum
 import { ExpedienteDocumentosComponent } from './expediente-documentos';
 
 function documento(estado: EstadoDocumento, enlace: string | null = null): DocumentoResponse {
-  const version = { numero: 1, tipo: enlace ? 'ENLACE' as const : 'PDF' as const, enlace, nombreArchivo: 'titulo.pdf', fechaCarga: '2026-12-28T10:00:00',
+  const version = { numero: 1, tipo: enlace ? 'ENLACE' as const : 'PDF' as const, enlace, nombreArchivo: 'titulo.pdf', emisor: 'UMSS', fechaEmision: '2020-05-10', fechaCarga: '2026-12-28T10:00:00',
     nombreAutor: null, estado, motivo: null, nombreRevisor: null, fechaRevision: null };
-  return { id: 7, idPostulacion: 5, idReqDocumento: 2, nombreReqDocumento: 'Título', rutaArchivo: 'x', tipo: version.tipo,
+  return { id: 7, idPostulacion: 5, idReqDocumento: 2, nombreReqDocumento: 'Título', categoria: null, rutaArchivo: 'x', tipo: version.tipo,
     fechaCarga: '2026-12-28', estado, motivo: null, puedeQuitarse: false, versiones: [version] };
 }
 
 describe('ExpedienteDocumentosComponent', () => {
-  let servicio: { aprobar: ReturnType<typeof vi.fn>; observar: ReturnType<typeof vi.fn> };
+  let servicio: { aprobar: ReturnType<typeof vi.fn>; observar: ReturnType<typeof vi.fn>; actualizarDatos: ReturnType<typeof vi.fn> };
 
   function crear(doc: DocumentoResponse, puedeEditar = true, estado = 'PENDIENTE') {
-    servicio = { aprobar: vi.fn(() => of(documento('APROBADO'))), observar: vi.fn(() => of(documento('OBSERVADO'))) };
+    servicio = { aprobar: vi.fn(() => of(documento('APROBADO'))), observar: vi.fn(() => of(documento('OBSERVADO'))),
+      actualizarDatos: vi.fn(() => of(documento('PENDIENTE'))) };
     TestBed.configureTestingModule({
       providers: [
         { provide: DocumentoService, useValue: servicio },
-        { provide: AuthService, useValue: { tienePermiso: () => puedeEditar } },
+        { provide: AuthService, useValue: { tienePermiso: () => puedeEditar, esAdmin: () => false } },
       ],
     });
     const fixture = TestBed.createComponent(ExpedienteDocumentosComponent);
@@ -67,6 +68,19 @@ describe('ExpedienteDocumentosComponent', () => {
     crear(documento('PENDIENTE', 'javascript:alert(1)')).boton('Ver')!.click();
     expect(abrir).not.toHaveBeenCalled();
     abrir.mockRestore();
+  });
+
+  it('corregir los datos parte de los actuales, y una fecha vaciada se manda como null', async () => {
+    const { fixture, el, boton } = crear(documento('PENDIENTE'));
+    boton('Corregir datos')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const fecha = el.querySelector('input[type=date]') as HTMLInputElement;
+    expect(fecha.value).toBe('2020-05-10');
+    fecha.value = '';
+    fecha.dispatchEvent(new Event('input'));
+    boton('Guardar datos')!.click();
+    expect(servicio.actualizarDatos).toHaveBeenCalledWith(7, { emisor: 'UMSS', fechaEmision: null });
   });
 
   it('dice cuándo no se registró el autor', () => {

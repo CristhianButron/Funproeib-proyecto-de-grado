@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.application.programas.dto;
 
+import org.certificaciones.funproeibbackend.domain.model.enums.CategoriaDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import jakarta.validation.constraints.*;
 import lombok.Data;
@@ -21,4 +22,7 @@ public class ReqDocumentoRequest {
 
     @NotNull
     private TipoDocumento tipoPermitido;
+
+    // Null = sin clasificar.
+    private CategoriaDocumento categoria;
 }

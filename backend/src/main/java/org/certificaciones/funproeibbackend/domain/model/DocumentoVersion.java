@@ -5,6 +5,7 @@ import lombok.*;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 // Cada archivo o enlace entregado para un documento, con el resultado de su revisión. No se reemplaza: la corrección es otra versión.
@@ -37,6 +38,14 @@ public class DocumentoVersion {
 
     @Column(name = "fecha_carga", nullable = false)
     private LocalDateTime fechaCarga;
+
+    @Setter(AccessLevel.PACKAGE)
+    @Column(name = "emisor", length = DatosEmision.EMISOR_MAXIMO)
+    private String emisor;
+
+    @Setter(AccessLevel.PACKAGE)
+    @Column(name = "fecha_emision")
+    private LocalDate fechaEmision;
 
     // Autor y revisor son copias, no llaves foráneas: el historial debe seguir diciendo quién fue aunque esa cuenta se elimine.
     // Autor null = se subió antes de que existiera este registro.

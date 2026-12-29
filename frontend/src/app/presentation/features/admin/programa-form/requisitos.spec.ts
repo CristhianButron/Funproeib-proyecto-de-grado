@@ -7,7 +7,7 @@ import { ToastService } from '../../../shared/services/toast.service';
 import { ReqDocumentoResponse } from '../../../../domain/models/documento.model';
 
 function requisito(id: number, nombreDocumento: string): ReqDocumentoResponse {
-  return { id, idPrograma: 9, nombrePrograma: 'Diplomado EIB', nombreDocumento, descripcion: '', obligatorio: true, tipoPermitido: 'PDF' };
+  return { id, idPrograma: 9, nombrePrograma: 'Diplomado EIB', nombreDocumento, descripcion: '', obligatorio: true, tipoPermitido: 'PDF', categoria: null };
 }
 
 describe('ProgramaRequisitos - CRUD de requisitos de documentos', () => {

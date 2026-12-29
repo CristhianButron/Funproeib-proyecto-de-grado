@@ -2,16 +2,18 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, Signal, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { PostulacionService } from '../../../application/services/postulacion.service';
 import { DocumentoService } from '../../../application/services/documento.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ReqDocumentoService } from '../../../application/services/reqdoc.service';
 import { PreguntaService, RespuestaService } from '../../../application/services/pregunta.service';
 import { PostulacionResponse } from '../../../domain/models/postulacion.model';
-import { DocumentoResponse, DocumentoVersion, ReqDocumentoResponse, TipoDocumento } from '../../../domain/models/documento.model';
+import { DatosDocumento, DocumentoResponse, DocumentoVersion, ReqDocumentoResponse, TipoDocumento } from '../../../domain/models/documento.model';
 import { PreguntaResponse, RespuestaResponse } from '../../../domain/models/pregunta.model';
 import { ToastService } from '../../shared/services/toast.service';
-import { abrirBlob, abrirEnlace } from '../../shared/utils/abrir-documento';
+import { abrirBlob, abrirEnlace, esEnlaceWeb } from '../../shared/utils/abrir-documento';
+import { hoy } from '../../shared/utils/documentos';
 import { badgeDocumento, badgePostulacion, labelDocumento } from '../../shared/utils/estado-colores';
 import { errorDeRespuesta, preguntasQueAplican, respuestaLegible } from '../../../domain/rules/respuestas';
 import { CampoRespuestaComponent } from './campo-respuesta';
@@ -82,6 +84,14 @@ import { CampoRespuestaComponent } from './campo-respuesta';
                 @if (esEditable() && admiteEntrega(req.id)) {
                   <div class="mt-3">
                     @if (docDe(req.id)) { <p class="text-xs font-semibold mb-1">Subir versión corregida</p> }
+                    <div class="flex gap-2 flex-wrap mb-2">
+                      <label class="text-xs text-on-surface-variant">Quién lo emitió (opcional)
+                        <input [(ngModel)]="datosDe(req.id).emisor" maxlength="150" class="campo block w-56 max-w-full" placeholder="Ej.: Universidad Mayor de San Simón" />
+                      </label>
+                      <label class="text-xs text-on-surface-variant">Fecha de emisión (opcional)
+                        <input type="date" [(ngModel)]="datosDe(req.id).fechaEmision" [max]="hoy" class="campo block" />
+                      </label>
+                    </div>
                     @if (req.tipoPermitido !== 'ENLACE') {
                       <div>
                         <div class="flex items-center gap-2">
@@ -213,6 +223,8 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   rutas: Record<number, string> = {};
   archivos: Record<number, File> = {};
   subiendo: Record<number, boolean> = {};
+  datos: Record<number, DatosDocumento> = {};
+  hoy = hoy();
   erroresCampo: Record<string, boolean> = {};
   erroresRespuesta: Record<number, string | null> = {};
 
@@ -253,8 +265,11 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   }
 
   private cargarDependencias(po: PostulacionResponse): void {
-    this.reqDocService.listarPorPrograma(po.idPrograma).subscribe(r => this.requisitos.set(r));
-    this.documentoService.listarPorPostulacion(po.id).subscribe(d => this.documentos.set(d));
+    // Juntos: si se mostraran los requisitos sin saber qué se entregó, una corrección no partiría de los datos de la versión observada.
+    forkJoin([this.reqDocService.listarPorPrograma(po.idPrograma), this.documentoService.listarPorPostulacion(po.id)]).subscribe({
+      next: ([requisitos, documentos]) => { this.documentos.set(documentos); this.requisitos.set(requisitos); },
+      error: () => this.notificar('No se pudieron cargar los documentos. Actualiza la página.', true),
+    });
     this.preguntaService.listarPorPrograma(po.idPrograma).subscribe(q => this.preguntas.set(q));
     this.respuestaService.listarPorPostulacion(po.id).subscribe(rs => {
       const mapa: Record<number, RespuestaResponse> = {};
@@ -277,6 +292,15 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     return this.documentos().find(d => d.idReqDocumento === idReq);
   }
 
+  /** Lo escrito para la próxima entrega; una corrección parte de los datos de la versión observada. */
+  datosDe(idReq: number): DatosDocumento {
+    if (!this.datos[idReq]) {
+      const actual = this.docDe(idReq)?.versiones.at(-1);
+      this.datos[idReq] = { emisor: actual?.emisor ?? null, fechaEmision: actual?.fechaEmision ?? null };
+    }
+    return this.datos[idReq];
+  }
+
   /** Falta entregarlo, o hay que corregirlo. */
   admiteEntrega(idReq: number): boolean {
     const doc = this.docDe(idReq);
@@ -287,6 +311,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   private documentoEntregado(doc: DocumentoResponse): void {
     this.documentos.update(l => [...l.filter(d => d.id !== doc.id), doc]);
     delete this.rutas[doc.idReqDocumento];
+    delete this.datos[doc.idReqDocumento];
   }
 
   docsCargados(): number {
@@ -299,7 +324,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   subirEnlace(req: ReqDocumentoResponse): void {
     const ruta = this.rutas[req.id];
     if (!ruta) { this.erroresCampo['doc-' + req.id] = true; return; }
-    this.documentoService.registrar({ idPostulacion: this.idPostulacion, idReqDocumento: req.id, rutaArchivo: ruta, tipo: req.tipoPermitido as TipoDocumento })
+    this.documentoService.registrar({ idPostulacion: this.idPostulacion, idReqDocumento: req.id, rutaArchivo: ruta, tipo: req.tipoPermitido as TipoDocumento, ...this.datosParaEnviar(req.id) })
       .subscribe({
         next: (doc) => {
           this.documentoEntregado(doc);
@@ -308,6 +333,12 @@ export class PortalPostulacionDetalleComponent implements OnInit {
         },
         error: (err) => this.notificar(err.mensaje || 'Error al subir documento', true),
       });
+  }
+
+  // Un campo de fecha vaciado queda en '' y el servidor espera null.
+  private datosParaEnviar(idReq: number): DatosDocumento {
+    const { emisor, fechaEmision } = this.datosDe(idReq);
+    return { emisor: emisor || null, fechaEmision: fechaEmision || null };
   }
 
   archivoSeleccionado(event: Event, req: ReqDocumentoResponse): void {
@@ -320,7 +351,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     const archivo = this.archivos[req.id];
     if (!archivo) { this.erroresCampo['doc-' + req.id] = true; return; }
     this.subiendo[req.id] = true;
-    this.documentoService.subirArchivo(this.idPostulacion, req.id, archivo).subscribe({
+    this.documentoService.subirArchivo(this.idPostulacion, req.id, archivo, this.datosParaEnviar(req.id)).subscribe({
       next: (doc) => {
         delete this.subiendo[req.id];
         delete this.archivos[req.id];
@@ -356,10 +387,14 @@ export class PortalPostulacionDetalleComponent implements OnInit {
 
   verDocumento(doc: DocumentoResponse, version: DocumentoVersion = doc.versiones[doc.versiones.length - 1]): void {
     if (version.tipo === 'ENLACE') {
-      if (!abrirEnlace(version.enlace ?? '')) this.notificar('El enlace no es una dirección web válida.', true);
+      if (!esEnlaceWeb(version.enlace)) { this.notificar('El enlace no es una dirección web válida.', true); return; }
+      this.documentoService.registrarConsultaDeEnlace(doc.id, version.numero).subscribe({
+        next: () => abrirEnlace(version.enlace!),
+        error: () => this.notificar('No se pudo abrir el enlace.', true),
+      });
       return;
     }
-    this.documentoService.obtenerVersion(doc.id, version.numero).subscribe({
+    this.documentoService.obtenerArchivo(doc.id, 'CONSULTA', version.numero).subscribe({
       next: abrirBlob,
       error: () => this.notificar('No se pudo abrir el archivo.', true),
     });

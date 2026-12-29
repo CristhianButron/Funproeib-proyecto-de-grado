@@ -3,7 +3,8 @@ import { FormsModule } from '@angular/forms';
 import { ReqDocumentoService } from '../../../../application/services/reqdoc.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
 import { ToastService } from '../../../shared/services/toast.service';
-import { ReqDocumentoResponse, TipoDocumento } from '../../../../domain/models/documento.model';
+import { CategoriaDocumento, ReqDocumentoResponse, TipoDocumento } from '../../../../domain/models/documento.model';
+import { CATEGORIAS, labelCategoria } from '../../../shared/utils/documentos';
 import { SeccionEncabezadoComponent } from './seccion-encabezado';
 import { ESTILOS_CAMPO } from './estilos-campo';
 
@@ -27,6 +28,10 @@ import { ESTILOS_CAMPO } from './estilos-campo';
                 <option value="ENLACE">Enlace</option>
               </select>
               <select [(ngModel)]="edicionReq.obligatorio" class="campo"><option [ngValue]="true">Obligatorio</option><option [ngValue]="false">Opcional</option></select>
+              <select [(ngModel)]="edicionReq.categoria" class="campo col-span-2" aria-label="Categoría">
+                <option [ngValue]="null">Categoría: sin clasificar</option>
+                @for (c of CATEGORIAS; track c.valor) { <option [ngValue]="c.valor">{{ c.label }}</option> }
+              </select>
             </div>
             <div class="flex gap-2">
               <button (click)="guardarEdicionReq(r)" [disabled]="guardandoReq()" class="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary-dark transition-colors">Guardar</button>
@@ -39,7 +44,7 @@ import { ESTILOS_CAMPO } from './estilos-campo';
                   <p class="font-semibold text-sm text-on-surface">{{ r.nombreDocumento }}</p>
                   <span class="px-2 py-0.5 rounded-full text-xs font-bold" [class]="r.obligatorio ? 'bg-error-container text-on-error-container' : 'bg-surface-high text-on-surface-variant'">{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
                 </div>
-                <p class="text-xs text-on-surface-variant mt-1">{{ r.descripcion }} · {{ labelTipoPermitido(r.tipoPermitido) }}</p>
+                <p class="text-xs text-on-surface-variant mt-1">{{ r.descripcion }} · {{ labelTipoPermitido(r.tipoPermitido) }} · {{ labelCategoria(r.categoria) }}</p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 <button (click)="iniciarEdicionReq(r)" class="px-2.5 py-1.5 rounded-lg text-primary hover:bg-primary-fixed text-xs font-semibold transition-colors">Editar</button>
@@ -62,6 +67,10 @@ import { ESTILOS_CAMPO } from './estilos-campo';
         <option value="ENLACE">Enlace</option>
       </select>
       <select [(ngModel)]="nuevoReq.obligatorio" class="campo"><option [ngValue]="true">Obligatorio</option><option [ngValue]="false">Opcional</option></select>
+      <select [(ngModel)]="nuevoReq.categoria" class="campo col-span-2" aria-label="Categoría">
+        <option [ngValue]="null">Categoría: sin clasificar</option>
+        @for (c of CATEGORIAS; track c.valor) { <option [ngValue]="c.valor">{{ c.label }}</option> }
+      </select>
       <button (click)="agregarReq()" class="col-span-2 py-2.5 rounded-lg bg-primary text-white font-semibold hover:bg-primary-dark transition-colors text-sm flex items-center justify-center gap-1">
         <span class="material-symbols-outlined text-[18px]">add</span> Agregar requisito
       </button>
@@ -72,12 +81,14 @@ import { ESTILOS_CAMPO } from './estilos-campo';
 })
 export class ProgramaRequisitosComponent implements OnInit {
   idPrograma = input.required<number>();
+  CATEGORIAS = CATEGORIAS;
+  labelCategoria = labelCategoria;
   requisitos = signal<ReqDocumentoResponse[]>([]);
-  nuevoReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean } =
-    { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true };
+  nuevoReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean; categoria: CategoriaDocumento | null } =
+    { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true, categoria: null };
   editandoReqId = signal<number | null>(null);
-  edicionReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean } =
-    { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true };
+  edicionReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean; categoria: CategoriaDocumento | null } =
+    { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true, categoria: null };
   guardandoReq = signal(false);
 
   constructor(private reqDocService: ReqDocumentoService, private confirmDialog: ConfirmDialogService, private toast: ToastService) {}
@@ -95,14 +106,14 @@ export class ProgramaRequisitosComponent implements OnInit {
     const idPrograma = this.idPrograma();
     if (!this.nuevoReq.nombreDocumento) return;
     this.reqDocService.crear({ idPrograma, ...this.nuevoReq }).subscribe({
-      next: (r) => { this.requisitos.update(l => [...l, r]); this.nuevoReq = { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true }; this.toast.notificar('Requisito agregado', false); },
+      next: (r) => { this.requisitos.update(l => [...l, r]); this.nuevoReq = { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true, categoria: null }; this.toast.notificar('Requisito agregado', false); },
       error: (err) => this.toast.notificar(err.mensaje || 'Error al agregar requisito', true),
     });
   }
 
   iniciarEdicionReq(r: ReqDocumentoResponse): void {
     this.editandoReqId.set(r.id);
-    this.edicionReq = { nombreDocumento: r.nombreDocumento, descripcion: r.descripcion ?? '', tipoPermitido: r.tipoPermitido, obligatorio: r.obligatorio };
+    this.edicionReq = { nombreDocumento: r.nombreDocumento, descripcion: r.descripcion ?? '', tipoPermitido: r.tipoPermitido, obligatorio: r.obligatorio, categoria: r.categoria };
   }
 
   cancelarEdicionReq(): void {

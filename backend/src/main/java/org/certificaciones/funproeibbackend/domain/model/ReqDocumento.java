@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.domain.model;
 
+import org.certificaciones.funproeibbackend.domain.model.enums.CategoriaDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import jakarta.persistence.*;
 import lombok.*;
@@ -36,6 +37,11 @@ public class ReqDocumento {
     @Column(name = "tipo_permitido", length = 20)
     private TipoDocumento tipoPermitido;
 
+    // Null = sin clasificar. La heredan todos los documentos entregados para este requisito.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "categoria", length = 30)
+    private CategoriaDocumento categoria;
+
     public ReqDocumento copiarPara(Programa otro) {
         return ReqDocumento.builder()
                 .programa(otro)
@@ -43,6 +49,7 @@ public class ReqDocumento {
                 .descripcion(descripcion)
                 .obligatorio(obligatorio)
                 .tipoPermitido(tipoPermitido)
+                .categoria(categoria)
                 .build();
     }
 }

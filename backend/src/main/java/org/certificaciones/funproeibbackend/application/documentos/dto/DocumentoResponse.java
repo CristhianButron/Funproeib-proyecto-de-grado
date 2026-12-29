@@ -3,6 +3,7 @@ package org.certificaciones.funproeibbackend.application.documentos.dto;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import lombok.Builder;
 import lombok.Data;
+import org.certificaciones.funproeibbackend.domain.model.enums.CategoriaDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoDocumento;
 
 import java.time.LocalDate;
@@ -15,6 +16,8 @@ public class DocumentoResponse {
     private Long idPostulacion;
     private Long idReqDocumento;
     private String nombreReqDocumento;
+    // Null = sin clasificar.
+    private CategoriaDocumento categoria;
     private String rutaArchivo;
     // Nombre original (sin el prefijo UUID interno); el frontend lo usa para forzar la descarga con ese nombre.
     private String nombreArchivo;

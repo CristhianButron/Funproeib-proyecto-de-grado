@@ -3,17 +3,19 @@ import { Component, computed, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../application/services/auth.service';
 import { DocumentoService } from '../../../application/services/documento.service';
-import { DocumentoResponse, DocumentoVersion } from '../../../domain/models/documento.model';
+import { AccesoDocumento, DatosDocumento, DocumentoResponse, DocumentoVersion } from '../../../domain/models/documento.model';
 import { EstadoPostulacion } from '../../../domain/models/postulacion.model';
 import { ToastService } from '../../shared/services/toast.service';
-import { abrirBlob, abrirEnlace } from '../../shared/utils/abrir-documento';
+import { abrirBlob, abrirEnlace, esEnlaceWeb } from '../../shared/utils/abrir-documento';
 import { descargarBlob } from '../../shared/utils/descargar-archivo';
+import { hoy, labelCategoria } from '../../shared/utils/documentos';
 import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colores';
+import { HistorialVersionesComponent } from './historial-versiones';
 
 /** Documentos de una postulación para quien los revisa: aprobar, observar con un motivo y consultar cada versión. */
 @Component({
   selector: 'app-expediente-documentos',
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, HistorialVersionesComponent],
   template: `
     <div class="space-y-2">
       @for (d of documentos(); track d.id) {
@@ -21,7 +23,13 @@ import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colore
           <div class="flex items-center justify-between gap-3 flex-wrap">
             <div class="min-w-0">
               <p class="font-semibold text-sm break-words">{{ d.nombreReqDocumento }}</p>
-              <p class="text-xs text-on-surface-variant">{{ d.tipo === 'ENLACE' ? 'Enlace' : 'Archivo' }} · versión {{ actual(d).numero }} · {{ actual(d).fechaCarga | date:'dd/MM/yyyy' }}</p>
+              <p class="text-xs text-on-surface-variant">{{ d.tipo === 'ENLACE' ? 'Enlace' : 'Archivo' }} · versión {{ actual(d).numero }} · {{ actual(d).fechaCarga | date:'dd/MM/yyyy' }} · {{ labelCategoria(d.categoria) }}</p>
+              <p class="text-xs text-on-surface-variant break-words">
+                Emisor: {{ actual(d).emisor || 'sin dato' }} · Emitido: {{ (actual(d).fechaEmision | date:'dd/MM/yyyy') || 'sin dato' }}
+                @if (puedeRevisar() && corrigiendo() !== d.id) {
+                  <button type="button" (click)="empezarCorreccion(d)" class="ml-1 font-semibold text-primary hover:underline">Corregir datos</button>
+                }
+              </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" (click)="ver(d, actual(d))" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
@@ -48,6 +56,19 @@ import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colore
             <p class="mt-3 p-3 rounded-lg bg-error-container text-on-error-container text-sm break-words whitespace-pre-line"><b>Observación:</b> {{ d.motivo }}</p>
           }
 
+          @if (corrigiendo() === d.id) {
+            <div class="mt-3 flex items-end gap-2 flex-wrap">
+              <label class="text-xs font-semibold">Emisor
+                <input [(ngModel)]="datos.emisor" maxlength="150" class="block mt-1 w-64 max-w-full px-3 py-1.5 rounded-lg border border-outline-variant text-sm font-normal outline-none focus:border-primary" />
+              </label>
+              <label class="text-xs font-semibold">Fecha de emisión
+                <input type="date" [(ngModel)]="datos.fechaEmision" [max]="hoy" class="block mt-1 px-3 py-1.5 rounded-lg border border-outline-variant text-sm font-normal outline-none focus:border-primary" />
+              </label>
+              <button type="button" (click)="corregir(d)" [disabled]="guardando()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary text-white disabled:opacity-50">Guardar datos</button>
+              <button type="button" (click)="corrigiendo.set(null)" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-high">Cancelar</button>
+            </div>
+          }
+
           @if (observando() === d.id) {
             <div class="mt-3">
               <label class="text-xs font-semibold" [attr.for]="'motivo-' + d.id">¿Qué debe corregir el postulante?</label>
@@ -64,27 +85,19 @@ import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colore
 
           <details class="mt-2">
             <summary class="text-xs font-semibold text-on-surface-variant cursor-pointer">Historial de versiones ({{ d.versiones.length }})</summary>
-            <ol class="mt-2 space-y-2">
-              @for (v of d.versiones; track v.numero) {
-                <li class="bg-white rounded-lg px-3 py-2 text-xs">
-                  <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <p><b>Versión {{ v.numero }}</b> · {{ v.fechaCarga | date:'dd/MM/yyyy HH:mm' }} · {{ v.nombreAutor || 'autor no registrado' }}</p>
-                    <div class="flex items-center gap-2">
-                      <button type="button" (click)="ver(d, v)" [attr.aria-label]="'Ver versión ' + v.numero" class="font-semibold text-primary hover:underline">Ver</button>
-                      @if (v.tipo !== 'ENLACE') {
-                        <button type="button" (click)="descargar(d, v)" [attr.aria-label]="'Descargar versión ' + v.numero" class="font-semibold text-primary hover:underline">Descargar</button>
-                      }
-                      <span class="px-2 py-0.5 rounded-full font-bold" [class]="badge(v.estado)">{{ label(v.estado) }}</span>
-                    </div>
-                  </div>
-                  @if (v.fechaRevision) {
-                    <p class="text-on-surface-variant mt-1">Revisado el {{ v.fechaRevision | date:'dd/MM/yyyy HH:mm' }}{{ v.nombreRevisor ? ' por ' + v.nombreRevisor : '' }}</p>
-                  }
-                  @if (v.motivo) { <p class="mt-1 break-words whitespace-pre-line">{{ v.motivo }}</p> }
-                </li>
-              }
-            </ol>
+            <app-historial-versiones class="block mt-2" [versiones]="d.versiones" (ver)="ver(d, $event)" (descargar)="descargar(d, $event)" />
           </details>
+          @if (esAdmin()) {
+            <details class="mt-2" (toggle)="cargarAccesos(d, $event)">
+              <summary class="text-xs font-semibold text-on-surface-variant cursor-pointer">Quién lo consultó o descargó</summary>
+              <ul class="mt-2 space-y-1 text-xs">
+                @for (a of accesos()[d.id]; track $index) {
+                  <li>{{ a.fecha | date:'dd/MM/yyyy HH:mm' }} · {{ a.nombreUsuario || 'usuario no registrado' }} · {{ a.accion === 'DESCARGA' ? 'descargó' : 'consultó' }} la versión {{ a.numeroVersion }}</li>
+                } @empty { <li class="text-on-surface-variant">{{ accesos()[d.id] ? 'Nadie todavía.' : 'Cargando...' }}</li> }
+              </ul>
+              @if (accesos()[d.id]?.length === 50) { <p class="text-xs text-on-surface-variant mt-1">Se muestran los 50 más recientes.</p> }
+            </details>
+          }
         </div>
       } @empty {
         <p class="text-sm text-on-surface-variant">Sin documentos cargados.</p>
@@ -101,13 +114,19 @@ export class ExpedienteDocumentosComponent {
   observando = signal<number | null>(null);
   guardando = signal(false);
   motivo = '';
+  corrigiendo = signal<number | null>(null);
+  datos: DatosDocumento = { emisor: null, fechaEmision: null };
+  accesos = signal<Record<number, AccesoDocumento[]>>({});
+  hoy = hoy();
 
   // Mismas reglas que exige el servidor.
   puedeRevisar = computed(() => this.auth.tienePermiso('POSTULANTES_EDITAR'));
+  esAdmin = computed(() => this.auth.esAdmin());
   enTramite = computed(() => this.estadoPostulacion() === 'INCOMPLETA' || this.estadoPostulacion() === 'PENDIENTE');
 
   badge = badgeDocumento;
   label = labelDocumento;
+  labelCategoria = labelCategoria;
 
   constructor(private documentoService: DocumentoService, private auth: AuthService, private toast: ToastService) {}
 
@@ -118,6 +137,29 @@ export class ExpedienteDocumentosComponent {
   empezarObservacion(d: DocumentoResponse): void {
     this.motivo = '';
     this.observando.set(d.id);
+  }
+
+  empezarCorreccion(d: DocumentoResponse): void {
+    const { emisor, fechaEmision } = this.actual(d);
+    this.datos = { emisor, fechaEmision };
+    this.corrigiendo.set(d.id);
+  }
+
+  corregir(d: DocumentoResponse): void {
+    this.guardando.set(true);
+    this.documentoService.actualizarDatos(d.id, { emisor: this.datos.emisor, fechaEmision: this.datos.fechaEmision || null }).subscribe({
+      next: (actualizado) => { this.corrigiendo.set(null); this.terminar(actualizado, 'Datos del documento corregidos'); },
+      error: (err) => this.fallar(err.mensaje || 'No se pudieron corregir los datos'),
+    });
+  }
+
+  // Se piden cada vez que se despliega: pudo haber accesos nuevos.
+  cargarAccesos(d: DocumentoResponse, evento: Event): void {
+    if (!(evento.target as HTMLDetailsElement).open) return;
+    this.documentoService.listarAccesos(d.id).subscribe({
+      next: (lista) => this.accesos.update(a => ({ ...a, [d.id]: lista })),
+      error: () => this.toast.notificar('No se pudo cargar quién consultó el documento.', true),
+    });
   }
 
   aprobar(d: DocumentoResponse): void {
@@ -138,10 +180,14 @@ export class ExpedienteDocumentosComponent {
 
   ver(d: DocumentoResponse, v: DocumentoVersion): void {
     if (v.tipo === 'ENLACE') {
-      if (!abrirEnlace(v.enlace ?? '')) this.toast.notificar('El enlace no es una dirección web válida.', true);
+      if (!esEnlaceWeb(v.enlace)) { this.toast.notificar('El enlace no es una dirección web válida.', true); return; }
+      this.documentoService.registrarConsultaDeEnlace(d.id, v.numero).subscribe({
+        next: () => abrirEnlace(v.enlace!),
+        error: () => this.toast.notificar('No se pudo abrir el enlace.', true),
+      });
       return;
     }
-    this.documentoService.obtenerVersion(d.id, v.numero).subscribe({
+    this.documentoService.obtenerArchivo(d.id, 'CONSULTA', v.numero).subscribe({
       next: abrirBlob,
       error: () => this.toast.notificar('No se pudo abrir el archivo.', true),
     });
@@ -149,7 +195,7 @@ export class ExpedienteDocumentosComponent {
 
   // A diferencia de "Ver" (abre en pestaña nueva), fuerza la descarga con el nombre original.
   descargar(d: DocumentoResponse, v: DocumentoVersion): void {
-    this.documentoService.obtenerVersion(d.id, v.numero).subscribe({
+    this.documentoService.obtenerArchivo(d.id, 'DESCARGA', v.numero).subscribe({
       next: (blob) => descargarBlob(blob, v.nombreArchivo ?? d.nombreReqDocumento),
       error: () => this.toast.notificar('No se pudo descargar el archivo.', true),
     });

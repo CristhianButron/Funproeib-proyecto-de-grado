@@ -28,6 +28,9 @@ import org.certificaciones.funproeibbackend.domain.repository.PostulacionReposit
 import org.certificaciones.funproeibbackend.domain.repository.ReqDocumentoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.certificaciones.funproeibbackend.application.documentos.dto.DatosDocumentoRequest;
+import org.certificaciones.funproeibbackend.domain.model.enums.AccionDocumento;
+import org.certificaciones.funproeibbackend.domain.repository.AccesoDocumentoRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,6 +39,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +51,7 @@ import static org.mockito.Mockito.*;
 @DisplayName("DocumentoService - carga de documentos")
 class DocumentoServiceImplTest {
 
+    private static final DatosDocumentoRequest SIN_DATOS = new DatosDocumentoRequest(null, null);
     private static final byte[] PDF_VALIDO = "%PDF-1.4\ncontenido".getBytes();
 
     @Mock private DocumentoRepository documentoRepository;
@@ -55,6 +60,7 @@ class DocumentoServiceImplTest {
     @Mock private PostulacionCompletitudService completitudService;
     @Mock private UsuarioRepository usuarioRepository;
     @Mock private EmailService emailService;
+    @Mock private AccesoDocumentoRepository accesoRepository;
 
     private DocumentoServiceImpl service;
 
@@ -87,7 +93,8 @@ class DocumentoServiceImplTest {
 
         service = new DocumentoServiceImpl(documentoRepository, postulacionRepository, reqDocumentoRepository,
                 completitudService, new AlmacenamientoArchivosLocal(carpetaSubidas.toString()), new AccesoProgramaService(),
-                Optional::empty, usuarioRepository, emailService);
+                Optional::empty, usuarioRepository, emailService,
+                new RegistroAccesosDocumento(accesoRepository, Optional::empty, usuarioRepository));
     }
 
     @Test
@@ -154,7 +161,7 @@ class DocumentoServiceImplTest {
         when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(documentoRepository.findById(10L)).thenReturn(Optional.of(Documento.builder().id(10L).postulacion(postulacion).build()));
 
-        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, new ArchivoSubido("cv.pdf", PDF_VALIDO)))
+        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, new ArchivoSubido("cv.pdf", PDF_VALIDO), SIN_DATOS))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("trámite");
         assertThatThrownBy(() -> service.eliminar(10L)).isInstanceOf(BusinessException.class).hasMessageContaining("trámite");
         verify(documentoRepository, never()).delete(any());
@@ -174,10 +181,10 @@ class DocumentoServiceImplTest {
             when(documentoRepository.findById(10L)).thenReturn(Optional.of(documento));
 
             assertThatThrownBy(() -> service.listarPorPostulacion(5L)).isInstanceOf(AccessDeniedException.class);
-            assertThatThrownBy(() -> service.descargar(10L)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> service.descargar(10L, AccionDocumento.CONSULTA)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> service.aprobar(10L)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> service.observar(10L, "x")).isInstanceOf(AccessDeniedException.class);
-            assertThatThrownBy(() -> service.descargarVersion(10L, 1)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> service.descargarVersion(10L, 1, AccionDocumento.CONSULTA)).isInstanceOf(AccessDeniedException.class);
         } finally {
             SecurityContextHolder.clearContext();
         }
@@ -191,7 +198,7 @@ class DocumentoServiceImplTest {
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
         when(documentoRepository.save(any(Documento.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        DocumentoResponse res = service.subirArchivo(5L, 7L, archivo);
+        DocumentoResponse res = service.subirArchivo(5L, 7L, archivo, SIN_DATOS);
 
         assertThat(res.getRutaArchivo()).startsWith("postulacion-5/").endsWith("hoja-vida.pdf");
         assertThat(res.getNombreArchivo()).isEqualTo("hoja-vida.pdf");
@@ -206,7 +213,7 @@ class DocumentoServiceImplTest {
         when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
 
-        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo))
+        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo, SIN_DATOS))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("solo acepta archivos PDF");
         verify(documentoRepository, never()).save(any());
@@ -219,7 +226,7 @@ class DocumentoServiceImplTest {
         when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
 
-        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo))
+        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo, SIN_DATOS))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("solo acepta archivos PDF");
         verify(documentoRepository, never()).save(any());
@@ -238,7 +245,7 @@ class DocumentoServiceImplTest {
         ArgumentCaptor<Documento> captor = ArgumentCaptor.forClass(Documento.class);
         when(documentoRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
 
-        service.subirArchivo(5L, 9L, archivo);
+        service.subirArchivo(5L, 9L, archivo, SIN_DATOS);
 
         assertThat(captor.getValue().getTipo()).isEqualTo(TipoDocumento.WORD);
     }
@@ -253,7 +260,7 @@ class DocumentoServiceImplTest {
         when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(10L)).thenReturn(Optional.of(reqPng));
 
-        assertThatThrownBy(() -> service.subirArchivo(5L, 10L, archivo))
+        assertThatThrownBy(() -> service.subirArchivo(5L, 10L, archivo, SIN_DATOS))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("solo acepta imágenes PNG");
         verify(documentoRepository, never()).save(any());
@@ -266,7 +273,7 @@ class DocumentoServiceImplTest {
         when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(8L)).thenReturn(Optional.of(reqEnlace));
 
-        assertThatThrownBy(() -> service.subirArchivo(5L, 8L, archivo))
+        assertThatThrownBy(() -> service.subirArchivo(5L, 8L, archivo, SIN_DATOS))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("enlace");
         verify(documentoRepository, never()).save(any());
@@ -285,11 +292,11 @@ class DocumentoServiceImplTest {
             d.setId(99L);
             return d;
         });
-        DocumentoResponse subido = service.subirArchivo(5L, 7L, archivo);
+        DocumentoResponse subido = service.subirArchivo(5L, 7L, archivo, SIN_DATOS);
 
         when(documentoRepository.findById(99L)).thenReturn(Optional.of(captor.getValue()));
 
-        ArchivoDescargable descargado = service.descargar(subido.getId());
+        ArchivoDescargable descargado = service.descargar(subido.getId(), AccionDocumento.DESCARGA);
 
         assertThat(descargado.getNombreArchivo()).isEqualTo("hoja-vida.pdf");
         assertThat(descargado.getContentType()).isEqualTo("application/pdf");
@@ -298,13 +305,14 @@ class DocumentoServiceImplTest {
     @Test
     @DisplayName("Rechaza descargar un documento que es un enlace, no un archivo")
     void descargar_documentoEsEnlace_lanzaExcepcion() {
-        Documento documentoEnlace = Documento.builder().id(10L).postulacion(postulacion).reqDocumento(reqEnlace)
-                .rutaArchivo("https://ejemplo.com/carta.pdf").tipo(TipoDocumento.ENLACE).build();
+        Documento documentoEnlace = Documento.builder().id(10L).postulacion(postulacion).reqDocumento(reqEnlace).build();
+        documentoEnlace.agregarVersion("https://ejemplo.com/carta.pdf", TipoDocumento.ENLACE, 3L, "Ana", LocalDateTime.now());
         when(documentoRepository.findById(10L)).thenReturn(Optional.of(documentoEnlace));
 
-        assertThatThrownBy(() -> service.descargar(10L))
+        assertThatThrownBy(() -> service.descargar(10L, AccionDocumento.CONSULTA))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("enlace");
+        verifyNoInteractions(accesoRepository);
     }
 
     @Test
@@ -319,7 +327,7 @@ class DocumentoServiceImplTest {
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
         when(reqDocumentoRepository.findById(8L)).thenReturn(Optional.of(reqEnlace));
 
-        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, new ArchivoSubido("cv.pdf", PDF_VALIDO)))
+        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, new ArchivoSubido("cv.pdf", PDF_VALIDO), SIN_DATOS))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("programa");
         assertThatThrownBy(() -> service.registrar(request))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("programa");

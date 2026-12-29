@@ -41,6 +41,7 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
                 .descripcion(request.getDescripcion())
                 .obligatorio(request.getObligatorio())
                 .tipoPermitido(request.getTipoPermitido())
+                .categoria(request.getCategoria())
                 .build();
 
         ReqDocumento guardado = reqDocumentoRepository.save(reqDocumento);
@@ -57,6 +58,7 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
         reqDocumento.setDescripcion(request.getDescripcion());
         reqDocumento.setObligatorio(request.getObligatorio());
         reqDocumento.setTipoPermitido(request.getTipoPermitido());
+        reqDocumento.setCategoria(request.getCategoria());
 
         ReqDocumento guardado = reqDocumentoRepository.save(reqDocumento);
         completitudService.revisarPrograma(guardado.getPrograma().getId());
@@ -98,6 +100,7 @@ public class ReqDocumentoServiceImpl implements ReqDocumentoService {
                 .descripcion(r.getDescripcion())
                 .obligatorio(r.getObligatorio())
                 .tipoPermitido(r.getTipoPermitido())
+                .categoria(r.getCategoria())
                 .build();
     }
 }

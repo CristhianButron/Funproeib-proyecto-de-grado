@@ -3,12 +3,14 @@ package org.certificaciones.funproeibbackend.presentation.controller;
 import org.certificaciones.funproeibbackend.application.comun.dto.ArchivoDescargable;
 import org.certificaciones.funproeibbackend.application.documentos.dto.DocumentoRequest;
 import org.certificaciones.funproeibbackend.application.documentos.dto.DocumentoResponse;
+import org.certificaciones.funproeibbackend.application.documentos.usecase.BusquedaDocumentosService;
 import org.certificaciones.funproeibbackend.application.documentos.usecase.DocumentoService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.certificaciones.funproeibbackend.domain.model.enums.AccionDocumento;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -32,7 +34,7 @@ class DocumentoControllerTest {
     @BeforeEach
     void setUp() {
         documentoService = mock(DocumentoService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new DocumentoController(documentoService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new DocumentoController(documentoService, mock(BusquedaDocumentosService.class))).build();
     }
 
     private DocumentoResponse responseDePrueba() {
@@ -59,7 +61,7 @@ class DocumentoControllerTest {
     @Test
     @DisplayName("POST /api/documentos/subir sube un archivo multipart y devuelve 201")
     void subir_devuelve201() throws Exception {
-        when(documentoService.subirArchivo(eq(5L), eq(2L), any())).thenReturn(responseDePrueba());
+        when(documentoService.subirArchivo(eq(5L), eq(2L), any(), any())).thenReturn(responseDePrueba());
         MockMultipartFile archivo = new MockMultipartFile("archivo", "cv.pdf", "application/pdf", "contenido".getBytes());
 
         mockMvc.perform(multipart("/api/documentos/subir")
@@ -77,7 +79,7 @@ class DocumentoControllerTest {
                 .contentType("application/pdf")
                 .nombreArchivo("cv.pdf")
                 .build();
-        when(documentoService.descargar(1L)).thenReturn(archivo);
+        when(documentoService.descargar(1L, AccionDocumento.CONSULTA)).thenReturn(archivo);
 
         mockMvc.perform(get("/api/documentos/1/archivo"))
                 .andExpect(status().isOk())
