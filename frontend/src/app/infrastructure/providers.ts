@@ -1,4 +1,6 @@
 import { Provider } from '@angular/core';
+import { CorreoRepository } from '../domain/repositories/correo.repository';
+import { CorreoHttpRepository } from './http/repositories/correo.http-repository';
 import { CriterioRepository } from '../domain/repositories/criterio.repository';
 import { CriterioHttpRepository } from './http/repositories/criterio.http-repository';
 import { DocumentoRepository } from '../domain/repositories/documento.repository';
@@ -29,6 +31,7 @@ import { SesionLocalStorageRepository } from './storage/sesion.local-storage-rep
 // Único lugar que une cada contrato del dominio con su implementación concreta.
 export function provideInfraestructura(): Provider[] {
   return [
+    { provide: CorreoRepository, useClass: CorreoHttpRepository },
     { provide: CriterioRepository, useClass: CriterioHttpRepository },
     { provide: DocumentoRepository, useClass: DocumentoHttpRepository },
     { provide: EvaluacionRepository, useClass: EvaluacionHttpRepository },
