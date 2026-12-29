@@ -145,8 +145,8 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                 </tr>
               } @empty {
                 <tr><td colspan="5" class="px-6 py-10 text-center text-on-surface-variant">
-                  @if (busqueda.trim()) {
-                    Ningún beneficiario coincide con "{{ busqueda }}".
+                  @if (busqueda().trim()) {
+                    Ningún beneficiario coincide con "{{ busqueda() }}".
                   } @else {
                     Este programa todavía no tiene beneficiarios (postulantes aceptados).
                   }
@@ -175,11 +175,11 @@ export class BeneficiariosComponent implements OnInit {
   // Por postulación; si no se pudo cargar, la lista funciona igual sin la columna.
   avances = signal<Map<number, ResumenAvance>>(new Map());
   programaSel: number | null = null;
-  busqueda = '';
+  busqueda = signal('');
   cargando = signal(false);
 
   beneficiariosFiltrados = computed(() => {
-    const texto = this.busqueda.trim().toLowerCase();
+    const texto = this.busqueda().trim().toLowerCase();
     const lista = this.beneficiarios();
     if (!texto) return lista;
     return lista.filter(b => b.nombrePostulante.toLowerCase().includes(texto));
@@ -228,7 +228,7 @@ export class BeneficiariosComponent implements OnInit {
 
   onProgramaChange(idPrograma: number | null): void {
     this.programaSel = idPrograma;
-    this.busqueda = '';
+    this.busqueda.set('');
     this.cargarBeneficiarios(idPrograma);
   }
 
