@@ -9,5 +9,7 @@ public interface EmailService {
 
     void enviarRechazoIdentidad(String destinatario, String nombre);
 
+    void enviarDecisionPostulacion(String destinatario, String nombre, String nombrePrograma, boolean aceptada);
+
     void enviarCuentaCreadaPorAdmin(String destinatario, String nombre, String contrasenaTemporal);
 }

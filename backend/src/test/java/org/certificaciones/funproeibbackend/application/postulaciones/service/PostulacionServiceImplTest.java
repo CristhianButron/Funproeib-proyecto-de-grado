@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.application.postulaciones.service;
 
+import org.certificaciones.funproeibbackend.application.port.EmailService;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.PostulacionRequest;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.PostulacionResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.usecase.PostulacionCompletitudService;
@@ -62,6 +63,7 @@ class PostulacionServiceImplTest {
     @Mock private EvaluacionRepository evaluacionRepository;
     @Mock private HistorialEstadoPostulacionRepository historialRepository;
     @Mock private PostulacionCompletitudService completitudService;
+    @Mock private EmailService emailService;
     private PostulacionServiceImpl service;
 
     private Usuario usuario;
@@ -72,7 +74,7 @@ class PostulacionServiceImplTest {
     void setUp() {
         var transiciones = new TransicionPostulacionService(postulacionRepository, historialRepository, usuarioRepository, () -> Optional.of(1L));
         service = new PostulacionServiceImpl(postulacionRepository, usuarioRepository, programaRepository, listaNegraRepository,
-                accesoPrograma, evaluacionRepository, historialRepository, transiciones, completitudService);
+                accesoPrograma, evaluacionRepository, historialRepository, transiciones, completitudService, emailService);
         usuario = Usuario.builder().id(1L).ci("123456").nombre("Juan").apellidoPaterno("Mamani").build();
         programa = Programa.builder().id(2L).nombre("Diplomado EIB")
                 .estado(EstadoPrograma.ABIERTO).cuposDisponibles(10)
@@ -478,5 +480,32 @@ class PostulacionServiceImplTest {
         when(listaNegraRepository.existsByCiPostulanteAndActivoTrue("123456")).thenReturn(true);
         assertThatThrownBy(() -> service.cambiarEstado(5L, EstadoPostulacion.INCOMPLETA, null))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("lista negra");
+    }
+
+    @Test
+    @DisplayName("Avisa por correo al aceptar o rechazar, y no al reabrir")
+    void cambiarEstado_avisaSoloLaDecision() {
+        usuario.setCorreo("juan@correo.com");
+
+        enEstado(EstadoPostulacion.EVALUADA);
+        service.cambiarEstado(5L, EstadoPostulacion.ACEPTADA, null);
+        verify(emailService).enviarDecisionPostulacion("juan@correo.com", "Juan", "Diplomado EIB", true);
+
+        enEstado(EstadoPostulacion.PENDIENTE);
+        service.cambiarEstado(5L, EstadoPostulacion.RECHAZADA, "Motivo interno");
+        verify(emailService).enviarDecisionPostulacion("juan@correo.com", "Juan", "Diplomado EIB", false);
+
+        enEstado(EstadoPostulacion.ACEPTADA);
+        when(evaluacionRepository.existsByPostulacionId(5L)).thenReturn(true);
+        service.cambiarEstado(5L, EstadoPostulacion.EVALUADA, null);
+        verifyNoMoreInteractions(emailService);
+    }
+
+    @Test
+    @DisplayName("Un cambio de estado inválido no envía ningún correo")
+    void cambiarEstado_invalido_noAvisa() {
+        enEstado(EstadoPostulacion.PENDIENTE);
+        assertThatThrownBy(() -> service.cambiarEstado(5L, EstadoPostulacion.ACEPTADA, null)).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(emailService);
     }
 }

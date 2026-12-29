@@ -6,11 +6,9 @@ import { DocumentoService } from '../../../application/services/documento.servic
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ReqDocumentoService } from '../../../application/services/reqdoc.service';
 import { PreguntaService, RespuestaService } from '../../../application/services/pregunta.service';
-import { EvaluacionService } from '../../../application/services/evaluacion.service';
 import { PostulacionResponse } from '../../../domain/models/postulacion.model';
 import { DocumentoResponse, ReqDocumentoResponse, TipoDocumento } from '../../../domain/models/documento.model';
 import { PreguntaResponse, RespuestaResponse } from '../../../domain/models/pregunta.model';
-import { EvaluacionResponse } from '../../../domain/models/evaluacion.model';
 import { ToastService } from '../../shared/services/toast.service';
 import { badgePostulacion } from '../../shared/utils/estado-colores';
 
@@ -146,19 +144,18 @@ import { badgePostulacion } from '../../shared/utils/estado-colores';
               Todo completo. Tu postulación está <b>pendiente de evaluación</b>.
             </div>
           }
-          @if (resultado(); as ev) {
+          @if (po.estado === 'EVALUADA') {
+            <div class="p-3 rounded-lg bg-primary-fixed text-primary text-sm flex items-center gap-2">
+              <span class="material-symbols-outlined text-[20px]">hourglass_top</span>
+              Tu postulación ya fue evaluada. Falta la decisión final: te avisaremos por correo.
+            </div>
+          }
+          @if (decidida()) {
             <div class="rounded-lg p-4" [class]="po.estado === 'RECHAZADA' ? 'bg-error-container text-on-error-container' : 'bg-secondary-light text-on-secondary-container'">
               <p class="font-bold flex items-center gap-2">
-                <span class="material-symbols-outlined">grading</span>
-                Resultado: {{ po.estado }}
+                <span class="material-symbols-outlined">{{ po.estado === 'ACEPTADA' ? 'check_circle' : 'info' }}</span>
+                {{ po.estado === 'ACEPTADA' ? '¡Felicidades! Tu postulación fue aceptada.' : 'Tu postulación no fue aceptada en esta ocasión.' }}
               </p>
-              <p class="text-sm mt-2">Puntaje obtenido: <span class="font-bold text-xl">{{ ev.puntajeTotal }}</span> / {{ ev.puntajeMaximo }}</p>
-              <div class="mt-2 space-y-1">
-                @for (d of ev.detalles; track d.id) {
-                  <div class="flex justify-between text-sm"><span>{{ d.nombreCriterio }}</span><span class="font-bold">{{ d.puntaje }}/10</span></div>
-                }
-              </div>
-              @if (ev.observaciones) { <p class="text-sm mt-2 italic">"{{ ev.observaciones }}"</p> }
             </div>
           }
         </div>
@@ -182,7 +179,6 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   documentos = signal<DocumentoResponse[]>([]);
   preguntas = signal<PreguntaResponse[]>([]);
   respuestas = signal<Record<number, RespuestaResponse>>({});
-  resultado = signal<EvaluacionResponse | undefined>(undefined);
 
   editando: Record<number, boolean> = {};
   borradores: Record<number, string> = {};
@@ -201,7 +197,6 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     private reqDocService: ReqDocumentoService,
     private preguntaService: PreguntaService,
     private respuestaService: RespuestaService,
-    private evaluacionService: EvaluacionService,
     private confirmDialog: ConfirmDialogService,
     private toast: ToastService,
   ) {
@@ -233,12 +228,11 @@ export class PortalPostulacionDetalleComponent implements OnInit {
       rs.forEach(r => { mapa[r.idPregunta] = r; this.borradores[r.idPregunta] = r.respuesta; });
       this.respuestas.set(mapa);
     });
-    if (['EVALUADA', 'ACEPTADA', 'RECHAZADA'].includes(po.estado)) {
-      this.evaluacionService.obtenerPorPostulacion(po.id).subscribe({
-        next: (ev) => this.resultado.set(ev),
-        error: () => {},
-      });
-    }
+  }
+
+  decidida(): boolean {
+    const estado = this.postulacion()?.estado;
+    return estado === 'ACEPTADA' || estado === 'RECHAZADA';
   }
 
   esEditable(): boolean {

@@ -39,4 +39,9 @@ public enum EstadoPostulacion {
     public boolean ocupaCupo() {
         return this != RECHAZADA && this != BLOQUEADA;
     }
+
+    /** Hay una respuesta definitiva que comunicar al postulante. */
+    public boolean esDecisionFinal() {
+        return this == ACEPTADA || this == RECHAZADA;
+    }
 }
