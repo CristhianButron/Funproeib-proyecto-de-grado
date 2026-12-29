@@ -30,6 +30,7 @@ export const routes: Routes = [
       { path: 'postulaciones/:id', loadComponent: () => import('./presentation/features/admin/ficha-postulacion').then(m => m.FichaPostulacionComponent) },
       { path: 'evaluaciones', loadComponent: () => import('./presentation/features/admin/evaluaciones').then(m => m.EvaluacionesComponent) },
       { path: 'reportes', loadComponent: () => import('./presentation/features/admin/reportes').then(m => m.ReportesComponent) },
+      { path: 'correos', loadComponent: () => import('./presentation/features/admin/correos').then(m => m.CorreosComponent) },
       { path: 'lista-negra', loadComponent: () => import('./presentation/features/admin/lista-negra').then(m => m.ListaNegraComponent) },
       { path: 'usuarios', loadComponent: () => import('./presentation/features/admin/usuarios-admin').then(m => m.UsuariosAdminComponent) },
       { path: 'usuarios/:id', loadComponent: () => import('./presentation/features/admin/ficha-usuario').then(m => m.FichaUsuarioComponent) },

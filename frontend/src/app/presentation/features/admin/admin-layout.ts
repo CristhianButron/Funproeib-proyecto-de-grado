@@ -120,6 +120,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       titulo: 'Administración',
       items: [
         { ruta: '/admin/reportes', label: 'Reportes', icono: 'summarize', exact: false },
+        { ruta: '/admin/correos', label: 'Correos', icono: 'mail', exact: false },
         { ruta: '/admin/lista-negra', label: 'Lista negra', icono: 'block', exact: false },
         { ruta: '/admin/usuarios', label: 'Usuarios', icono: 'manage_accounts', exact: false },
       ],
