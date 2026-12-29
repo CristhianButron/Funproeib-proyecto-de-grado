@@ -71,16 +71,6 @@ export function badgeModulo(estado: EstadoModulo): string {
   return BADGE_MODULO[estado];
 }
 
-const BORDE_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
-  PENDIENTE: 'border-amber-500',
-  APROBADO: 'border-secondary',
-  REPROBADO: 'border-error',
-  ABANDONO: 'border-orange-500',
-};
-export function colorBordeAprovechamiento(estado: string): string {
-  return BORDE_APROVECHAMIENTO[estado as EstadoAprovechamiento] ?? 'border-outline-variant';
-}
-
 const TEXTO_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'text-amber-700',
   APROBADO: 'text-secondary',
@@ -99,16 +89,6 @@ const BADGE_PROGRAMA: Record<EstadoPrograma, string> = {
 };
 export function badgePrograma(estado: string): string {
   return BADGE_PROGRAMA[estado as EstadoPrograma] ?? 'bg-surface-high text-on-surface-variant';
-}
-
-const BORDE_PROGRAMA: Record<EstadoPrograma, string> = {
-  BORRADOR: 'border-outline-variant',
-  ACTIVO: 'border-primary',
-  ABIERTO: 'border-secondary',
-  CERRADO: 'border-error',
-};
-export function colorBordePrograma(estado: string): string {
-  return BORDE_PROGRAMA[estado as EstadoPrograma] ?? 'border-outline-variant';
 }
 
 const TEXTO_PROGRAMA: Record<EstadoPrograma, string> = {

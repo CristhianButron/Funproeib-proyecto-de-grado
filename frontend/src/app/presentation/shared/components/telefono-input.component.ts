@@ -9,15 +9,15 @@ import { CODIGOS_PAIS } from '../../../domain/catalogs/codigos-pais';
   standalone: true,
   imports: [FormsModule],
   template: `
-  <div class="flex gap-2">
-    <select [(ngModel)]="codigo" (ngModelChange)="emitir()" [disabled]="disabled" class="campo w-[9.5rem] shrink-0 disabled:bg-surface-high disabled:text-on-surface-variant">
+  <div class="flex gap-2 min-w-0">
+    <select [(ngModel)]="codigo" (ngModelChange)="emitir()" [disabled]="disabled" class="campo w-[8rem] sm:w-[9.5rem] shrink-0 disabled:bg-surface-high disabled:text-on-surface-variant">
       @for (c of codigos; track c.pais) {
         <option [value]="c.codigo">{{ c.codigo }} · {{ c.pais }}</option>
       }
     </select>
     <input [(ngModel)]="numero" (ngModelChange)="emitir()" (input)="limpiar($event)" (blur)="onTouched()"
       type="tel" inputmode="numeric" [disabled]="disabled" placeholder="Ej: 70012345"
-      class="campo flex-1 disabled:bg-surface-high disabled:text-on-surface-variant" />
+      class="campo flex-1 min-w-0 disabled:bg-surface-high disabled:text-on-surface-variant" />
   </div>
   `,
   styles: [`
