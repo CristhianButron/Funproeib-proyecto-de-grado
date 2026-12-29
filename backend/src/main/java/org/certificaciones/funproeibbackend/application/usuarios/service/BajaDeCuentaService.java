@@ -6,6 +6,7 @@ import org.certificaciones.funproeibbackend.domain.model.Documento;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
+import org.certificaciones.funproeibbackend.domain.repository.AvanceModuloRepository;
 import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.domain.repository.EvaluacionRepository;
@@ -28,6 +29,7 @@ public class BajaDeCuentaService {
     private final UsuarioRepository usuarioRepository;
     private final PostulacionRepository postulacionRepository;
     private final HistorialEstadoPostulacionRepository historialRepository;
+    private final AvanceModuloRepository avanceModuloRepository;
     private final EvaluacionRepository evaluacionRepository;
     private final DetalleEvaluacionRepository detalleEvaluacionRepository;
     private final RespuestaPostulacionRepository respuestaRepository;
@@ -50,6 +52,7 @@ public class BajaDeCuentaService {
             detalleEvaluacionRepository.deleteAll(detalleEvaluacionRepository.findByEvaluacionId(evaluacion.getId()));
             evaluacionRepository.delete(evaluacion);
         });
+        avanceModuloRepository.deleteAll(avanceModuloRepository.findByPostulacionId(idPostulacion));
         historialRepository.deleteAll(historialRepository.findByPostulacionIdOrderByIdAsc(idPostulacion));
         respuestaRepository.deleteAll(respuestaRepository.findByPostulacionId(idPostulacion));
 

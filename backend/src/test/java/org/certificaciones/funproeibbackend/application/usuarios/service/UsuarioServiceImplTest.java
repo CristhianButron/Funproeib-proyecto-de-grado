@@ -13,6 +13,7 @@ import org.certificaciones.funproeibbackend.application.usuarios.dto.UsuarioResp
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import org.certificaciones.funproeibbackend.domain.model.Documento;
 import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionRepository;
+import org.certificaciones.funproeibbackend.domain.repository.AvanceModuloRepository;
 import org.certificaciones.funproeibbackend.domain.repository.HistorialEstadoPostulacionRepository;
 import org.certificaciones.funproeibbackend.infrastructure.security.UsuarioActualSpring;
 import org.certificaciones.funproeibbackend.infrastructure.security.AccesoProgramaService;
@@ -80,6 +81,7 @@ class UsuarioServiceImplTest {
     @Mock private ProgramaRepository programaRepository;
 
     @Mock private HistorialEstadoPostulacionRepository historialRepository;
+    @Mock private AvanceModuloRepository avanceModuloRepository;
     @Mock private DetalleEvaluacionRepository detalleEvaluacionRepository;
 
     private UsuarioServiceImpl service;
@@ -103,7 +105,7 @@ class UsuarioServiceImplTest {
     @BeforeEach
     void setUp() {
         var almacenamiento = new AlmacenamientoArchivosLocal(carpetaSubidas.toString());
-        var baja = new BajaDeCuentaService(usuarioRepository, postulacionRepository, historialRepository, evaluacionRepository,
+        var baja = new BajaDeCuentaService(usuarioRepository, postulacionRepository, historialRepository, avanceModuloRepository, evaluacionRepository,
                 detalleEvaluacionRepository, respuestaPostulacionRepository, documentoRepository, almacenamiento);
         service = new UsuarioServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService,
                 postulacionRepository, evaluacionRepository, programaRepository, baja, new AccesoProgramaService(), new UsuarioActualSpring());
