@@ -66,7 +66,7 @@ import { badgePrograma } from '../../shared/utils/estado-colores';
                   @for (m of p.modulos; track $index) {
                     <li class="flex items-start gap-2 text-on-surface-variant">
                       <span class="material-symbols-outlined text-[18px] text-primary mt-0.5">menu_book</span>
-                      <span>{{ m }}</span>
+                      <span>{{ m.nombre }}</span>
                     </li>
                   }
                 </ul>

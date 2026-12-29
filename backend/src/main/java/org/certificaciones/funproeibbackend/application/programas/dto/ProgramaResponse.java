@@ -19,7 +19,7 @@ public class ProgramaResponse {
     private Integer cuposDisponibles;
     private EstadoPrograma estado;
     private String descripcion;
-    private List<String> modulos;
+    private List<ModuloDto> modulos;
     private Long idProgramaOrigen;
     private String edicionOrigen;
     private Long totalPostulantes;

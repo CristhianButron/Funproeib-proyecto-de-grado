@@ -1,15 +1,18 @@
 package org.certificaciones.funproeibbackend.application.programas.service;
 
+import org.certificaciones.funproeibbackend.application.programas.dto.ModuloDto;
 import org.certificaciones.funproeibbackend.application.programas.dto.NuevaEdicionRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.ProgramaRequest;
 import org.certificaciones.funproeibbackend.application.programas.dto.ProgramaResponse;
 import org.certificaciones.funproeibbackend.application.programas.usecase.ProgramaService;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
+import org.certificaciones.funproeibbackend.domain.model.Modulo;
 import org.certificaciones.funproeibbackend.domain.model.PreguntaPostulacion;
 import org.certificaciones.funproeibbackend.domain.model.Programa;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPrograma;
+import org.certificaciones.funproeibbackend.domain.repository.AvanceModuloRepository;
 import org.certificaciones.funproeibbackend.domain.repository.PostulacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.PreguntaPostulacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.ProgramaRepository;
@@ -22,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +41,7 @@ public class ProgramaServiceImpl implements ProgramaService {
     private final PostulacionRepository postulacionRepository;
     private final ReqDocumentoRepository reqDocumentoRepository;
     private final PreguntaPostulacionRepository preguntaRepository;
+    private final AvanceModuloRepository avanceModuloRepository;
     private final AccesoPrograma accesoPrograma;
 
     @Override
@@ -55,8 +59,8 @@ public class ProgramaServiceImpl implements ProgramaService {
                 .cuposDisponibles(request.getCuposDisponibles())
                 .estado(EstadoPrograma.BORRADOR) // todo programa nace en borrador
                 .descripcion(request.getDescripcion())
-                .modulos(request.getModulos() != null ? new ArrayList<>(request.getModulos()) : new ArrayList<>())
                 .build();
+        actualizarModulos(programa, request.getModulos());
 
         return mapToResponse(programaRepository.save(programa));
     }
@@ -150,7 +154,7 @@ public class ProgramaServiceImpl implements ProgramaService {
         programa.setFechaFin(request.getFechaFin());
         programa.setCuposDisponibles(request.getCuposDisponibles());
         programa.setDescripcion(request.getDescripcion());
-        programa.setModulos(request.getModulos() != null ? new ArrayList<>(request.getModulos()) : new ArrayList<>());
+        actualizarModulos(programa, request.getModulos());
 
         return mapToResponse(programaRepository.save(programa));
     }
@@ -187,6 +191,36 @@ public class ProgramaServiceImpl implements ProgramaService {
         return vencidos.size();
     }
 
+    // Deja la lista como se pidió, reutilizando los módulos que ya existen para no perder el avance registrado en ellos.
+    private void actualizarModulos(Programa programa, List<ModuloDto> pedidos) {
+        Map<Long, Modulo> sobrantes = new HashMap<>();
+        programa.getModulos().forEach(m -> sobrantes.put(m.getId(), m));
+
+        int orden = 0;
+        for (ModuloDto pedido : pedidos == null ? List.<ModuloDto>of() : pedidos) {
+            Modulo modulo;
+            if (pedido.id() == null) {
+                programa.agregarModulo(pedido.nombre());
+                modulo = programa.getModulos().get(programa.getModulos().size() - 1);
+            } else {
+                modulo = sobrantes.remove(pedido.id());
+                if (modulo == null) {
+                    throw new BusinessException("Hay un módulo repetido o que no es de este programa");
+                }
+            }
+            modulo.setNombre(pedido.nombre().strip());
+            modulo.setOrden(orden++);
+        }
+
+        if (!sobrantes.isEmpty()) {
+            if (avanceModuloRepository.existsByModuloIdIn(List.copyOf(sobrantes.keySet()))) {
+                throw new BusinessException("No se puede quitar un módulo que ya tiene avance registrado de beneficiarios");
+            }
+            programa.getModulos().removeAll(sobrantes.values());
+        }
+        programa.getModulos().sort(Comparator.comparing(Modulo::getOrden));
+    }
+
     private Programa buscarPrograma(Long id) {
         return programaRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Programa no encontrado con id: " + id));
@@ -218,7 +252,7 @@ public class ProgramaServiceImpl implements ProgramaService {
                 .cuposDisponibles(programa.getCuposDisponibles())
                 .estado(programa.getEstado())
                 .descripcion(programa.getDescripcion())
-                .modulos(List.copyOf(programa.getModulos()))
+                .modulos(programa.getModulos().stream().map(m -> new ModuloDto(m.getId(), m.getNombre())).toList())
                 .idProgramaOrigen(programa.getOrigen() == null ? null : programa.getOrigen().getId())
                 .edicionOrigen(programa.getOrigen() == null ? null : programa.getOrigen().getEdicion())
                 .totalPostulantes(totalPostulantes)

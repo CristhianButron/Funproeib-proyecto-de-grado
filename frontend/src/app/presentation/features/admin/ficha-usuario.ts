@@ -14,7 +14,7 @@ import { UsuarioResponse } from '../../../domain/models/usuario.model';
   <div class="max-w-3xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
       <nav class="flex items-center gap-1.5 text-sm min-w-0" aria-label="Ruta de navegación">
-        <a routerLink="../usuarios" class="font-semibold text-on-surface-variant hover:text-primary transition-colors">Usuarios</a>
+        <a routerLink="../../usuarios" class="font-semibold text-on-surface-variant hover:text-primary transition-colors">Usuarios</a>
         <span class="material-symbols-outlined text-[16px] text-on-surface-variant">chevron_right</span>
         <span class="font-semibold text-on-surface truncate">{{ usuario()?.nombreCompleto || 'Ficha' }}</span>
       </nav>

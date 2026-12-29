@@ -88,7 +88,7 @@ class NuevaEdicionIntegrationTest {
     private Map<String, Object> datosOriginales(String descripcion) {
         return new HashMap<>(Map.of("nombre", nombre, "tipo", "DIPLOMADO", "edicion", "2026",
                 "fechaInicio", LocalDate.now().plusDays(10).toString(), "fechaFin", LocalDate.now().plusMonths(1).toString(),
-                "cuposDisponibles", 10, "descripcion", descripcion, "modulos", List.of("Módulo A", "Módulo B")));
+                "cuposDisponibles", 10, "descripcion", descripcion, "modulos", List.of(Map.of("nombre", "Módulo A"), Map.of("nombre", "Módulo B"))));
     }
 
     private Map<String, Object> edicion(String edicion) {
@@ -127,7 +127,7 @@ class NuevaEdicionIntegrationTest {
                 .andExpect(jsonPath("$.fechaInicio", is(LocalDate.now().plusYears(1).toString())))
                 .andExpect(jsonPath("$.estado", is("BORRADOR")))
                 .andExpect(jsonPath("$.descripcion", is("Contenido original")))
-                .andExpect(jsonPath("$.modulos", is(List.of("Módulo A", "Módulo B"))))
+                .andExpect(jsonPath("$.modulos[*].nombre", is(List.of("Módulo A", "Módulo B"))))
                 .andExpect(jsonPath("$.totalPostulantes", is(0)))
                 .andExpect(jsonPath("$.idProgramaOrigen", is(idOrigen.intValue())))
                 .andExpect(jsonPath("$.edicionOrigen", is("2026")));
@@ -160,7 +160,7 @@ class NuevaEdicionIntegrationTest {
 
         Map<String, Object> cambios = datosOriginales("Contenido nuevo");
         cambios.put("edicion", "2027");
-        cambios.put("modulos", List.of("Módulo C"));
+        cambios.put("modulos", List.of(Map.of("nombre", "Módulo C")));
         enviar(put("/api/programas/{id}", idCopia), tokenAdmin, cambios).andExpect(status().isOk());
         ReqDocumento requisito = reqDocumentoRepository.findByProgramaId(idCopia).get(0);
         mockMvc.perform(delete("/api/req-documentos/{id}", requisito.getId()).header("Authorization", tokenAdmin)).andExpect(status().is2xxSuccessful());
@@ -172,7 +172,7 @@ class NuevaEdicionIntegrationTest {
         mockMvc.perform(get("/api/programas/{id}", idOrigen))
                 .andExpect(jsonPath("$.edicion", is("2026"))).andExpect(jsonPath("$.estado", is("ABIERTO")))
                 .andExpect(jsonPath("$.descripcion", is("Contenido original")))
-                .andExpect(jsonPath("$.modulos", is(List.of("Módulo A", "Módulo B"))))
+                .andExpect(jsonPath("$.modulos[*].nombre", is(List.of("Módulo A", "Módulo B"))))
                 .andExpect(jsonPath("$.totalPostulantes", is(1)));
         assertThat(reqDocumentoRepository.findByProgramaId(idOrigen)).hasSize(1);
         assertThat(preguntaRepository.findByProgramaIdOrderByOrdenAsc(idOrigen)).hasSize(3);

@@ -49,12 +49,11 @@ public class Programa {
     @Column(name = "descripcion", columnDefinition = "TEXT")
     private String descripcion;
 
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "programa_modulo", joinColumns = @JoinColumn(name = "id_programa"))
-    @Column(name = "modulo", length = 255)
-    @OrderColumn(name = "orden")
+    // Registros propios y no solo nombres: el avance de cada beneficiario apunta a su módulo aunque se renombre o cambie de lugar.
+    @OneToMany(mappedBy = "programa", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orden")
     @Builder.Default
-    private List<String> modulos = new ArrayList<>();
+    private List<Modulo> modulos = new ArrayList<>();
 
     // De qué programa se copió esta edición; vacío si se creó desde cero.
     @ManyToOne(fetch = FetchType.LAZY)
@@ -63,11 +62,10 @@ public class Programa {
 
     /** Copia del contenido de este programa, en borrador y con sus propias fechas y cupos. No incluye postulaciones. */
     public Programa nuevaEdicion(String edicion, LocalDate fechaInicio, LocalDate fechaFin, Integer cuposDisponibles) {
-        return Programa.builder()
+        Programa copia = Programa.builder()
                 .nombre(nombre)
                 .tipo(tipo)
                 .descripcion(descripcion)
-                .modulos(new ArrayList<>(modulos))
                 .edicion(edicion)
                 .fechaInicio(fechaInicio)
                 .fechaFin(fechaFin)
@@ -75,6 +73,13 @@ public class Programa {
                 .estado(EstadoPrograma.BORRADOR)
                 .origen(this)
                 .build();
+        modulos.forEach(m -> copia.agregarModulo(m.getNombre()));
+        return copia;
+    }
+
+    /** Agrega un módulo al final. */
+    public void agregarModulo(String nombreModulo) {
+        modulos.add(Modulo.builder().programa(this).nombre(nombreModulo).orden(modulos.size()).build());
     }
 
     // Cuenta como finalizado desde el propio día de fechaFin.

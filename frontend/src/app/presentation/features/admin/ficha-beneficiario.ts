@@ -14,6 +14,8 @@ import { UsuarioResponse } from '../../../domain/models/usuario.model';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { badgeAprovechamiento } from '../../shared/utils/estado-colores';
 import { descargarBlob } from '../../shared/utils/descargar-archivo';
+import { SeguimientoModulosComponent } from './seguimiento-modulos';
+import { TrayectoriaComponent } from './trayectoria';
 import { programaFinalizo } from '../../../domain/rules/fechas';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
@@ -23,12 +25,12 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 // Ficha de beneficiario (postulación ya ACEPTADA): página separada, no tiene sentido mostrar "cambiar estado de la postulación".
 @Component({
   selector: 'app-ficha-beneficiario',
-  imports: [RouterLink],
+  imports: [RouterLink, SeguimientoModulosComponent, TrayectoriaComponent],
   template: `
   <div class="max-w-4xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
       <nav class="flex items-center gap-1.5 text-sm min-w-0" aria-label="Ruta de navegación">
-        <a routerLink="../beneficiarios" class="font-semibold text-on-surface-variant hover:text-secondary transition-colors">Beneficiarios</a>
+        <a routerLink="../../beneficiarios" class="font-semibold text-on-surface-variant hover:text-secondary transition-colors">Beneficiarios</a>
         <span class="material-symbols-outlined text-[16px] text-on-surface-variant">chevron_right</span>
         <span class="font-semibold text-on-surface truncate">{{ perfil()?.nombreCompleto || 'Ficha' }}</span>
       </nav>
@@ -80,6 +82,16 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
               </div>
             </section>
           }
+
+          <section class="border-t border-outline-variant pt-6">
+            <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-4">Avance por módulo</h2>
+            <app-seguimiento-modulos [idPostulacion]="postulacion()!.id" [puedeEditar]="auth.tienePermiso('BENEFICIARIOS_EDITAR')" (registrado)="historial.cargar()" />
+          </section>
+
+          <section class="border-t border-outline-variant pt-6">
+            <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-4">Historial de programas</h2>
+            <app-trayectoria #historial [idUsuario]="postulacion()!.idUsuario" [idPostulacion]="postulacion()!.id" />
+          </section>
 
           <!-- Documentos -->
           <section class="border-t border-outline-variant pt-6">
@@ -175,9 +187,12 @@ export class FichaBeneficiarioComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
-    if (!id) { this.cargando.set(false); return; }
-    this.cargar(id);
+    // Suscrito y no una sola lectura: desde el historial se pasa a otra ficha sin salir de esta pantalla.
+    this.route.paramMap.subscribe(params => {
+      const id = Number(params.get('id'));
+      if (!id) { this.cargando.set(false); return; }
+      this.cargar(id);
+    });
   }
 
   private cargar(id: number): void {

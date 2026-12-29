@@ -160,7 +160,7 @@ export class ProgramaFormComponent implements OnInit {
     this.programaService.obtenerPorId(id).subscribe({
       next: (p) => {
         this.programa.set(p);
-        this.form = { nombre: p.nombre, tipo: p.tipo, edicion: p.edicion ?? '', fechaInicio: p.fechaInicio, fechaFin: p.fechaFin, cuposDisponibles: p.cuposDisponibles, descripcion: p.descripcion ?? '', modulos: [...(p.modulos ?? [])] };
+        this.form = { nombre: p.nombre, tipo: p.tipo, edicion: p.edicion ?? '', fechaInicio: p.fechaInicio, fechaFin: p.fechaFin, cuposDisponibles: p.cuposDisponibles, descripcion: p.descripcion ?? '', modulos: p.modulos.map(m => ({ ...m })) };
         this.cargando.set(false);
       },
       error: () => { this.notificar('No se pudo cargar el programa', true); this.cargando.set(false); },
@@ -230,6 +230,8 @@ export class ProgramaFormComponent implements OnInit {
         this.guardando.set(false);
         if (id) {
           this.programa.set(p);
+          // Trae los id de los módulos recién creados: sin ellos, guardar otra vez los duplicaría como nuevos.
+          this.form.modulos = p.modulos.map(m => ({ ...m }));
           this.notificar('Programa actualizado', false);
           if (avanzarA) this.seccionActiva.set(avanzarA);
         } else {
