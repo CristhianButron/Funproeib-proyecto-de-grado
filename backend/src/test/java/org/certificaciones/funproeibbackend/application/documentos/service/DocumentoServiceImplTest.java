@@ -14,6 +14,9 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.certificaciones.funproeibbackend.infrastructure.storage.AlmacenamientoArchivosLocal;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
+import org.certificaciones.funproeibbackend.application.port.EmailService;
+import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
 import org.certificaciones.funproeibbackend.domain.model.Documento;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.Programa;
@@ -50,6 +53,8 @@ class DocumentoServiceImplTest {
     @Mock private PostulacionRepository postulacionRepository;
     @Mock private ReqDocumentoRepository reqDocumentoRepository;
     @Mock private PostulacionCompletitudService completitudService;
+    @Mock private UsuarioRepository usuarioRepository;
+    @Mock private EmailService emailService;
 
     private DocumentoServiceImpl service;
 
@@ -65,7 +70,7 @@ class DocumentoServiceImplTest {
     @BeforeEach
     void setUp() {
         programa = Programa.builder().id(2L).nombre("Diplomado EIB").build();
-        postulacion = Postulacion.builder().id(5L).programa(programa)
+        postulacion = Postulacion.builder().id(5L).programa(programa).usuario(Usuario.builder().id(3L).build())
                 .estado(EstadoPostulacion.INCOMPLETA).build();
         reqArchivo = ReqDocumento.builder().id(7L).programa(programa)
                 .nombreDocumento("Hoja de vida").obligatorio(true)
@@ -81,14 +86,15 @@ class DocumentoServiceImplTest {
         request.setTipo(TipoDocumento.PDF);
 
         service = new DocumentoServiceImpl(documentoRepository, postulacionRepository, reqDocumentoRepository,
-                completitudService, new AlmacenamientoArchivosLocal(carpetaSubidas.toString()), new AccesoProgramaService());
+                completitudService, new AlmacenamientoArchivosLocal(carpetaSubidas.toString()), new AccesoProgramaService(),
+                Optional::empty, usuarioRepository, emailService);
     }
 
     @Test
     @DisplayName("Rechaza si el tipo de archivo no coincide con el permitido")
     void registrar_tipoNoPermitido_lanzaExcepcion() {
         request.setTipo(TipoDocumento.ENLACE); // requisito exige PDF
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
 
         assertThatThrownBy(() -> service.registrar(request))
@@ -103,7 +109,7 @@ class DocumentoServiceImplTest {
         request.setIdReqDocumento(8L);
         request.setTipo(TipoDocumento.ENLACE);
         request.setRutaArchivo("https://ejemplo.com/carta.pdf");
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(8L)).thenReturn(Optional.of(reqEnlace));
         when(documentoRepository.save(any(Documento.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -117,13 +123,42 @@ class DocumentoServiceImplTest {
     @DisplayName("Rechaza registrar por ruta un requisito de archivo: permitiría apuntar al carnet de otra persona")
     void registrar_rutaDeArchivoAjeno_lanzaExcepcion() {
         request.setRutaArchivo("usuario-3/carnet-anverso.jpg");
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
 
         assertThatThrownBy(() -> service.registrar(request))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("súbelo");
         verify(documentoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Rechaza un enlace que no sea una dirección web: se abre en el navegador de quien revisa")
+    void registrar_enlacePeligroso_lanzaExcepcion() {
+        request.setIdReqDocumento(8L);
+        request.setTipo(TipoDocumento.ENLACE);
+        request.setRutaArchivo("javascript:alert(1)//https://ejemplo.com");
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
+        when(reqDocumentoRepository.findById(8L)).thenReturn(Optional.of(reqEnlace));
+
+        assertThatThrownBy(() -> service.registrar(request))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("http");
+        verify(documentoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("No se suben ni quitan documentos de una postulación que ya no está en trámite")
+    void fueraDeTramite_noSeCambia() {
+        postulacion = Postulacion.builder().id(5L).programa(programa).usuario(Usuario.builder().id(3L).build())
+                .estado(EstadoPostulacion.EVALUADA).build();
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
+        when(documentoRepository.findById(10L)).thenReturn(Optional.of(Documento.builder().id(10L).postulacion(postulacion).build()));
+
+        assertThatThrownBy(() -> service.subirArchivo(5L, 7L, new ArchivoSubido("cv.pdf", PDF_VALIDO)))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("trámite");
+        assertThatThrownBy(() -> service.eliminar(10L)).isInstanceOf(BusinessException.class).hasMessageContaining("trámite");
+        verify(documentoRepository, never()).delete(any());
+        assertThat(carpetaSubidas).isEmptyDirectory();
     }
 
     @Test
@@ -140,7 +175,9 @@ class DocumentoServiceImplTest {
 
             assertThatThrownBy(() -> service.listarPorPostulacion(5L)).isInstanceOf(AccessDeniedException.class);
             assertThatThrownBy(() -> service.descargar(10L)).isInstanceOf(AccessDeniedException.class);
-            assertThatThrownBy(() -> service.verificar(10L)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> service.aprobar(10L)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> service.observar(10L, "x")).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> service.descargarVersion(10L, 1)).isInstanceOf(AccessDeniedException.class);
         } finally {
             SecurityContextHolder.clearContext();
         }
@@ -150,7 +187,7 @@ class DocumentoServiceImplTest {
     @DisplayName("Sube un archivo válido, lo guarda en disco y dispara la revisión de completitud")
     void subirArchivo_valido_guardaEnDiscoYRevisaCompletitud() {
         ArchivoSubido archivo = new ArchivoSubido("hoja-vida.pdf", PDF_VALIDO);
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
         when(documentoRepository.save(any(Documento.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -166,7 +203,7 @@ class DocumentoServiceImplTest {
     @DisplayName("Rechaza una extensión de archivo no permitida")
     void subirArchivo_extensionNoPermitida_lanzaExcepcion() {
         ArchivoSubido archivo = new ArchivoSubido("virus.exe", "x".getBytes());
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
 
         assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo))
@@ -179,7 +216,7 @@ class DocumentoServiceImplTest {
     @DisplayName("Rechaza un .docx si el requisito pide específicamente PDF")
     void subirArchivo_requisitoPdfRecibeDocx_lanzaExcepcion() {
         ArchivoSubido archivo = new ArchivoSubido("hoja-vida.docx", "x".getBytes());
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
 
         assertThatThrownBy(() -> service.subirArchivo(5L, 7L, archivo))
@@ -196,7 +233,7 @@ class DocumentoServiceImplTest {
                 .tipoPermitido(TipoDocumento.WORD).build();
         byte[] docxValido = new byte[]{0x50, 0x4B, 0x03, 0x04};
         ArchivoSubido archivo = new ArchivoSubido("motivacion.docx", docxValido);
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(9L)).thenReturn(Optional.of(reqWord));
         ArgumentCaptor<Documento> captor = ArgumentCaptor.forClass(Documento.class);
         when(documentoRepository.save(captor.capture())).thenAnswer(inv -> inv.getArgument(0));
@@ -213,7 +250,7 @@ class DocumentoServiceImplTest {
                 .nombreDocumento("Foto carnet").obligatorio(true)
                 .tipoPermitido(TipoDocumento.PNG).build();
         ArchivoSubido archivo = new ArchivoSubido("foto.pdf", PDF_VALIDO);
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(10L)).thenReturn(Optional.of(reqPng));
 
         assertThatThrownBy(() -> service.subirArchivo(5L, 10L, archivo))
@@ -226,7 +263,7 @@ class DocumentoServiceImplTest {
     @DisplayName("Rechaza subir un archivo si el requisito espera un enlace")
     void subirArchivo_requisitoEsperaEnlace_lanzaExcepcion() {
         ArchivoSubido archivo = new ArchivoSubido("carta.pdf", "x".getBytes());
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(8L)).thenReturn(Optional.of(reqEnlace));
 
         assertThatThrownBy(() -> service.subirArchivo(5L, 8L, archivo))
@@ -239,7 +276,7 @@ class DocumentoServiceImplTest {
     @DisplayName("Descarga un archivo previamente subido")
     void descargar_archivoExistente_devuelveRecurso() {
         ArchivoSubido archivo = new ArchivoSubido("hoja-vida.pdf", PDF_VALIDO);
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
 
         ArgumentCaptor<Documento> captor = ArgumentCaptor.forClass(Documento.class);
@@ -278,7 +315,7 @@ class DocumentoServiceImplTest {
         reqEnlace.setPrograma(otro);
         request.setIdReqDocumento(8L);
         request.setTipo(TipoDocumento.ENLACE);
-        when(postulacionRepository.findById(5L)).thenReturn(Optional.of(postulacion));
+        when(postulacionRepository.findByIdParaActualizar(5L)).thenReturn(Optional.of(postulacion));
         when(reqDocumentoRepository.findById(7L)).thenReturn(Optional.of(reqArchivo));
         when(reqDocumentoRepository.findById(8L)).thenReturn(Optional.of(reqEnlace));
 

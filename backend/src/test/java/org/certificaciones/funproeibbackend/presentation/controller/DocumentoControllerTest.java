@@ -5,6 +5,7 @@ import org.certificaciones.funproeibbackend.application.documentos.dto.Documento
 import org.certificaciones.funproeibbackend.application.documentos.dto.DocumentoResponse;
 import org.certificaciones.funproeibbackend.application.documentos.usecase.DocumentoService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.certificaciones.funproeibbackend.domain.model.enums.EstadoDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +36,7 @@ class DocumentoControllerTest {
     }
 
     private DocumentoResponse responseDePrueba() {
-        return DocumentoResponse.builder().id(1L).idPostulacion(5L).tipo(TipoDocumento.ENLACE).verificado(false).build();
+        return DocumentoResponse.builder().id(1L).idPostulacion(5L).tipo(TipoDocumento.ENLACE).estado(EstadoDocumento.PENDIENTE).build();
     }
 
     @Test
@@ -94,22 +95,22 @@ class DocumentoControllerTest {
     }
 
     @Test
-    @DisplayName("PATCH /api/documentos/{id}/verificar marca como verificado")
-    void verificar_devuelve200() throws Exception {
-        when(documentoService.verificar(1L)).thenReturn(
-                DocumentoResponse.builder().id(1L).verificado(true).build());
+    @DisplayName("PATCH /api/documentos/{id}/aprobar devuelve el nuevo estado")
+    void aprobar_devuelve200() throws Exception {
+        when(documentoService.aprobar(1L)).thenReturn(DocumentoResponse.builder().id(1L).estado(EstadoDocumento.APROBADO).build());
 
-        mockMvc.perform(patch("/api/documentos/1/verificar"))
+        mockMvc.perform(patch("/api/documentos/1/aprobar"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.verificado").value(true));
+                .andExpect(jsonPath("$.estado").value("APROBADO"));
     }
 
     @Test
-    @DisplayName("PATCH /api/documentos/postulacion/{id}/verificar-todos devuelve 204")
-    void verificarTodos_devuelve204() throws Exception {
-        mockMvc.perform(patch("/api/documentos/postulacion/5/verificar-todos"))
-                .andExpect(status().isNoContent());
+    @DisplayName("PATCH /api/documentos/{id}/observar pasa el motivo al servicio")
+    void observar_pasaElMotivo() throws Exception {
+        when(documentoService.observar(1L, "Ilegible")).thenReturn(DocumentoResponse.builder().id(1L).estado(EstadoDocumento.OBSERVADO).build());
 
-        verify(documentoService).verificarTodosDePostulacion(5L);
+        mockMvc.perform(patch("/api/documentos/1/observar").contentType("application/json").content("{\"motivo\":\"Ilegible\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("OBSERVADO"));
     }
 }

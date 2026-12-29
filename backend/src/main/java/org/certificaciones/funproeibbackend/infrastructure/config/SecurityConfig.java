@@ -54,7 +54,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/programas", "/api/programas/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/req-documentos/programa/*").permitAll()
 
-                        // Solo administrador: usuarios, lista negra y verificación de documentos.
+                        // Solo administrador: usuarios y lista negra.
                         .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/usuarios/pagina", "/api/usuarios/pendientes-identidad").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
                                 "/api/usuarios/*/permisos",
@@ -64,8 +64,6 @@ public class SecurityConfig {
                         .requestMatchers("/api/lista-negra/**", "/api/correos/**").hasRole("ADMIN")
                         // Quién ve/califica cada programa (ver AccesoProgramaService): ADMIN-only, distinto de PERM_PROGRAMAS_EDITAR.
                         .requestMatchers("/api/programas/*/evaluadores-asignados").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/documentos/*/verificar",
-                                "/api/documentos/postulacion/*/verificar-todos").hasRole("ADMIN")
 
                         // Crear/editar programas, preguntas, requisitos y criterios (mismo formulario, ver programa-form.ts): ADMIN o PERM_PROGRAMAS_EDITAR.
                         .requestMatchers(HttpMethod.POST, "/api/programas", "/api/programas/*/nueva-edicion", "/api/preguntas", "/api/req-documentos", "/api/criterios")

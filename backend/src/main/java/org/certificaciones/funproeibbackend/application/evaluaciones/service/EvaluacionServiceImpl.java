@@ -16,6 +16,7 @@ import org.certificaciones.funproeibbackend.domain.model.Evaluacion;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.ReqDocumento;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.model.enums.EstadoDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.domain.repository.CriterioEvaluacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionRepository;
@@ -70,7 +71,7 @@ public class EvaluacionServiceImpl implements EvaluacionService {
             throw new BusinessException("Esta postulación ya tiene una evaluación registrada");
         }
 
-        validarDocumentosVerificados(postulacion);
+        validarDocumentosAprobados(postulacion);
 
         validarCubreTodosLosCriterios(request.getDetalles());
 
@@ -160,18 +161,18 @@ public class EvaluacionServiceImpl implements EvaluacionService {
         return detalleRepository.saveAll(detalles);
     }
 
-    // PENDIENTE solo confirma que todo está cargado, no que un administrador verificó los documentos.
-    private void validarDocumentosVerificados(Postulacion postulacion) {
+    // PENDIENTE solo confirma que todo está cargado, no que alguien revisó los documentos.
+    private void validarDocumentosAprobados(Postulacion postulacion) {
         List<ReqDocumento> obligatorios = reqDocumentoRepository.findByProgramaId(postulacion.getPrograma().getId())
                 .stream().filter(ReqDocumento::getObligatorio).toList();
         List<Documento> cargados = documentoRepository.findByPostulacionId(postulacion.getId());
 
-        boolean todosVerificados = obligatorios.stream().allMatch(req ->
+        boolean todosAprobados = obligatorios.stream().allMatch(req ->
                 cargados.stream().anyMatch(doc -> doc.getReqDocumento().getId().equals(req.getId())
-                        && Boolean.TRUE.equals(doc.getVerificado())));
+                        && doc.getEstado() == EstadoDocumento.APROBADO));
 
-        if (!todosVerificados) {
-            throw new BusinessException("No se puede evaluar: un administrador todavía no verificó todos los documentos obligatorios");
+        if (!todosAprobados) {
+            throw new BusinessException("No se puede evaluar: todavía no están aprobados todos los documentos obligatorios");
         }
     }
 
