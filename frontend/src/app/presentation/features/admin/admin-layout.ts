@@ -112,6 +112,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       items: [
         { ruta: '/admin/programas', label: 'Programas', icono: 'school', exact: false },
         { ruta: '/admin/postulantes', label: 'Postulantes', icono: 'group', exact: false },
+        { ruta: '/admin/documentos', label: 'Documentos', icono: 'folder_open', exact: false },
         { ruta: '/admin/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium', exact: false },
         { ruta: '/admin/evaluaciones', label: 'Evaluaciones', icono: 'assessment', exact: false },
       ],

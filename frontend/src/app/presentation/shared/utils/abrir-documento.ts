@@ -5,9 +5,11 @@ export function abrirBlob(blob: Blob): void {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-/** Abre un enlace cargado por un postulante. Devuelve false, sin abrirlo, si no es una dirección web (p. ej. "javascript:"). */
-export function abrirEnlace(url: string): boolean {
-  if (!/^https?:\/\//i.test(url)) return false;
-  window.open(url, '_blank', 'noopener');
-  return true;
+/** El enlace lo escribió un postulante: nunca abrir "javascript:" u otros esquemas. */
+export function esEnlaceWeb(url: string | null): boolean {
+  return /^https?:\/\//i.test(url ?? '');
+}
+
+export function abrirEnlace(url: string): void {
+  if (esEnlaceWeb(url)) window.open(url, '_blank', 'noopener');
 }

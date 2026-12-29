@@ -5,12 +5,24 @@ export type EstadoDocumento = 'PENDIENTE' | 'OBSERVADO' | 'APROBADO';
 // Un formato por requisito; ENLACE no es un archivo, es una URL.
 export type TipoDocumento = 'PDF' | 'WORD' | 'PNG' | 'ENLACE';
 
+export type CategoriaDocumento = 'IDENTIDAD' | 'ACADEMICO' | 'LABORAL' | 'RESPALDO_INSTITUCIONAL' | 'OTRO';
+
+export type AccionDocumento = 'CONSULTA' | 'DESCARGA';
+
+export interface DatosDocumento {
+  emisor: string | null;
+  /** AAAA-MM-DD */
+  fechaEmision: string | null;
+}
+
 export interface ReqDocumentoRequest {
   idPrograma: number;
   nombreDocumento: string;
   descripcion?: string;
   obligatorio: boolean;
   tipoPermitido: TipoDocumento;
+  /** Null = sin clasificar. */
+  categoria: CategoriaDocumento | null;
 }
 
 export interface ReqDocumentoResponse {
@@ -21,6 +33,8 @@ export interface ReqDocumentoResponse {
   descripcion?: string;
   obligatorio: boolean;
   tipoPermitido: TipoDocumento;
+  /** Null = sin clasificar. */
+  categoria: CategoriaDocumento | null;
 }
 
 export interface DocumentoRequest {
@@ -28,6 +42,8 @@ export interface DocumentoRequest {
   idReqDocumento: number;
   rutaArchivo: string;
   tipo: TipoDocumento;
+  emisor: string | null;
+  fechaEmision: string | null;
 }
 
 export interface DocumentoResponse {
@@ -35,6 +51,7 @@ export interface DocumentoResponse {
   idPostulacion: number;
   idReqDocumento: number;
   nombreReqDocumento: string;
+  categoria: CategoriaDocumento | null;
   rutaArchivo: string;
   // Nombre original (sin el UUID interno); undefined para ENLACE. Sirve para forzar la descarga con ese nombre.
   nombreArchivo?: string;
@@ -53,6 +70,8 @@ export interface DocumentoVersion {
   tipo: TipoDocumento;
   enlace: string | null;
   nombreArchivo: string | null;
+  emisor: string | null;
+  fechaEmision: string | null;
   fechaCarga: string;
   /** Null si se subió antes de que se registrara el autor. */
   nombreAutor: string | null;
@@ -61,6 +80,44 @@ export interface DocumentoVersion {
   /** Null también cuando consulta el propio postulante. */
   nombreRevisor: string | null;
   fechaRevision: string | null;
+}
+
+export interface FiltroDocumentos {
+  /** Postulante, CI, nombre del documento o emisor. */
+  texto?: string;
+  idPrograma?: number;
+  categoria?: CategoriaDocumento;
+  formato?: TipoDocumento;
+  estado?: EstadoDocumento;
+  /** Fechas de carga, ambas incluidas. */
+  fechaDesde?: string;
+  fechaHasta?: string;
+}
+
+export interface DocumentoEncontrado {
+  id: number;
+  nombreDocumento: string;
+  categoria: CategoriaDocumento | null;
+  tipo: TipoDocumento;
+  nombreArchivo: string | null;
+  enlace: string | null;
+  emisor: string | null;
+  fechaEmision: string | null;
+  fechaCarga: string;
+  estado: EstadoDocumento;
+  idPostulacion: number;
+  idUsuario: number;
+  nombrePostulante: string;
+  ci: string;
+  nombrePrograma: string;
+  edicion: string | null;
+}
+
+export interface AccesoDocumento {
+  numeroVersion: number;
+  accion: AccionDocumento;
+  nombreUsuario: string | null;
+  fecha: string;
 }
 
 export interface ExpedienteResponse {
