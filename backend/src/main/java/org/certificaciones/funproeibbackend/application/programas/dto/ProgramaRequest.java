@@ -2,6 +2,7 @@ package org.certificaciones.funproeibbackend.application.programas.dto;
 
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoPrograma;
 import jakarta.validation.constraints.*;
+import jakarta.validation.Valid;
 import lombok.Data;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,5 +33,5 @@ public class ProgramaRequest {
     @Size(max = 4000)
     private String descripcion;
 
-    private List<@Size(max = 255) String> modulos;
+    private List<@Valid @NotNull ModuloDto> modulos;
 }
