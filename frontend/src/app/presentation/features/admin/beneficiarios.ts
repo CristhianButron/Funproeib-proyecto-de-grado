@@ -157,7 +157,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
                   <tr>
                     <td colspan="5" class="px-6 py-4">
                       @if (documentos(); as docs) {
-                        <app-expediente-documentos [documentos]="docs" [estadoPostulacion]="b.estado" [historialAbierto]="true" (revisado)="documentoRevisado($event)" />
+                        <app-expediente-documentos [documentos]="docs" [estadoPostulacion]="b.estado" (revisado)="documentoRevisado($event)" />
                       } @else {
                         <p class="text-sm text-on-surface-variant" role="status">Cargando documentos...</p>
                       }

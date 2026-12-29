@@ -38,12 +38,12 @@ describe('BeneficiariosComponent: documentos de cada beneficiario', () => {
     return { el, pulsar, listarPorPostulacion };
   }
 
-  it('despliega los documentos con su historial abierto, de una persona a la vez', () => {
+  it('despliega los documentos con su historial cerrado, de una persona a la vez', () => {
     const { el, pulsar, listarPorPostulacion } = crear();
     expect(listarPorPostulacion).not.toHaveBeenCalled();
     pulsar('Ana Quispe');
     expect(listarPorPostulacion).toHaveBeenLastCalledWith(5);
-    expect(el.querySelector('details')!.open).toBe(true);
+    expect(el.querySelector('details')!.open).toBe(false);
     expect(el.textContent).toContain('Falta el sello');
 
     pulsar('Luis Rojas');
