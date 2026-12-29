@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, OnInit, Signal, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { PostulacionService } from '../../../application/services/postulacion.service';
 import { DocumentoService } from '../../../application/services/documento.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
@@ -264,8 +265,11 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   }
 
   private cargarDependencias(po: PostulacionResponse): void {
-    this.reqDocService.listarPorPrograma(po.idPrograma).subscribe(r => this.requisitos.set(r));
-    this.documentoService.listarPorPostulacion(po.id).subscribe(d => this.documentos.set(d));
+    // Juntos: si se mostraran los requisitos sin saber qué se entregó, una corrección no partiría de los datos de la versión observada.
+    forkJoin([this.reqDocService.listarPorPrograma(po.idPrograma), this.documentoService.listarPorPostulacion(po.id)]).subscribe({
+      next: ([requisitos, documentos]) => { this.documentos.set(documentos); this.requisitos.set(requisitos); },
+      error: () => this.notificar('No se pudieron cargar los documentos. Actualiza la página.', true),
+    });
     this.preguntaService.listarPorPrograma(po.idPrograma).subscribe(q => this.preguntas.set(q));
     this.respuestaService.listarPorPostulacion(po.id).subscribe(rs => {
       const mapa: Record<number, RespuestaResponse> = {};
