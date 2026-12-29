@@ -4,9 +4,6 @@ import org.certificaciones.funproeibbackend.application.comun.dto.ArchivoDescarg
 import org.certificaciones.funproeibbackend.application.documentos.dto.DocumentoRequest;
 import org.certificaciones.funproeibbackend.application.documentos.dto.DocumentoResponse;
 import org.certificaciones.funproeibbackend.application.documentos.usecase.DocumentoService;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import org.junit.jupiter.api.io.TempDir;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,9 +23,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @DisplayName("DocumentoController")
 class DocumentoControllerTest {
-
-    @TempDir
-    Path carpeta;
 
     private MockMvc mockMvc;
     private DocumentoService documentoService;
@@ -78,7 +72,7 @@ class DocumentoControllerTest {
     @DisplayName("GET /api/documentos/{id}/archivo descarga el recurso")
     void descargar_devuelve200() throws Exception {
         ArchivoDescargable archivo = ArchivoDescargable.builder()
-                .ubicacion(Files.writeString(carpeta.resolve("archivo"), "hola").toUri())
+                .contenido("hola".getBytes())
                 .contentType("application/pdf")
                 .nombreArchivo("cv.pdf")
                 .build();

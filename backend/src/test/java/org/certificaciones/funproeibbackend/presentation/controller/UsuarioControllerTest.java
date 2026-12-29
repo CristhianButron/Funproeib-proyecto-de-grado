@@ -14,9 +14,6 @@ import org.certificaciones.funproeibbackend.application.usuarios.usecase.Contras
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.IdentidadService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.RegistroCuentaService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.UsuarioService;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import org.junit.jupiter.api.io.TempDir;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.certificaciones.funproeibbackend.domain.model.enums.*;
@@ -43,9 +40,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @DisplayName("UsuarioController (endpoints no cubiertos por la prueba de integración)")
 class UsuarioControllerTest {
-
-    @TempDir
-    Path carpeta;
 
     private MockMvc mockMvc;
     private UsuarioService usuarioService;
@@ -254,7 +248,7 @@ class UsuarioControllerTest {
     @DisplayName("GET /api/usuarios/{id}/carnet/anverso devuelve la foto")
     void carnetAnverso_devuelve200() throws Exception {
         ArchivoDescargable archivo = ArchivoDescargable.builder()
-                .ubicacion(Files.writeString(carpeta.resolve("archivo"), "img").toUri())
+                .contenido("img".getBytes())
                 .contentType("image/jpeg")
                 .nombreArchivo("carnet-anverso.jpg")
                 .build();
@@ -269,7 +263,7 @@ class UsuarioControllerTest {
     @DisplayName("GET /api/usuarios/{id}/carnet/reverso devuelve la foto")
     void carnetReverso_devuelve200() throws Exception {
         ArchivoDescargable archivo = ArchivoDescargable.builder()
-                .ubicacion(Files.writeString(carpeta.resolve("archivo"), "img").toUri())
+                .contenido("img".getBytes())
                 .contentType("image/png")
                 .nombreArchivo("carnet-reverso.png")
                 .build();
