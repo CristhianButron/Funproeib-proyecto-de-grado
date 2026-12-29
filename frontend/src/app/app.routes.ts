@@ -28,6 +28,7 @@ export const routes: Routes = [
       { path: 'beneficiarios', loadComponent: () => import('./presentation/features/admin/beneficiarios').then(m => m.BeneficiariosComponent) },
       { path: 'beneficiarios/:id', loadComponent: () => import('./presentation/features/admin/ficha-beneficiario').then(m => m.FichaBeneficiarioComponent) },
       { path: 'postulaciones/:id', loadComponent: () => import('./presentation/features/admin/ficha-postulacion').then(m => m.FichaPostulacionComponent) },
+      { path: 'expediente/:idUsuario', loadComponent: () => import('./presentation/features/admin/expediente').then(m => m.ExpedienteComponent) },
       { path: 'evaluaciones', loadComponent: () => import('./presentation/features/admin/evaluaciones').then(m => m.EvaluacionesComponent) },
       { path: 'reportes', loadComponent: () => import('./presentation/features/admin/reportes').then(m => m.ReportesComponent) },
       { path: 'correos', loadComponent: () => import('./presentation/features/admin/correos').then(m => m.CorreosComponent) },
@@ -61,6 +62,7 @@ export const routes: Routes = [
       { path: 'beneficiarios/:id', canActivate: [permisoGuard('BENEFICIARIOS_VER')], loadComponent: () => import('./presentation/features/admin/ficha-beneficiario').then(m => m.FichaBeneficiarioComponent) },
       // Compartida por Postulantes/Beneficiarios/Evaluaciones (mismo endpoint); basta con cualquiera de los tres _VER.
       { path: 'postulaciones/:id', canActivate: [evaluadorGuard], loadComponent: () => import('./presentation/features/admin/ficha-postulacion').then(m => m.FichaPostulacionComponent) },
+      { path: 'expediente/:idUsuario', canActivate: [evaluadorGuard], loadComponent: () => import('./presentation/features/admin/expediente').then(m => m.ExpedienteComponent) },
       { path: 'programas', canActivate: [permisoGuard('PROGRAMAS_VER')], loadComponent: () => import('./presentation/features/admin/programas-admin').then(m => m.ProgramasAdminComponent) },
       { path: 'programas/nuevo', canActivate: [permisoGuard('PROGRAMAS_EDITAR')], loadComponent: () => import('./presentation/features/admin/programa-form').then(m => m.ProgramaFormComponent) },
       { path: 'programas/:id', canActivate: [permisoGuard('PROGRAMAS_EDITAR')], loadComponent: () => import('./presentation/features/admin/programa-form').then(m => m.ProgramaFormComponent) },

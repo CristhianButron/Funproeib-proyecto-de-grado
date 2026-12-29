@@ -5,7 +5,6 @@ import { PostulacionService } from '../../../application/services/postulacion.se
 import { DocumentoService } from '../../../application/services/documento.service';
 import { UsuarioService } from '../../../application/services/usuario.service';
 import { ProgramaService } from '../../../application/services/programa.service';
-import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { AuthService } from '../../../application/services/auth.service';
 import { PostulacionResponse, EstadoAprovechamiento } from '../../../domain/models/postulacion.model';
@@ -13,10 +12,10 @@ import { DocumentoResponse } from '../../../domain/models/documento.model';
 import { UsuarioResponse } from '../../../domain/models/usuario.model';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { badgeAprovechamiento } from '../../shared/utils/estado-colores';
-import { descargarBlob } from '../../shared/utils/descargar-archivo';
 import { SeguimientoModulosComponent } from './seguimiento-modulos';
 import { TrayectoriaComponent } from './trayectoria';
 import { programaFinalizo } from '../../../domain/rules/fechas';
+import { ExpedienteDocumentosComponent } from './expediente-documentos';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
   PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
@@ -25,7 +24,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 // Ficha de beneficiario (postulación ya ACEPTADA): página separada, no tiene sentido mostrar "cambiar estado de la postulación".
 @Component({
   selector: 'app-ficha-beneficiario',
-  imports: [RouterLink, SeguimientoModulosComponent, TrayectoriaComponent],
+  imports: [RouterLink, SeguimientoModulosComponent, TrayectoriaComponent, ExpedienteDocumentosComponent],
   template: `
   <div class="max-w-4xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
@@ -95,42 +94,15 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 
           <!-- Documentos -->
           <section class="border-t border-outline-variant pt-6">
-            <h2 class="text-sm font-bold text-secondary uppercase tracking-wide mb-4 flex items-center gap-2">
-              <span class="material-symbols-outlined text-[18px]">folder</span> Documentos
-            </h2>
-            <div class="space-y-2">
-              @for (d of documentos(); track d.id) {
-                <div class="flex items-center justify-between bg-surface-low rounded-lg px-4 py-3">
-                  <div>
-                    <p class="font-semibold text-sm">{{ d.nombreReqDocumento }}</p>
-                    <p class="text-xs text-on-surface-variant">{{ d.tipo === 'ENLACE' ? 'Enlace' : 'Archivo' }} · {{ d.fechaCarga }}</p>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <button type="button" (click)="verDocumento(d)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-                      <span class="material-symbols-outlined text-[16px]">visibility</span> Ver
-                    </button>
-                    @if (d.tipo !== 'ENLACE') {
-                      <button type="button" (click)="descargarDocumento(d)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[16px]">download</span> Descargar
-                      </button>
-                    }
-                    @if (d.verificado) {
-                      <span class="px-3 py-1 rounded-full text-xs font-bold bg-secondary-light text-on-secondary-container flex items-center gap-1">
-                        <span class="material-symbols-outlined text-[16px]">verified</span> Verificado
-                      </span>
-                    } @else {
-                      <button (click)="verificar(d)" class="px-3 py-1 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary-dark transition-colors">Verificar</button>
-                    }
-                    <button type="button" (click)="eliminarDocumento(d)" class="p-1 rounded-lg text-error hover:bg-error-container transition-colors"
-                      title="Eliminar documento" aria-label="Eliminar documento">
-                      <span class="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
-                  </div>
-                </div>
-              } @empty {
-                <p class="text-sm text-on-surface-variant">Sin documentos cargados.</p>
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <h2 class="text-sm font-bold text-secondary uppercase tracking-wide flex items-center gap-2">
+                <span class="material-symbols-outlined text-[18px]">folder</span> Documentos
+              </h2>
+              @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('BENEFICIARIOS_VER')) {
+                <a [routerLink]="['../../expediente', postulacion()!.idUsuario]" class="text-xs font-semibold text-primary hover:underline">Ver expediente completo</a>
               }
             </div>
+            <app-expediente-documentos [documentos]="documentos()" [estadoPostulacion]="postulacion()!.estado" (revisado)="documentoRevisado($event)" />
           </section>
 
           <!-- Estado final (aprovechamiento) -->
@@ -178,7 +150,6 @@ export class FichaBeneficiarioComponent implements OnInit {
     private documentoService: DocumentoService,
     private usuarioService: UsuarioService,
     private programaService: ProgramaService,
-    private confirmDialog: ConfirmDialogService,
     private toast: ToastService,
     public auth: AuthService,
   ) {
@@ -213,52 +184,10 @@ export class FichaBeneficiarioComponent implements OnInit {
     return programaFinalizo(this.programaSel());
   }
 
-  verificar(d: DocumentoResponse): void {
-    this.documentoService.verificar(d.id).subscribe({
-      next: (actualizado) => { d.verificado = actualizado.verificado; this.notificar('Documento verificado', false); },
-      error: (err) => this.notificar(err.mensaje || 'No se pudo verificar el documento', true),
-    });
-  }
-
-  async eliminarDocumento(d: DocumentoResponse): Promise<void> {
-    const confirmado = await this.confirmDialog.confirmar({
-      titulo: 'Eliminar documento',
-      mensaje: `¿Eliminar "${d.nombreReqDocumento}"? El postulante podrá volver a subirlo.`,
-      textoConfirmar: 'Eliminar',
-      peligroso: true,
-    });
-    if (!confirmado) return;
-
-    this.documentoService.eliminar(d.id).subscribe({
-      next: () => {
-        this.documentos.update(l => l.filter(x => x.id !== d.id));
-        this.notificar('Documento eliminado', false);
-      },
-      error: (err) => this.notificar(err.mensaje || 'No se pudo eliminar el documento', true),
-    });
-  }
-
-  verDocumento(d: DocumentoResponse): void {
-    if (d.tipo === 'ENLACE') {
-      window.open(d.rutaArchivo, '_blank', 'noopener');
-      return;
-    }
-    this.documentoService.obtenerArchivo(d.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      },
-      error: () => this.notificar('No se pudo abrir el archivo.', true)
-    });
-  }
-
-  // A diferencia de "Ver" (abre en pestaña nueva), fuerza la descarga con el nombre original.
-  descargarDocumento(d: DocumentoResponse): void {
-    this.documentoService.obtenerArchivo(d.id).subscribe({
-      next: (blob) => descargarBlob(blob, d.nombreArchivo ?? d.nombreReqDocumento),
-      error: () => this.notificar('No se pudo descargar el archivo.', true),
-    });
+  // Observar un documento obligatorio devuelve la postulación a INCOMPLETA.
+  documentoRevisado(d: DocumentoResponse): void {
+    this.documentos.update(l => l.map(x => x.id === d.id ? d : x));
+    this.postulacionService.obtenerPorId(d.idPostulacion).subscribe(po => this.postulacion.set(po));
   }
 
   actualizarAprovechamiento(estado: EstadoAprovechamiento): void {

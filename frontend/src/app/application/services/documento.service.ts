@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { DocumentoRequest, DocumentoResponse, ReqDocumentoResponse } from '../../domain/models/documento.model';
+import { DocumentoRequest, DocumentoResponse, ExpedienteResponse, ReqDocumentoResponse } from '../../domain/models/documento.model';
 import { DocumentoRepository } from '../../domain/repositories/documento.repository';
 
 @Injectable({ providedIn: 'root' })
@@ -23,12 +23,20 @@ export class DocumentoService {
     return this.repositorio.subirArchivo(idPostulacion, idReqDocumento, archivo);
   }
 
-  obtenerArchivo(idDocumento: number): Observable<Blob> {
-    return this.repositorio.obtenerArchivo(idDocumento);
+  obtenerVersion(idDocumento: number, numero: number): Observable<Blob> {
+    return this.repositorio.obtenerVersion(idDocumento, numero);
   }
 
-  verificar(idDocumento: number): Observable<DocumentoResponse> {
-    return this.repositorio.verificar(idDocumento);
+  obtenerExpediente(idUsuario: number): Observable<ExpedienteResponse> {
+    return this.repositorio.obtenerExpediente(idUsuario);
+  }
+
+  aprobar(idDocumento: number): Observable<DocumentoResponse> {
+    return this.repositorio.aprobar(idDocumento);
+  }
+
+  observar(idDocumento: number, motivo: string): Observable<DocumentoResponse> {
+    return this.repositorio.observar(idDocumento, motivo);
   }
 
   eliminar(idDocumento: number): Observable<void> {

@@ -5,7 +5,6 @@ import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchi
 import org.certificaciones.funproeibbackend.domain.model.Documento;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
-import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
 import org.certificaciones.funproeibbackend.domain.repository.AvanceModuloRepository;
 import org.certificaciones.funproeibbackend.domain.repository.CorreoSalienteRepository;
 import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionRepository;
@@ -60,9 +59,8 @@ public class BajaDeCuentaService {
         respuestaRepository.deleteAll(respuestaRepository.findByPostulacionId(idPostulacion));
 
         List<Documento> documentos = documentoRepository.findByPostulacionId(idPostulacion);
-        documentos.stream()
-                .filter(d -> d.getTipo() != TipoDocumento.ENLACE)
-                .forEach(d -> eliminarArchivo(d.getRutaArchivo()));
+        // Todas las versiones, no solo la actual.
+        documentos.forEach(d -> d.rutasDeArchivos().forEach(this::eliminarArchivo));
         documentoRepository.deleteAll(documentos);
     }
 

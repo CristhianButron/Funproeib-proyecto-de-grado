@@ -157,6 +157,25 @@ public class EmailServiceImpl implements EmailService {
                 fechaInicio.atStartOfDay()));
     }
 
+    @Override
+    public void enviarDocumentoObservado(String destinatario, String nombre, String nombrePrograma, String nombreDocumento, String motivo,
+                                         Long idPostulacion, Long idDocumento) {
+        String asunto = "Debes corregir un documento - FUNPROEIB ANDES";
+        String cuerpo = """
+                Hola %s,
+
+                Revisamos el documento "%s" de tu postulación al programa "%s" y necesitamos que lo corrijas.
+
+                Motivo:
+                %s
+
+                Sube la versión corregida desde el portal:
+                %s/portal/mis-postulaciones/%d
+                """.formatted(nombre, nombreDocumento, nombrePrograma, motivo, frontendUrl, idPostulacion);
+
+        encolar(new NuevoCorreo(TipoCorreo.DOCUMENTO_OBSERVADO, destinatario, asunto, cuerpo, "DOCUMENTO_OBSERVADO:" + idDocumento, null, null));
+    }
+
     private void encolar(NuevoCorreo correo) {
         bandeja.encolar(correo).ifPresent(id ->
                 TransaccionActual.alConfirmar("enviar el correo " + id, () -> ejecutor.execute(() -> despacho.despachar(id))));

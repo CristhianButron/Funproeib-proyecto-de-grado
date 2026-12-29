@@ -4,7 +4,7 @@ import org.certificaciones.funproeibbackend.application.comun.dto.ArchivoDescarg
 
 
 // Sigue la suerte de la operación en curso: si se revierte, lo guardado se quita y lo eliminado se conserva.
-// Dónde viven los archivos subidos (hoy disco local); las rutas son siempre relativas a la raíz del almacenamiento.
+// Dónde viven los archivos subidos (disco local o un servicio externo, según app.storage.tipo); las rutas son siempre relativas a la raíz del almacenamiento.
 public interface AlmacenamientoArchivos {
 
     /** Guarda el contenido y devuelve la ruta relativa que hay que persistir. */

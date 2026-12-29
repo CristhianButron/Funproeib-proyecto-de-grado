@@ -2,6 +2,8 @@ package org.certificaciones.funproeibbackend.presentation.controller;
 
 import org.certificaciones.funproeibbackend.application.documentos.dto.DocumentoRequest;
 import org.certificaciones.funproeibbackend.application.documentos.dto.DocumentoResponse;
+import org.certificaciones.funproeibbackend.application.documentos.dto.ExpedienteResponse;
+import org.certificaciones.funproeibbackend.application.documentos.dto.ObservarDocumentoRequest;
 import org.certificaciones.funproeibbackend.application.documentos.usecase.DocumentoService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -10,7 +12,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -48,31 +49,42 @@ public class DocumentoController {
         return ArchivoWebMapper.aRespuesta(documentoService.descargar(id));
     }
 
-    // Lo usan Postulantes, Beneficiarios y Evaluaciones (para saber si ya están todos verificados antes de calificar).
+    // Lo usan Postulantes, Beneficiarios y Evaluaciones (para saber si ya están todos aprobados antes de calificar).
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER','PERM_EVALUACIONES_VER') or @recursoAuth.esDuenoDePostulacion(#idPostulacion, authentication.name)")
     @GetMapping("/postulacion/{idPostulacion}")
     public ResponseEntity<List<DocumentoResponse>> listarPorPostulacion(@PathVariable Long idPostulacion) {
         return ResponseEntity.ok(documentoService.listarPorPostulacion(idPostulacion));
     }
 
-    @PatchMapping("/{id}/verificar")
-    public ResponseEntity<DocumentoResponse> verificar(@PathVariable Long id) {
-        return ResponseEntity.ok(documentoService.verificar(id));
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER') or @recursoAuth.esDuenoDeDocumento(#id, authentication.name)")
+    @GetMapping("/{id}/versiones/{numero}/archivo")
+    public ResponseEntity<Resource> descargarVersion(@PathVariable Long id, @PathVariable int numero) {
+        return ArchivoWebMapper.aRespuesta(documentoService.descargarVersion(id, numero));
     }
 
-    @PatchMapping("/postulacion/{idPostulacion}/verificar-todos")
-    public ResponseEntity<Void> verificarTodos(@PathVariable Long idPostulacion) {
-        documentoService.verificarTodosDePostulacion(idPostulacion);
-        return ResponseEntity.noContent().build();
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_VER','PERM_BENEFICIARIOS_VER')")
+    @GetMapping("/expediente/{idUsuario}")
+    public ResponseEntity<ExpedienteResponse> expediente(@PathVariable Long idUsuario) {
+        return ResponseEntity.ok(documentoService.obtenerExpediente(idUsuario));
     }
 
-    // Solo ADMIN o el dueño; borrar un documento ya verificado lo rechaza el servicio salvo que lo pida un ADMIN.
-    @PreAuthorize("hasRole('ADMIN') or @recursoAuth.esDuenoDeDocumento(#id, authentication.name)")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_EDITAR')")
+    @PatchMapping("/{id}/aprobar")
+    public ResponseEntity<DocumentoResponse> aprobar(@PathVariable Long id) {
+        return ResponseEntity.ok(documentoService.aprobar(id));
+    }
+
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','PERM_POSTULANTES_EDITAR')")
+    @PatchMapping("/{id}/observar")
+    public ResponseEntity<DocumentoResponse> observar(@PathVariable Long id, @RequestBody ObservarDocumentoRequest request) {
+        return ResponseEntity.ok(documentoService.observar(id, request.getMotivo()));
+    }
+
+    // Solo el dueño, y solo una primera entrega sin revisar: ni siquiera un ADMIN puede borrar el historial.
+    @PreAuthorize("@recursoAuth.esDuenoDeDocumento(#id, authentication.name)")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminar(@PathVariable Long id, Authentication authentication) {
-        boolean esAdmin = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-        documentoService.eliminar(id, esAdmin);
+    public ResponseEntity<Void> eliminar(@PathVariable Long id) {
+        documentoService.eliminar(id);
         return ResponseEntity.noContent().build();
     }
 }

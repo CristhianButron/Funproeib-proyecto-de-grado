@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiService } from '../api.service';
-import { DocumentoRequest, DocumentoResponse, ReqDocumentoResponse } from '../../../domain/models/documento.model';
+import { DocumentoRequest, DocumentoResponse, ExpedienteResponse, ReqDocumentoResponse } from '../../../domain/models/documento.model';
 import { DocumentoRepository } from '../../../domain/repositories/documento.repository';
 
 @Injectable()
@@ -32,12 +32,20 @@ export class DocumentoHttpRepository extends DocumentoRepository {
   }
 
   // Exige el JWT de quien lo pide; un <a href> normal no manda ese header, hay que pedirlo por HttpClient.
-  override obtenerArchivo(idDocumento: number): Observable<Blob> {
-    return this.api.getBlob(`/documentos/${idDocumento}/archivo`);
+  override obtenerVersion(idDocumento: number, numero: number): Observable<Blob> {
+    return this.api.getBlob(`/documentos/${idDocumento}/versiones/${numero}/archivo`);
   }
 
-  override verificar(idDocumento: number): Observable<DocumentoResponse> {
-    return this.api.patch<DocumentoResponse>(`/documentos/${idDocumento}/verificar`);
+  override obtenerExpediente(idUsuario: number): Observable<ExpedienteResponse> {
+    return this.api.get<ExpedienteResponse>(`/documentos/expediente/${idUsuario}`);
+  }
+
+  override aprobar(idDocumento: number): Observable<DocumentoResponse> {
+    return this.api.patch<DocumentoResponse>(`/documentos/${idDocumento}/aprobar`);
+  }
+
+  override observar(idDocumento: number, motivo: string): Observable<DocumentoResponse> {
+    return this.api.patchBody<DocumentoResponse>(`/documentos/${idDocumento}/observar`, { motivo });
   }
 
   override eliminar(idDocumento: number): Observable<void> {
