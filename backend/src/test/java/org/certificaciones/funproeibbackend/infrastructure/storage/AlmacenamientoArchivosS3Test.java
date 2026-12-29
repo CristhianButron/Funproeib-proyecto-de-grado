@@ -14,7 +14,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentSkipListMap;
@@ -31,6 +33,7 @@ class AlmacenamientoArchivosS3Test {
     private final List<String> peticiones = new ArrayList<>();
     private HttpServer servidor;
     private boolean caido;
+    private String sumaRecibida;
     private AlmacenamientoArchivosS3 almacenamiento;
 
     @BeforeEach
@@ -47,6 +50,7 @@ class AlmacenamientoArchivosS3Test {
             if (caido) {
                 estado = 403;
             } else if (metodo.equals("PUT")) {
+                sumaRecibida = intercambio.getRequestHeaders().getFirst("Content-MD5");
                 copias.put(clave + "\u0000v" + peticiones.size(), cuerpo);
             } else if (metodo.equals("DELETE")) {
                 copias.remove(clave + "\u0000" + consulta.replaceFirst(".*versionId=", ""));
@@ -128,6 +132,29 @@ class AlmacenamientoArchivosS3Test {
                 .forEach(s -> s.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
 
         assertThat(copias).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Envía la suma MD5 para que el proveedor rechace un archivo dañado")
+    void guardar_enviaSuma() throws Exception {
+        byte[] contenido = "%PDF hola".getBytes();
+        almacenamiento.guardar("postulacion-5", "a.pdf", contenido, "error");
+
+        assertThat(sumaRecibida).isEqualTo(Base64.getEncoder().encodeToString(MessageDigest.getInstance("MD5").digest(contenido)));
+    }
+
+    @Test
+    @DisplayName("Una subida fallida no ocupa espacio: se vuelve a medir en la siguiente")
+    void subidaFallida_noOcupaEspacio() {
+        almacenamiento.guardar("c", "a.pdf", new byte[1], "error");
+        caido = true;
+        assertThatThrownBy(() -> almacenamiento.guardar("c", "b.pdf", new byte[1], "error")).isInstanceOf(UncheckedIOException.class);
+        caido = false;
+        peticiones.clear();
+
+        almacenamiento.guardar("c", "b.pdf", new byte[1], "error");
+
+        assertThat(peticiones).containsExactly("GET ", "PUT c/b.pdf");
     }
 
     @Test

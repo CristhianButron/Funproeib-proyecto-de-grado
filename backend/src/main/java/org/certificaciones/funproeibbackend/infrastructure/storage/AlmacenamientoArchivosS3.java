@@ -16,6 +16,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ListObjectVersionsRequest;
 import software.amazon.awssdk.services.s3.model.ListObjectVersionsResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.utils.Md5Utils;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -50,8 +51,11 @@ public class AlmacenamientoArchivosS3 implements AlmacenamientoArchivos {
             reservar(contenido.length);
             // Antes de enviar: si la respuesta se pierde, el archivo pudo quedar guardado igual.
             TransaccionActual.alRevertir("quitar un archivo que quedó sin registro", () -> borrar(clave, mensajeError));
-            s3.putObject(p -> p.bucket(bucket).key(clave).contentType(TipoContenido.de(nombreArchivo)), RequestBody.fromBytes(contenido));
+            // Con la suma MD5, el proveedor rechaza un archivo que llegó dañado en vez de guardarlo.
+            s3.putObject(p -> p.bucket(bucket).key(clave).contentType(TipoContenido.de(nombreArchivo)).contentMD5(Md5Utils.md5AsBase64(contenido)),
+                    RequestBody.fromBytes(contenido));
         } catch (SdkException e) {
+            olvidarUso();
             throw fallo(mensajeError, e);
         }
         return clave;
@@ -109,6 +113,11 @@ public class AlmacenamientoArchivosS3 implements AlmacenamientoArchivos {
             throw new BusinessException("No se pueden recibir más archivos por ahora: se llenó el espacio disponible. Avisa al equipo de FUNPROEIB ANDES.");
         }
         bytesUsados += bytes;
+    }
+
+    // No se sabe si el archivo llegó a guardarse: la próxima subida vuelve a medir, para no contar espacio de más ni de menos.
+    private synchronized void olvidarUso() {
+        bytesUsados = SIN_CALCULAR;
     }
 
     private synchronized void liberar(long bytes) {
