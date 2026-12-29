@@ -71,6 +71,20 @@ public class PreguntaPostulacion {
     @Column(name = "valor_condicion", length = 255)
     private String valorCondicion;
 
+    /** Copia sin condición: quien copia todas las preguntas la enlaza después con la copia que corresponde. */
+    public PreguntaPostulacion copiarPara(Programa otro) {
+        return PreguntaPostulacion.builder()
+                .programa(otro)
+                .enunciado(enunciado)
+                .orden(orden)
+                .tipo(tipo)
+                .obligatoria(obligatoria)
+                .opciones(new ArrayList<>(opciones))
+                .minimo(minimo)
+                .maximo(maximo)
+                .build();
+    }
+
     /** Comprueba que la pregunta esté bien configurada antes de guardarla. */
     public void validarConfiguracion() {
         if (tipo.esSeleccion()) {
