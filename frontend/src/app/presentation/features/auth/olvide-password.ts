@@ -14,7 +14,7 @@ import { UsuarioService } from '../../../application/services/usuario.service';
       @if (enviado()) {
         <div class="text-center">
           <span class="material-symbols-outlined text-5xl text-secondary">mark_email_read</span>
-          <h1 class="text-xl font-extrabold text-primary-dark mt-4">Revisa tu correo</h1>
+          <h1 class="text-xl font-extrabold text-tinta mt-4">Revisa tu correo</h1>
           <p class="mt-2 text-on-surface-variant">
             Si <strong>{{ correoEnviado() }}</strong> está registrado, te llegará un enlace para restablecer tu contraseña. El enlace vence en 1 hora.
           </p>
@@ -23,7 +23,7 @@ import { UsuarioService } from '../../../application/services/usuario.service';
           </a>
         </div>
       } @else {
-        <h1 class="text-xl font-extrabold text-primary-dark text-center">¿Olvidaste tu contraseña?</h1>
+        <h1 class="text-xl font-extrabold text-tinta text-center">¿Olvidaste tu contraseña?</h1>
         <p class="text-on-surface-variant text-sm text-center mt-2 mb-6">
           Ingresa tu correo y te enviaremos un enlace para restablecerla.
         </p>

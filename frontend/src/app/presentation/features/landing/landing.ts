@@ -6,10 +6,11 @@ import { ProgramaService } from '../../../application/services/programa.service'
 import { ReqDocumentoService } from '../../../application/services/reqdoc.service';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { ReqDocumentoResponse } from '../../../domain/models/documento.model';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-landing',
-  imports: [RouterLink],
+  imports: [FechaPipe, LegiblePipe, RouterLink],
   template: `
   <div class="min-h-screen flex flex-col bg-surface">
     <!-- Header -->
@@ -23,7 +24,7 @@ import { ReqDocumentoResponse } from '../../../domain/models/documento.model';
           </div>
         </div>
         <div class="flex items-center gap-3">
-          <a routerLink="/login" class="px-5 py-2 rounded-lg font-semibold text-primary hover:bg-surface-low transition-colors">
+          <a routerLink="/login" class="whitespace-nowrap px-2 sm:px-5 py-2 rounded-lg font-semibold text-primary hover:bg-surface-low transition-colors">
             Iniciar sesión
           </a>
           <a routerLink="/registro" class="px-5 py-2 rounded-lg font-semibold bg-primary text-white hover:bg-primary-dark transition-colors shadow-card">
@@ -33,37 +34,24 @@ import { ReqDocumentoResponse } from '../../../domain/models/documento.model';
       </div>
     </header>
 
-    <!-- Hero -->
-    <section class="bg-gradient-to-b from-white to-surface">
-      <div class="max-w-6xl mx-auto px-6 py-16 grid md:grid-cols-2 gap-10 items-center">
+    <section class="bg-white">
+      <div class="max-w-6xl mx-auto px-6 py-12 md:py-16 grid md:grid-cols-[1fr_22rem] gap-12 items-center">
         <div>
-          <span class="inline-block px-3 py-1 rounded-full bg-secondary-light text-on-secondary-container text-xs font-bold mb-4">
-            Sistema de Postulación y Selección para Programas de Formación
-          </span>
-          <h1 class="text-4xl md:text-5xl font-extrabold text-primary-dark leading-tight tracking-tight">
+          <h1 class="text-4xl md:text-5xl font-semibold text-tinta leading-tight">
             Postula a los programas de formación de FUNPROEIB ANDES
           </h1>
-          <p class="mt-5 text-on-surface-variant text-lg leading-relaxed">
-            Plataforma de registro de postulaciones y selección de participantes
-            para programas de formación.
+          <p class="mt-5 text-on-surface-variant text-xl leading-relaxed max-w-prose">
+            Diplomados, cursos y talleres. Todo el trámite se hace aquí, desde la postulación hasta el resultado.
           </p>
-          <div class="mt-8 flex flex-wrap gap-4">
-            <a routerLink="/registro" class="px-7 py-3 rounded-xl font-bold bg-primary text-white hover:bg-primary-dark transition-all shadow-card flex items-center gap-2">
-              <span class="material-symbols-outlined">how_to_reg</span>
-              Quiero postularme
-            </a>
-            <a href="#programas" class="px-7 py-3 rounded-xl font-bold border-2 border-primary text-primary hover:bg-primary hover:text-white transition-all flex items-center gap-2">
-              <span class="material-symbols-outlined">school</span>
-              Ver programas
-            </a>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <a routerLink="/registro" class="px-6 py-3 rounded-lg font-semibold bg-primary text-white hover:bg-primary-dark transition-colors">Quiero postular</a>
+            <a href="#programas" class="px-6 py-3 rounded-lg font-semibold border border-primary text-primary hover:bg-primary-fixed transition-colors">Ver programas abiertos</a>
           </div>
         </div>
-        <div class="flex justify-center">
-          <div class="bg-white rounded-3xl shadow-card-hover p-10 border border-outline-variant">
-            <img src="logo-funproeib.png" alt="FUNPROEIB ANDES" class="h-64 w-auto object-contain" />
-          </div>
-        </div>
+        <!-- Encuadre izquierdo: deja fuera el texto que trae la foto. -->
+        <img src="carrusel-1.webp" alt="" class="hidden md:block w-full h-[26rem] object-cover object-left rounded-xl" />
       </div>
+      <div class="greca" aria-hidden="true"></div>
     </section>
 
     <!-- Galería de fotos de la fundación -->
@@ -94,24 +82,24 @@ import { ReqDocumentoResponse } from '../../../domain/models/documento.model';
       </div>
     </section>
 
-    <!-- Características -->
-    <section class="max-w-6xl mx-auto px-6 py-12 grid sm:grid-cols-3 gap-6">
-      @for (f of caracteristicas; track f.titulo) {
-        <div class="bg-white rounded-2xl p-6 border border-outline-variant shadow-card">
-          <div class="w-12 h-12 rounded-xl bg-primary-fixed text-primary flex items-center justify-center mb-4">
-            <span class="material-symbols-outlined">{{ f.icono }}</span>
-          </div>
-          <h3 class="font-bold text-on-surface text-lg">{{ f.titulo }}</h3>
-          <p class="text-on-surface-variant text-sm mt-2 leading-relaxed">{{ f.texto }}</p>
-        </div>
-      }
+    <section class="max-w-6xl mx-auto px-6 py-14">
+      <h2 class="text-3xl font-semibold text-tinta mb-8">Cómo postular</h2>
+      <ol class="grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8">
+        @for (p of pasos; track p.titulo; let i = $index) {
+          <li class="border-t-2 border-tinta pt-4">
+            <p class="font-titulo text-2xl text-tinta">{{ i + 1 }}</p>
+            <h3 class="mt-1 font-semibold text-lg">{{ p.titulo }}</h3>
+            <p class="mt-1 text-on-surface-variant leading-relaxed">{{ p.texto }}</p>
+          </li>
+        }
+      </ol>
     </section>
 
     <!-- Programas -->
     <section id="programas" class="bg-white border-y border-outline-variant">
       <div class="max-w-6xl mx-auto px-6 py-14">
-        <div class="text-center mb-10">
-          <h2 class="text-3xl font-extrabold text-primary-dark">Programas disponibles</h2>
+        <div class="mb-8">
+          <h2 class="text-3xl font-semibold text-tinta">Programas disponibles</h2>
           <p class="text-on-surface-variant mt-2">Convocatorias abiertas para postulación</p>
         </div>
 
@@ -125,21 +113,20 @@ import { ReqDocumentoResponse } from '../../../domain/models/documento.model';
         } @else {
           <div class="grid md:grid-cols-3 gap-6">
             @for (p of programasAbiertos(); track p.id) {
-              <a [routerLink]="['/programas', p.id]" class="group rounded-2xl border border-outline-variant overflow-hidden shadow-card hover:shadow-card-hover hover:border-primary/40 hover:-translate-y-1 transition-all duration-300 bg-white flex flex-col">
-                <div class="h-2 group-hover:h-3 bg-gradient-to-r from-primary to-secondary transition-all duration-300"></div>
+              <a [routerLink]="['/programas', p.id]" class="group rounded-2xl border border-outline-variant overflow-hidden shadow-card hover:border-primary transition-colors bg-white flex flex-col">
                 <div class="p-6 flex-1 flex flex-col">
-                  <span class="inline-flex items-center gap-1 text-xs font-bold text-secondary uppercase">
-                    <span class="material-symbols-outlined text-[16px] group-hover:scale-110 transition-transform">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+                  <span class="inline-flex items-center gap-1 text-xs font-bold text-secondary">
+                    <span class="material-symbols-outlined text-[16px] group-hover:scale-110 transition-transform">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo | legible }}
                   </span>
                   <h3 class="font-bold text-on-surface text-lg mt-1 group-hover:text-primary transition-colors">{{ p.nombre }}</h3>
                   <div class="mt-4 space-y-3 text-sm text-on-surface-variant flex-1">
                     <p class="flex items-center gap-2">
                       <span class="material-symbols-outlined text-[18px] text-primary">event</span>
-                      {{ p.fechaInicio }} → {{ p.fechaFin }}
+                      {{ p.fechaInicio | fecha }} → {{ p.fechaFin | fecha }}
                     </p>
                     @if (requisitosPorPrograma()[p.id]?.length) {
                       <div>
-                        <p class="text-xs font-bold text-on-surface-variant uppercase mb-1">Requisitos</p>
+                        <p class="text-xs font-bold text-on-surface-variant mb-1">Requisitos</p>
                         <ul class="space-y-1">
                           @for (r of requisitosPorPrograma()[p.id].slice(0, 3); track r.id) {
                             <li class="flex items-start gap-1.5"><span class="material-symbols-outlined text-[14px] text-secondary mt-0.5">check_circle</span>{{ r.nombreDocumento }}</li>
@@ -162,17 +149,14 @@ import { ReqDocumentoResponse } from '../../../domain/models/documento.model';
     <!-- Contacto -->
     <section class="bg-surface">
       <div class="max-w-6xl mx-auto px-6 py-14">
-        <div class="text-center mb-10">
-          <h2 class="text-3xl font-extrabold text-primary-dark">¿Tienes dudas?</h2>
+        <div class="mb-8">
+          <h2 class="text-3xl font-semibold text-tinta">¿Tienes dudas?</h2>
           <p class="text-on-surface-variant mt-2">Escríbenos o llámanos, el equipo organizador te puede ayudar.</p>
         </div>
-        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-5xl mx-auto">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-8">
           @for (c of contacto; track c.titulo) {
-            <div class="bg-white rounded-2xl p-6 border border-outline-variant shadow-card text-center">
-              <div class="w-12 h-12 mx-auto rounded-xl bg-primary-fixed text-primary flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined">{{ c.icono }}</span>
-              </div>
-              <h3 class="font-bold text-on-surface">{{ c.titulo }}</h3>
+            <div>
+              <h3 class="font-semibold">{{ c.titulo }}</h3>
               @for (l of c.lineas; track l.texto) {
                 @if (l.href) {
                   <p class="text-sm mt-1"><a [href]="l.href" class="text-primary hover:underline">{{ l.texto }}</a></p>
@@ -208,33 +192,34 @@ export class LandingComponent implements OnInit, OnDestroy {
   programas = signal<ProgramaResponse[]>([]);
   cargando = signal(true);
 
-  caracteristicas = [
-    { icono: 'verified', titulo: 'Postulación en línea', texto: 'Regístrate y postula a las convocatorias abiertas sin trámites en papel.' },
-    { icono: 'fact_check', titulo: 'Verificación de requisitos', texto: 'Carga tus documentos y el sistema valida automáticamente los requisitos.' },
-    { icono: 'workspace_premium', titulo: 'Evaluación transparente', texto: 'Tu postulación es evaluada por el equipo de la fundación con los mismos criterios para todos.' },
+  pasos = [
+    { titulo: 'Crea tu cuenta', texto: 'Con tus datos y una foto de tu carnet. La fundación verifica tu identidad.' },
+    { titulo: 'Elige un programa', texto: 'Lee la convocatoria, revisa qué se pide y postula.' },
+    { titulo: 'Completa los pasos', texto: 'Sube los documentos y responde las preguntas. Puedes seguir otro día.' },
+    { titulo: 'Recibe el resultado', texto: 'El equipo evalúa a todos con los mismos criterios y te avisa por correo.' },
   ];
 
   slides = [
-    { imagen: 'carrusel-1.webp' },
     { imagen: 'carrusel-2.webp' },
     { imagen: 'carrusel-3.webp' },
+    { imagen: 'carrusel-1.webp' },
   ];
   slideActual = signal(0);
   private intervaloCarrusel?: ReturnType<typeof setInterval>;
 
-  contacto: { icono: string; titulo: string; lineas: { texto: string; href?: string }[] }[] = [
-    { icono: 'account_balance', titulo: 'FUNPROEIB ANDES', lineas: [
+  contacto: { titulo: string; lineas: { texto: string; href?: string }[] }[] = [
+    { titulo: 'FUNPROEIB ANDES', lineas: [
       { texto: 'Fundación para la Educación en Contextos de Multilingüismo y Pluriculturalidad.' },
     ] },
-    { icono: 'location_on', titulo: 'Dirección', lineas: [
+    { titulo: 'Dirección', lineas: [
       { texto: 'Calle Néstor Morales N° 947' },
       { texto: '(entre Av. Aniceto Arce y Av. Ramón Rivero – Zona Muyurina)' },
       { texto: 'Edificio Jade 2° piso' },
     ] },
-    { icono: 'mail', titulo: 'Correo electrónico', lineas: [
+    { titulo: 'Correo electrónico', lineas: [
       { texto: 'fundacion@funproeibandes.org', href: 'mailto:fundacion@funproeibandes.org' },
     ] },
-    { icono: 'call', titulo: 'Teléfonos', lineas: [
+    { titulo: 'Teléfonos', lineas: [
       { texto: '(591-4) 4530037', href: 'tel:+59144530037' },
       { texto: '(591) 77940510', href: 'tel:+59177940510' },
     ] },
