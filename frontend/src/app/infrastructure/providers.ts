@@ -17,6 +17,8 @@ import { ReporteRepository } from '../domain/repositories/reporte.repository';
 import { ReporteHttpRepository } from './http/repositories/reporte.http-repository';
 import { ReqDocumentoRepository } from '../domain/repositories/reqdoc.repository';
 import { ReqDocumentoHttpRepository } from './http/repositories/reqdoc.http-repository';
+import { SeguimientoRepository } from '../domain/repositories/seguimiento.repository';
+import { SeguimientoHttpRepository } from './http/repositories/seguimiento.http-repository';
 import { UbicacionRepository } from '../domain/repositories/ubicacion.repository';
 import { UbicacionHttpRepository } from './http/repositories/ubicacion.http-repository';
 import { UsuarioRepository } from '../domain/repositories/usuario.repository';
@@ -37,6 +39,7 @@ export function provideInfraestructura(): Provider[] {
     { provide: ProgramaRepository, useClass: ProgramaHttpRepository },
     { provide: ReporteRepository, useClass: ReporteHttpRepository },
     { provide: ReqDocumentoRepository, useClass: ReqDocumentoHttpRepository },
+    { provide: SeguimientoRepository, useClass: SeguimientoHttpRepository },
     { provide: UbicacionRepository, useClass: UbicacionHttpRepository },
     { provide: UsuarioRepository, useClass: UsuarioHttpRepository },
     { provide: SesionRepository, useClass: SesionLocalStorageRepository },

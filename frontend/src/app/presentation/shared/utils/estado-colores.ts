@@ -1,5 +1,6 @@
 import { EstadoAprovechamiento, EstadoPostulacion } from '../../../domain/models/postulacion.model';
 import { EstadoPrograma } from '../../../domain/models/programa.model';
+import { EstadoModulo } from '../../../domain/models/seguimiento.model';
 
 const BADGE_POSTULACION: Record<EstadoPostulacion, string> = {
   INCOMPLETA: 'bg-surface-high text-on-surface-variant',
@@ -57,6 +58,17 @@ const BADGE_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 };
 export function badgeAprovechamiento(estado: string): string {
   return BADGE_APROVECHAMIENTO[estado as EstadoAprovechamiento] ?? 'bg-surface-high text-on-surface-variant';
+}
+
+// Sin información va en gris, nunca en rojo: no es un mal resultado.
+const BADGE_MODULO: Record<EstadoModulo, string> = {
+  SIN_INFORMACION: 'bg-surface-high text-on-surface-variant',
+  EN_CURSO: 'bg-blue-100 text-blue-800',
+  APROBADO: 'bg-secondary-light text-on-secondary-container',
+  REPROBADO: 'bg-error-container text-on-error-container',
+};
+export function badgeModulo(estado: EstadoModulo): string {
+  return BADGE_MODULO[estado];
 }
 
 const BORDE_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
