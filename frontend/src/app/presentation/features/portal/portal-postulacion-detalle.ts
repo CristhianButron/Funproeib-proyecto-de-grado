@@ -304,7 +304,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
       case 'INCOMPLETA': return 'Completa los pasos. Cuando no falte nada, se entrega sola para evaluación.';
       case 'PENDIENTE': return 'Entregada. Todavía puedes corregirla hasta que la evalúen.';
       case 'EVALUADA': return 'Ya no se puede modificar.';
-      case 'ACEPTADA': return 'Sigue tu avance y tu resultado en «Mis postulaciones».';
+      case 'ACEPTADA': return 'Sigue tu avance en «Mis postulaciones»; al terminar, tu resultado estará en «Programas realizados».';
       default: return 'Este proceso terminó.';
     }
   });
