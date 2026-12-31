@@ -45,7 +45,7 @@ const LABEL_MODULO: Record<EstadoModulo, string> = {
               <div class="flex items-center justify-between gap-3 flex-wrap">
                 <p class="font-semibold text-sm min-w-0 break-words">{{ i + 1 }}. {{ m.nombre }}</p>
                 <div class="flex items-center gap-2">
-                  <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badge(m.estado)">{{ LABEL[m.estado] }}</span>
+                  <span class="px-3 py-1 etiqueta" [class]="badge(m.estado)">{{ LABEL[m.estado] }}</span>
                   @if (puedeEditar && editando() !== m.idModulo) {
                     <button type="button" (click)="editar(m)" [attr.aria-label]="'Registrar avance de ' + m.nombre"
                       class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">

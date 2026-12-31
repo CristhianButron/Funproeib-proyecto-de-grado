@@ -1,4 +1,4 @@
-import { Component, OnInit, input, signal } from '@angular/core';
+import { Component, OnInit, computed, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ReqDocumentoService } from '../../../../application/services/reqdoc.service';
 import { ConfirmDialogService } from '../../../shared/services/confirm-dialog.service';
@@ -13,7 +13,7 @@ import { ESTILOS_CAMPO } from './estilos-campo';
   imports: [FormsModule, SeccionEncabezadoComponent],
   template: `
   <section>
-    <app-seccion-encabezado icono="fact_check" titulo="Requisitos de documentos">Lo que se pide al postulante al cargar documentos, y lo que se muestra como "Requisitos" en la convocatoria pública.</app-seccion-encabezado>
+    <app-seccion-encabezado titulo="Documentos">Los archivos que cada postulante debe subir. También aparecen como requisitos en la convocatoria. Si no necesitas ninguno, continúa.</app-seccion-encabezado>
     <div class="space-y-2 my-6 max-w-2xl">
       @for (r of requisitos(); track r.id) {
         <div class="rounded-xl border border-outline-variant px-5 py-3">
@@ -42,7 +42,7 @@ import { ESTILOS_CAMPO } from './estilos-campo';
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <p class="font-semibold text-sm text-on-surface">{{ r.nombreDocumento }}</p>
-                  <span class="px-2 py-0.5 rounded-full text-xs font-bold" [class]="r.obligatorio ? 'bg-error-container text-on-error-container' : 'bg-surface-high text-on-surface-variant'">{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
+                  <span class="px-2 py-0.5 etiqueta" [class]="r.obligatorio ? 'bg-primary-fixed text-primary' : 'bg-surface-high text-on-surface-variant'">{{ r.obligatorio ? 'Obligatorio' : 'Opcional' }}</span>
                 </div>
                 <p class="text-xs text-on-surface-variant mt-1">{{ r.descripcion }} · {{ labelTipoPermitido(r.tipoPermitido) }} · {{ labelCategoria(r.categoria) }}</p>
               </div>
@@ -55,8 +55,16 @@ import { ESTILOS_CAMPO } from './estilos-campo';
             </div>
           }
         </div>
-      } @empty { <p class="text-sm text-on-surface-variant italic">Sin requisitos aún.</p> }
+      } @empty { <p class="text-sm text-on-surface-variant italic">Todavía no pides ningún documento.</p> }
     </div>
+    @if (sugerencias().length > 0) {
+      <p class="mt-6 mb-2 text-sm text-on-surface-variant">Se suelen pedir. Elige uno para completarlo abajo:</p>
+      <div class="flex flex-wrap gap-2 mb-4">
+        @for (s of sugerencias(); track s.nombreDocumento) {
+          <button type="button" (click)="usarSugerencia(s)" class="px-3 py-1.5 rounded-lg border border-outline-variant text-sm font-semibold text-primary hover:bg-primary-fixed transition-colors text-left">{{ s.nombreDocumento }}</button>
+        }
+      </div>
+    }
     <div class="grid grid-cols-2 gap-3 bg-surface rounded-xl border border-outline-variant p-4 max-w-2xl">
       <input [(ngModel)]="nuevoReq.nombreDocumento" class="campo col-span-2" placeholder="Nombre del documento (ej: Hoja de vida)" />
       <input [(ngModel)]="nuevoReq.descripcion" class="campo col-span-2" placeholder="Descripción (opcional)" />
@@ -86,6 +94,13 @@ export class ProgramaRequisitosComponent implements OnInit {
   requisitos = signal<ReqDocumentoResponse[]>([]);
   nuevoReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean; categoria: CategoriaDocumento | null } =
     { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true, categoria: null };
+  private frecuentes: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean; categoria: CategoriaDocumento | null }[] = [
+    { nombreDocumento: 'Hoja de vida', descripcion: 'Actualizada, con formación y experiencia', tipoPermitido: 'PDF', obligatorio: true, categoria: 'LABORAL' },
+    { nombreDocumento: 'Título profesional', descripcion: 'Copia legible por ambos lados', tipoPermitido: 'PDF', obligatorio: true, categoria: 'ACADEMICO' },
+    { nombreDocumento: 'Carta de motivación', descripcion: 'Una página como máximo', tipoPermitido: 'PDF', obligatorio: true, categoria: 'OTRO' },
+    { nombreDocumento: 'Aval de tu organización', descripcion: 'Si postulas en su representación', tipoPermitido: 'PDF', obligatorio: false, categoria: 'RESPALDO_INSTITUCIONAL' },
+  ];
+  sugerencias = computed(() => this.frecuentes.filter(f => !this.requisitos().some(r => r.nombreDocumento.toLowerCase() === f.nombreDocumento.toLowerCase())));
   editandoReqId = signal<number | null>(null);
   edicionReq: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean; categoria: CategoriaDocumento | null } =
     { nombreDocumento: '', descripcion: '', tipoPermitido: 'PDF', obligatorio: true, categoria: null };
@@ -100,6 +115,11 @@ export class ProgramaRequisitosComponent implements OnInit {
   labelTipoPermitido(tipo: TipoDocumento): string {
     const map: Record<TipoDocumento, string> = { PDF: 'Archivo PDF', WORD: 'Archivo Word', PNG: 'Imagen PNG', ENLACE: 'Enlace' };
     return map[tipo];
+  }
+
+  // Solo llena el formulario: se agrega cuando la persona lo revisa y confirma.
+  usarSugerencia(s: { nombreDocumento: string; descripcion: string; tipoPermitido: TipoDocumento; obligatorio: boolean; categoria: CategoriaDocumento | null }): void {
+    this.nuevoReq = { ...s };
   }
 
   agregarReq(): void {

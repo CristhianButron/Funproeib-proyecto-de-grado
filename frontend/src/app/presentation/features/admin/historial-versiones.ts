@@ -18,7 +18,7 @@ import { badgeDocumento, labelDocumento } from '../../shared/utils/estado-colore
               @if (v.tipo !== 'ENLACE') {
                 <button type="button" (click)="descargar.emit(v)" [attr.aria-label]="'Descargar versión ' + v.numero" class="font-semibold text-primary hover:underline">Descargar</button>
               }
-              <span class="px-2 py-0.5 rounded-full font-bold" [class]="badge(v.estado)">{{ label(v.estado) }}</span>
+              <span class="px-2 py-0.5 etiqueta" [class]="badge(v.estado)">{{ label(v.estado) }}</span>
             </div>
           </div>
           @if (v.fechaRevision) {

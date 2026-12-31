@@ -18,14 +18,15 @@ import { RespuestaResponse } from '../../../domain/models/pregunta.model';
 import { respuestaLegible } from '../../../domain/rules/respuestas';
 import { DocumentoResponse, ReqDocumentoResponse } from '../../../domain/models/documento.model';
 import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPostulacion } from '../../shared/utils/estado-colores';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-evaluaciones',
-  imports: [FormsModule, SelectBuscableComponent],
+  imports: [FechaPipe, LegiblePipe, FormsModule, SelectBuscableComponent],
   template: `
   <div>
     <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Evaluación de postulantes</h1>
+      <h1 class="text-3xl font-extrabold text-tinta">Evaluación de postulantes</h1>
       <p class="text-on-surface-variant">Lee las respuestas del postulante y califica cada uno de los {{ criterios().length }} criterios activos del 1 al 10. El puntaje se ajusta automáticamente para sumar 100 en total.</p>
     </div>
 
@@ -46,7 +47,7 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
             <span class="font-bold text-primary-dark flex items-center gap-2">
               <span class="material-symbols-outlined">pending_actions</span> Pendientes por calificar
             </span>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-primary-fixed text-primary">{{ colaPendientes().length }}</span>
+            <span class="px-2.5 py-1 etiqueta bg-primary-fixed text-primary">{{ colaPendientes().length }}</span>
           </div>
           <div class="divide-y divide-outline-variant max-h-[70vh] overflow-y-auto custom-scrollbar">
             @for (po of colaPendientes(); track po.id) {
@@ -55,7 +56,7 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
                   <p class="font-semibold text-sm text-primary truncate">{{ po.nombrePostulante }}</p>
                   <p class="text-xs text-on-surface-variant truncate">{{ po.nombrePrograma }}</p>
                 </div>
-                <span class="text-xs text-on-surface-variant shrink-0">{{ po.fechaPostulacion }}</span>
+                <span class="text-xs text-on-surface-variant shrink-0">{{ po.fechaPostulacion | fecha }}</span>
               </button>
             }
           </div>
@@ -72,8 +73,8 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
     @if (programaSel) {
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
         @for (e of resumenEstados(); track e.estado) {
-          <div class="bg-white p-4 rounded-xl shadow-card border-l-4" [class]="colorBordeResumen(e.estado)">
-            <p class="text-[11px] text-on-surface-variant uppercase font-bold">{{ e.estado }}</p>
+          <div class="bg-white p-4 rounded-xl border border-outline-variant">
+            <p class="text-[11px] text-on-surface-variant font-bold">{{ e.estado | legible }}</p>
             <p class="text-2xl font-extrabold" [class]="colorTexto(e.estado)">{{ e.cantidad }}</p>
           </div>
         }
@@ -86,7 +87,7 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
           <div class="px-5 py-3 border-b border-outline-variant flex items-center justify-between">
             <span class="font-bold text-primary-dark">Postulaciones</span>
             @if (porAtenderCount() > 0) {
-              <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-primary-fixed text-primary">{{ porAtenderCount() }} por atender</span>
+              <span class="px-2.5 py-1 etiqueta bg-primary-fixed text-primary">{{ porAtenderCount() }} por atender</span>
             }
           </div>
           <div class="divide-y divide-outline-variant max-h-[70vh] overflow-y-auto custom-scrollbar">
@@ -97,9 +98,9 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
                 <span class="material-symbols-outlined text-[20px] shrink-0" [class]="colorTexto(po.estado)">{{ iconoEstado(po.estado) }}</span>
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-sm text-primary truncate">{{ po.nombrePostulante }}</p>
-                  <p class="text-xs text-on-surface-variant">{{ po.fechaPostulacion }}</p>
+                  <p class="text-xs text-on-surface-variant">{{ po.fechaPostulacion | fecha }}</p>
                 </div>
-                <span class="px-2 py-1 rounded-full text-xs font-bold shrink-0" [class]="badge(po.estado)">{{ po.estado }}</span>
+                <span class="px-2 py-1 etiqueta shrink-0" [class]="badge(po.estado)">{{ po.estado }}</span>
               </button>
             } @empty { <p class="px-5 py-8 text-center text-on-surface-variant text-sm">Sin postulaciones.</p> }
           </div>
@@ -108,7 +109,7 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
         <div class="bg-white rounded-xl shadow-card border border-outline-variant p-5">
           @if (postulacionSel(); as ps) {
             <h3 class="font-bold text-primary-dark mb-1">{{ ps.nombrePostulante }}</h3>
-            <p class="text-sm text-on-surface-variant mb-4">Estado: <span class="font-bold">{{ ps.estado }}</span></p>
+            <p class="text-sm text-on-surface-variant mb-4">Estado: <span class="font-bold">{{ ps.estado | legible }}</span></p>
 
             <!-- Respuestas del postulante -->
             @if (respuestas().length > 0) {
@@ -165,7 +166,7 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
                 } @else {
                   <div class="p-3 rounded-lg text-sm font-semibold flex items-center gap-2" [class]="badge(ps.estado)">
                     <span class="material-symbols-outlined text-[20px]">{{ ps.estado === 'ACEPTADA' ? 'check_circle' : 'cancel' }}</span>
-                    Decisión: {{ ps.estado }}
+                    Decisión: {{ ps.estado | legible }}
                   </div>
                 }
               } @else {
@@ -205,7 +206,7 @@ import { badgePostulacion, colorBordePostulacion, colorTextoPostulacion, iconoPo
             } @else if (ps.estado === 'ACEPTADA' || ps.estado === 'RECHAZADA') {
               <div class="bg-surface-low rounded-lg p-4 text-sm text-on-surface-variant">
                 <p class="font-bold text-on-surface flex items-center gap-2"><span class="material-symbols-outlined text-[20px]">info</span> Sin evaluación registrada</p>
-                <p class="mt-1">Esta postulación quedó <b>{{ ps.estado }}</b> sin pasar por este panel de evaluación: seguramente se cambió el estado directamente desde su ficha.</p>
+                <p class="mt-1">Esta postulación quedó <b>{{ ps.estado | legible }}</b> sin pasar por este panel de evaluación: seguramente se cambió el estado directamente desde su ficha.</p>
               </div>
             } @else if (ps.estado !== 'PENDIENTE') {
               <div class="bg-surface-low rounded-lg p-4 text-sm text-on-surface-variant">
@@ -460,10 +461,6 @@ export class EvaluacionesComponent implements OnInit {
   colorBorde = colorBordePostulacion;
   colorTexto = colorTextoPostulacion;
   iconoEstado = iconoPostulacion;
-
-  colorBordeResumen(estado: string): string {
-    return this.colorBorde(estado);
-  }
 
   postulacionesOrdenadas = computed(() => {
     const orden: Record<string, number> = { PENDIENTE: 0, EVALUADA: 1, INCOMPLETA: 2, ACEPTADA: 3, RECHAZADA: 4, BLOQUEADA: 5 };

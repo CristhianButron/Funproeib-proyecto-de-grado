@@ -4,17 +4,18 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DocumentoService } from '../../../application/services/documento.service';
 import { ExpedienteResponse } from '../../../domain/models/documento.model';
 import { badgePostulacion } from '../../shared/utils/estado-colores';
+import { FechaPipe } from '../../shared/pipes/texto.pipes';
 import { ExpedienteDocumentosComponent } from './expediente-documentos';
 
 /** Todos los documentos de una persona, agrupados por programa. */
 @Component({
   selector: 'app-expediente',
-  imports: [RouterLink, ExpedienteDocumentosComponent],
+  imports: [FechaPipe, RouterLink, ExpedienteDocumentosComponent],
   template: `
   <div class="max-w-4xl mx-auto">
     <div class="mb-6 flex items-start justify-between gap-3 flex-wrap">
       <div class="min-w-0">
-        <h1 class="text-3xl font-extrabold text-primary-dark break-words">Expediente{{ expediente() ? ' de ' + expediente()!.nombreCompleto : '' }}</h1>
+        <h1 class="text-3xl font-extrabold text-tinta break-words">Expediente{{ expediente() ? ' de ' + expediente()!.nombreCompleto : '' }}</h1>
         @if (expediente(); as e) { <p class="text-on-surface-variant">CI {{ e.ci }} · {{ e.postulaciones.length }} {{ e.postulaciones.length === 1 ? 'programa' : 'programas' }}</p> }
       </div>
       <button type="button" (click)="volver()" class="text-sm font-semibold text-on-surface-variant hover:text-primary flex items-center gap-1">
@@ -32,11 +33,11 @@ import { ExpedienteDocumentosComponent } from './expediente-documentos';
           <section class="bg-white rounded-xl shadow-card border border-outline-variant p-6">
             <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
               <div class="min-w-0">
-                <h2 class="font-bold text-primary break-words">{{ p.nombrePrograma }}{{ p.edicion ? ' · ' + p.edicion : '' }}</h2>
-                <p class="text-xs text-on-surface-variant">Postulado el {{ p.fechaPostulacion }}</p>
+                <h2 class="text-lg font-semibold break-words">{{ p.nombrePrograma }}{{ p.edicion ? ' · ' + p.edicion : '' }}</h2>
+                <p class="text-xs text-on-surface-variant">Postulado el {{ p.fechaPostulacion | fecha }}</p>
               </div>
               <div class="flex items-center gap-3">
-                <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badge(p.estado)">{{ p.estado }}</span>
+                <span class="px-3 py-1 etiqueta" [class]="badge(p.estado)">{{ p.estado }}</span>
                 <a [routerLink]="['../../postulaciones', p.idPostulacion]" class="text-xs font-semibold text-primary hover:underline">Ver ficha</a>
               </div>
             </div>

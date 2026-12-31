@@ -15,9 +15,10 @@ import { UsuarioService } from '../../../application/services/usuario.service';
 
     <!-- Sidebar: oculto fuera de pantalla en móvil, siempre visible desde lg -->
     <aside
-      class="fixed left-0 top-0 h-full bg-tertiary flex flex-col py-6 z-40 transform transition-all duration-200 lg:translate-x-0"
+      class="fixed left-0 top-0 h-full bg-tertiary flex flex-col pt-9 pb-6 z-40 transform transition-all duration-200 lg:translate-x-0"
       [class.translate-x-0]="sidebarAbierto()" [class.-translate-x-full]="!sidebarAbierto()"
       [class.w-64]="!colapsado()" [class.w-20]="colapsado()">
+      <div class="greca absolute top-0 inset-x-0" aria-hidden="true"></div>
       <div class="px-5 mb-8 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <img src="logo-funproeib.png" alt="Funproeib" class="h-11 w-11 bg-white rounded-lg p-1 object-contain shrink-0" />
@@ -34,24 +35,24 @@ import { UsuarioService } from '../../../application/services/usuario.service';
         </button>
       </div>
 
-      <nav class="flex-1 px-3 space-y-5 overflow-y-auto">
+      <nav class="barra-lateral flex-1 px-3 space-y-4 overflow-y-auto">
         @for (seccion of secciones; track seccion.titulo) {
           <div>
             @if (!colapsado()) {
-              <p class="px-4 mb-1 text-[11px] font-bold uppercase tracking-wider text-on-tertiary-container/70">{{ seccion.titulo }}</p>
+              <p class="px-4 mb-1 text-[11px] font-bold text-on-tertiary-container/70">{{ seccion.titulo }}</p>
             }
-            <div class="space-y-1">
+            <div class="space-y-0.5">
               @for (item of seccion.items; track item.ruta) {
-                <a [routerLink]="item.ruta" routerLinkActive="bg-primary text-white"
+                <a [routerLink]="item.ruta" routerLinkActive="bg-tertiary-container text-white"
                   [routerLinkActiveOptions]="{ exact: item.exact }" (click)="sidebarAbierto.set(false)"
                   [title]="colapsado() ? item.label : ''"
-                  class="flex items-center gap-3 px-4 py-3 rounded-xl text-on-tertiary-container hover:bg-tertiary-container hover:text-white transition-colors"
+                  class="flex items-center gap-3 px-4 py-2 rounded-lg text-on-tertiary-container hover:bg-tertiary-container hover:text-white transition-colors"
                   [class.justify-center]="colapsado()">
                   <span class="material-symbols-outlined shrink-0">{{ item.icono }}</span>
                   @if (!colapsado()) {
                     <span class="font-medium text-sm flex-1">{{ item.label }}</span>
                     @if (item.ruta === '/admin/usuarios' && pendientesIdentidad() > 0) {
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-error text-white">{{ pendientesIdentidad() }}</span>
+                      <span class="px-2 py-0.5 etiqueta bg-error text-white">{{ pendientesIdentidad() }}</span>
                     }
                   } @else if (item.ruta === '/admin/usuarios' && pendientesIdentidad() > 0) {
                     <span class="absolute ml-7 -mt-5 w-2 h-2 rounded-full bg-error"></span>
@@ -87,7 +88,7 @@ import { UsuarioService } from '../../../application/services/usuario.service';
         <div class="flex items-center gap-4 min-w-0">
           <div class="text-right hidden sm:block min-w-0">
             <p class="font-bold text-sm text-on-surface truncate">{{ auth.usuario()?.nombreCompleto }}</p>
-            <p class="text-xs text-on-surface-variant uppercase">Administrador</p>
+            <p class="text-xs text-on-surface-variant">Administrador</p>
           </div>
           <div class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold shrink-0">
             {{ inicial() }}
@@ -104,7 +105,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     {
       titulo: 'Panel',
       items: [
-        { ruta: '/admin', label: 'Dashboard', icono: 'dashboard', exact: true },
+        { ruta: '/admin', label: 'Inicio', icono: 'home', exact: true },
       ],
     },
     {
@@ -120,6 +121,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
     {
       titulo: 'Administración',
       items: [
+        { ruta: '/admin/configuracion', label: 'Configuración', icono: 'tune', exact: false },
         { ruta: '/admin/reportes', label: 'Reportes', icono: 'summarize', exact: false },
         { ruta: '/admin/correos', label: 'Correos', icono: 'mail', exact: false },
         { ruta: '/admin/lista-negra', label: 'Lista negra', icono: 'block', exact: false },

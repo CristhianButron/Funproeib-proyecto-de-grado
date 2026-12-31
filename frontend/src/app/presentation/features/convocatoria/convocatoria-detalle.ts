@@ -8,10 +8,11 @@ import { ToastService } from '../../shared/services/toast.service';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { ReqDocumentoResponse } from '../../../domain/models/documento.model';
 import { badgePrograma } from '../../shared/utils/estado-colores';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-convocatoria-detalle',
-  imports: [RouterLink],
+  imports: [FechaPipe, LegiblePipe, RouterLink],
   template: `
   <div class="min-h-screen bg-surface">
     <header class="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-outline-variant">
@@ -37,19 +38,19 @@ import { badgePrograma } from '../../shared/utils/estado-colores';
         </div>
       } @else if (programa(); as p) {
         <div class="bg-white rounded-2xl shadow-card border border-outline-variant overflow-hidden">
-          <div class="h-2 bg-gradient-to-r from-primary to-secondary"></div>
+          <div class="greca"></div>
           <div class="p-8">
             <div class="flex items-center gap-2 mb-2">
-              <span class="inline-flex items-center gap-1 text-xs font-bold uppercase text-secondary">
-                <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+              <span class="inline-flex items-center gap-1 text-xs font-bold text-secondary">
+                <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo | legible }}
               </span>
               @if (p.edicion) { <span class="text-xs text-on-surface-variant">· Edición {{ p.edicion }}</span> }
-              <span class="ml-auto px-3 py-1 rounded-full text-xs font-bold" [class]="badge(p.estado)">{{ p.estado }}</span>
+              <span class="ml-auto px-3 py-1 etiqueta" [class]="badge(p.estado)">{{ p.estado }}</span>
             </div>
-            <h1 class="text-3xl font-extrabold text-primary-dark leading-tight">{{ p.nombre }}</h1>
+            <h1 class="text-3xl font-extrabold text-tinta leading-tight">{{ p.nombre }}</h1>
 
             <div class="mt-5 flex flex-wrap gap-6 text-sm text-on-surface-variant">
-              <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">event</span>{{ p.fechaInicio }} → {{ p.fechaFin }}</p>
+              <p class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px] text-primary">event</span>{{ p.fechaInicio | fecha }} → {{ p.fechaFin | fecha }}</p>
             </div>
 
             @if (p.descripcion) {
@@ -82,7 +83,7 @@ import { badgePrograma } from '../../shared/utils/estado-colores';
                       <span class="material-symbols-outlined text-[18px] text-secondary mt-0.5">check_circle</span>
                       <span>
                         {{ r.nombreDocumento }}
-                        <span class="text-xs font-bold ml-1" [class]="r.obligatorio ? 'text-error' : 'text-on-surface-variant'">{{ r.obligatorio ? '(obligatorio)' : '(opcional)' }}</span>
+                        <span class="text-xs font-bold ml-1" [class]="r.obligatorio ? 'text-primary' : 'text-on-surface-variant'">{{ r.obligatorio ? '(obligatorio)' : '(opcional)' }}</span>
                         @if (r.descripcion) { <span class="block text-xs text-on-surface-variant">{{ r.descripcion }}</span> }
                       </span>
                     </li>

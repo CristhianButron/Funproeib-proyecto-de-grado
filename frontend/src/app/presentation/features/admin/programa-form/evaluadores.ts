@@ -10,7 +10,7 @@ import { SeccionEncabezadoComponent } from './seccion-encabezado';
   imports: [SeccionEncabezadoComponent],
   template: `
   <section>
-    <app-seccion-encabezado icono="groups" titulo="Evaluadores asignados">Opcional: si no marcas a nadie, cualquier evaluador con permiso de Evaluaciones puede ver y calificar este programa. Si marcas a uno o más, solo ellos podrán.</app-seccion-encabezado>
+    <app-seccion-encabezado titulo="Evaluadores">Quién puede ver y calificar este programa. Si no marcas a nadie, podrá hacerlo cualquier evaluador con permiso. Si marcas a alguien, solo quienes estén marcados.</app-seccion-encabezado>
     <div class="space-y-2 my-6 max-w-2xl">
       @for (e of evaluadores(); track e.id) {
         <label class="flex items-center justify-between gap-3 rounded-xl border border-outline-variant px-5 py-3 cursor-pointer hover:bg-surface-low transition-colors">

@@ -28,7 +28,7 @@ const TIPOS: Record<TipoCorreo, string> = {
   <div>
     <div class="mb-6 flex items-start justify-between gap-3 flex-wrap">
       <div>
-        <h1 class="text-3xl font-extrabold text-primary-dark">Correos</h1>
+        <h1 class="text-3xl font-extrabold text-tinta">Correos</h1>
         <p class="text-on-surface-variant">Si un envío falla, el sistema lo reintenta solo durante casi un día.</p>
       </div>
       <button type="button" (click)="cargar()" class="px-4 py-2.5 rounded-xl font-semibold text-primary border border-primary hover:bg-primary-fixed transition-colors flex items-center gap-2">
@@ -70,7 +70,7 @@ const TIPOS: Record<TipoCorreo, string> = {
                 @if (c.error) { <p class="text-xs text-error mt-1 break-words">{{ c.error }}</p> }
               </div>
               <div class="flex items-center gap-3">
-                <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="ESTADOS[c.estado].badge">{{ ESTADOS[c.estado].label }}</span>
+                <span class="px-3 py-1 etiqueta" [class]="ESTADOS[c.estado].badge">{{ ESTADOS[c.estado].label }}</span>
                 @if (c.puedeReintentarse) {
                   <button type="button" (click)="reintentar(c)" [disabled]="reintentando() !== null" class="text-xs font-semibold text-primary hover:underline disabled:opacity-50">Reintentar</button>
                 }

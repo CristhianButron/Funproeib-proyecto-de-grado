@@ -40,7 +40,7 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
   <div>
     <div class="mb-6 flex items-center justify-between flex-wrap gap-3">
       <div>
-        <h1 class="text-3xl font-extrabold text-primary-dark">Gestión de usuarios</h1>
+        <h1 class="text-3xl font-extrabold text-tinta">Gestión de usuarios</h1>
         <p class="text-on-surface-variant">Crea cuentas, edita datos, cambia el rol o activa/desactiva cualquiera.</p>
       </div>
       <button (click)="abrirCrear()" class="px-5 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary-dark transition-colors flex items-center gap-2 shadow-card">
@@ -67,13 +67,13 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
         <table class="w-full text-left">
           <thead class="bg-surface-low">
             <tr>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Usuario</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">CI</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Correo verificado</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Identidad</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Rol</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase text-right">Estado</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase text-right">Acciones</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Usuario</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">CI</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Correo verificado</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Identidad</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Rol</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant text-right">Estado</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant text-right">Acciones</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-outline-variant">
@@ -85,13 +85,13 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
                 </td>
                 <td class="px-6 py-4 text-sm">{{ u.ci }}{{ u.ciExtension ? ' ' + u.ciExtension : '' }}</td>
                 <td class="px-6 py-4">
-                  <span class="px-2 py-1 rounded-full text-xs font-bold" [class]="u.emailVerificado ? 'bg-secondary-light text-on-secondary-container' : 'bg-surface-high text-on-surface-variant'">
+                  <span class="px-2 py-1 etiqueta" [class]="u.emailVerificado ? 'bg-secondary-light text-on-secondary-container' : 'bg-surface-high text-on-surface-variant'">
                     {{ u.emailVerificado ? 'Verificado' : 'Pendiente' }}
                   </span>
                 </td>
                 <td class="px-6 py-4">
                   @if (u.identidadVerificada) {
-                    <span class="px-2 py-1 rounded-full text-xs font-bold bg-secondary-light text-on-secondary-container">Verificada</span>
+                    <span class="px-2 py-1 etiqueta bg-secondary-light text-on-secondary-container">Verificada</span>
                   } @else {
                     <a [routerLink]="['/admin/usuarios', u.id]" class="px-2 py-1 rounded-full text-xs font-bold bg-primary-fixed text-primary hover:opacity-80 transition-colors flex items-center gap-1 w-fit">
                       <span class="material-symbols-outlined text-[14px]">fingerprint</span> Revisar
@@ -99,7 +99,7 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
                   }
                 </td>
                 <td class="px-6 py-4">
-                  <select class="campo max-w-[180px]" [ngModel]="u.rol" [disabled]="esUsuarioActual(u)"
+                  <select class="campo min-w-[8.5rem]" [ngModel]="u.rol" [disabled]="esUsuarioActual(u)"
                     (ngModelChange)="cambiarRol(u, $event)">
                     <option value="ADMIN">Administrador</option>
                     <option value="EVALUADOR">Evaluador</option>
@@ -174,15 +174,15 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
           <div class="grid grid-cols-2 gap-4">
             <div class="col-span-2">
               <label class="block text-sm font-semibold mb-1">Nombre *</label>
-              <input [(ngModel)]="formCrear.nombre" class="campo uppercase" />
+              <input [(ngModel)]="formCrear.nombre" class="campo" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido paterno *</label>
-              <input [(ngModel)]="formCrear.apellidoPaterno" class="campo uppercase" />
+              <input [(ngModel)]="formCrear.apellidoPaterno" class="campo" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido materno</label>
-              <input [(ngModel)]="formCrear.apellidoMaterno" class="campo uppercase" />
+              <input [(ngModel)]="formCrear.apellidoMaterno" class="campo" />
             </div>
             <div class="col-span-2">
               <label class="block text-sm font-semibold mb-1">Correo *</label>
@@ -194,7 +194,7 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Extensión</label>
-              <input [(ngModel)]="formCrear.ciExtension" class="campo uppercase" placeholder="LP, CB..." />
+              <input [(ngModel)]="formCrear.ciExtension" class="campo" placeholder="LP, CB..." />
             </div>
             <div class="col-span-2">
               <label class="block text-sm font-semibold mb-1">Rol *</label>
@@ -254,15 +254,15 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
           <div class="grid grid-cols-2 gap-4">
             <div class="col-span-2">
               <label class="block text-sm font-semibold mb-1">Nombre *</label>
-              <input [(ngModel)]="formEditar.nombre" class="campo uppercase" />
+              <input [(ngModel)]="formEditar.nombre" class="campo" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido paterno *</label>
-              <input [(ngModel)]="formEditar.apellidoPaterno" class="campo uppercase" />
+              <input [(ngModel)]="formEditar.apellidoPaterno" class="campo" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido materno</label>
-              <input [(ngModel)]="formEditar.apellidoMaterno" class="campo uppercase" />
+              <input [(ngModel)]="formEditar.apellidoMaterno" class="campo" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">CI *</label>
@@ -270,7 +270,7 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Extensión</label>
-              <input [(ngModel)]="formEditar.ciExtension" class="campo uppercase" placeholder="LP, CB..." />
+              <input [(ngModel)]="formEditar.ciExtension" class="campo" placeholder="LP, CB..." />
             </div>
             @if (ue.rol === 'EVALUADOR') {
               <div class="col-span-2">

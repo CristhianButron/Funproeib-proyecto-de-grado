@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { DocumentoService } from '../../../application/services/documento.service';
 import { ProgramaService } from '../../../application/services/programa.service';
@@ -23,7 +23,7 @@ import { ESTILOS_CAMPO } from './programa-form/estilos-campo';
   template: `
   <div>
     <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Documentos</h1>
+      <h1 class="text-3xl font-extrabold text-tinta">Documentos</h1>
       <p class="text-on-surface-variant">Encuentra un documento sin abrir cada postulación. Haz clic en uno para ver el historial de sus versiones.</p>
     </div>
 
@@ -94,7 +94,7 @@ import { ESTILOS_CAMPO } from './programa-form/estilos-campo';
                 </p>
               </div>
               <div class="flex items-center gap-3 flex-wrap text-xs font-semibold text-primary">
-                <span class="px-3 py-1 rounded-full font-bold" [class]="badge(d.estado)">{{ label(d.estado) }}</span>
+                <span class="px-3 py-1 etiqueta" [class]="badge(d.estado)">{{ label(d.estado) }}</span>
                 <button type="button" (click)="ver(d)" [attr.aria-label]="'Ver ' + d.nombreDocumento + ' de ' + d.nombrePostulante" class="hover:underline">Ver</button>
                 @if (d.tipo !== 'ENLACE') {
                   <button type="button" (click)="descargar(d)" [attr.aria-label]="'Descargar ' + d.nombreDocumento + ' de ' + d.nombrePostulante" class="hover:underline">Descargar</button>
@@ -153,11 +153,15 @@ export class DocumentosComponent implements OnInit {
   historial = signal<DocumentoVersion[] | null>(null);
   private pedidoHistorial?: Subscription;
 
-  constructor(private documentoService: DocumentoService, private programaService: ProgramaService, private toast: ToastService) {}
+  constructor(private documentoService: DocumentoService, private programaService: ProgramaService, private toast: ToastService,
+    private route: ActivatedRoute) {}
 
   ngOnInit(): void {
     this.programaService.listarTodos().subscribe(p => this.programas.set(p));
-    this.cargar(0);
+    // Desde el inicio se llega con el estado ya elegido (?estado=PENDIENTE).
+    const estado = this.ESTADOS.find(e => e === this.route.snapshot.queryParamMap.get('estado'));
+    if (estado) this.filtro = { estado };
+    this.buscar();
   }
 
   buscar(): void {

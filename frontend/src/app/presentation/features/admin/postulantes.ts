@@ -6,15 +6,16 @@ import { PostulacionService } from '../../../application/services/postulacion.se
 import { SelectBuscableComponent } from '../../shared/components/select-buscable.component';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { PostulacionResponse } from '../../../domain/models/postulacion.model';
-import { badgePostulacion, badgePrograma, colorBordePostulacion, colorTextoPostulacion } from '../../shared/utils/estado-colores';
+import { badgePostulacion, badgePrograma, colorTextoPostulacion } from '../../shared/utils/estado-colores';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-postulantes',
-  imports: [FormsModule, RouterLink, SelectBuscableComponent],
+  imports: [FechaPipe, LegiblePipe, FormsModule, RouterLink, SelectBuscableComponent],
   template: `
   <div>
     <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Gestión de postulantes</h1>
+      <h1 class="text-3xl font-extrabold text-tinta">Gestión de postulantes</h1>
       <p class="text-on-surface-variant">Revisa las postulaciones y verifica documentos.</p>
     </div>
 
@@ -35,26 +36,26 @@ import { badgePostulacion, badgePrograma, colorBordePostulacion, colorTextoPostu
     @if (!programaSel) {
       @if (programasConPostulantes().length > 0) {
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-primary">
-            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Programas con postulantes</p>
+          <div class="bg-white p-4 rounded-xl border border-outline-variant">
+            <p class="text-[11px] text-on-surface-variant font-bold">Programas con postulantes</p>
             <p class="text-2xl font-extrabold text-primary">{{ programasConPostulantes().length }}</p>
           </div>
-          <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-secondary">
-            <p class="text-[11px] text-on-surface-variant uppercase font-bold">Total de postulantes</p>
+          <div class="bg-white p-4 rounded-xl border border-outline-variant">
+            <p class="text-[11px] text-on-surface-variant font-bold">Total de postulantes</p>
             <p class="text-2xl font-extrabold text-secondary">{{ totalPostulantesGlobal() }}</p>
           </div>
         </div>
 
-        <p class="text-sm font-bold text-on-surface-variant uppercase tracking-wide mb-3">Elige una convocatoria</p>
+        <p class="text-sm font-bold text-on-surface-variant mb-3">Elige una convocatoria</p>
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           @for (p of programasConPostulantes(); track p.id) {
             <button type="button" (click)="onProgramaChange(p.id)"
               class="text-left bg-white rounded-xl shadow-card hover:shadow-card-hover transition-shadow border border-outline-variant p-5">
               <div class="flex items-center justify-between mb-2">
-                <span class="inline-flex items-center gap-1 text-xs font-bold uppercase text-on-surface-variant">
-                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo }}
+                <span class="inline-flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[16px]">{{ iconoTipo(p.tipo) }}</span> {{ p.tipo | legible }}
                 </span>
-                <span class="px-2.5 py-1 rounded-full text-xs font-bold" [class]="badgeEstado(p.estado)">{{ p.estado }}</span>
+                <span class="px-2.5 py-1 etiqueta" [class]="badgeEstado(p.estado)">{{ p.estado }}</span>
               </div>
               <h3 class="font-bold text-on-surface leading-tight">{{ p.nombre }}</h3>
               @if (p.edicion) { <p class="text-xs text-on-surface-variant mt-0.5">Edición {{ p.edicion }}</p> }
@@ -74,8 +75,8 @@ import { badgePostulacion, badgePrograma, colorBordePostulacion, colorTextoPostu
     } @else {
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         @for (e of resumenEstados(); track e.estado) {
-          <div class="bg-white p-4 rounded-xl shadow-card border-l-4" [class]="colorBorde(e.estado)">
-            <p class="text-[11px] text-on-surface-variant uppercase font-bold">{{ e.estado }}</p>
+          <div class="bg-white p-4 rounded-xl border border-outline-variant">
+            <p class="text-[11px] text-on-surface-variant font-bold">{{ e.estado | legible }}</p>
             <p class="text-2xl font-extrabold" [class]="colorTexto(e.estado)">{{ e.cantidad }}</p>
           </div>
         }
@@ -88,18 +89,18 @@ import { badgePostulacion, badgePrograma, colorBordePostulacion, colorTextoPostu
           <table class="w-full text-left">
             <thead class="bg-surface-low">
               <tr>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Postulante</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Fecha</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Estado</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase text-right">Acciones</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Postulante</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Fecha</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Estado</th>
+                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant text-right">Acciones</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-outline-variant">
               @for (po of postulacionesFiltradas(); track po.id) {
                 <tr class="hover:bg-surface-low transition-colors">
                   <td class="px-6 py-4 font-semibold text-primary">{{ po.nombrePostulante }}</td>
-                  <td class="px-6 py-4 text-sm">{{ po.fechaPostulacion }}</td>
-                  <td class="px-6 py-4"><span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badge(po.estado)">{{ po.estado }}</span></td>
+                  <td class="px-6 py-4 text-sm">{{ po.fechaPostulacion | fecha }}</td>
+                  <td class="px-6 py-4"><span class="px-3 py-1 etiqueta" [class]="badge(po.estado)">{{ po.estado }}</span></td>
                   <td class="px-6 py-4 text-right">
                     <a [routerLink]="['../postulaciones', po.id]" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-primary text-primary hover:bg-primary hover:text-white transition-colors text-sm font-semibold">
                       <span class="material-symbols-outlined text-[18px]">badge</span> Ver ficha
@@ -193,7 +194,6 @@ export class PostulantesComponent implements OnInit {
 
   badge = badgePostulacion;
   badgeEstado = badgePrograma;
-  colorBorde = colorBordePostulacion;
   colorTexto = colorTextoPostulacion;
 
   iconoTipo(tipo: string): string {

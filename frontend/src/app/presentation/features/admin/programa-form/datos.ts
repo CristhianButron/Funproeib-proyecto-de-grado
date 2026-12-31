@@ -21,7 +21,7 @@ export function camposInvalidos(form: ProgramaRequest): CampoRequerido[] {
   imports: [FormsModule, SeccionEncabezadoComponent],
   template: `
   <section>
-    <app-seccion-encabezado icono="edit_note" titulo="Datos generales">Información básica de la convocatoria.</app-seccion-encabezado>
+    <app-seccion-encabezado titulo="Datos generales">Lo básico para identificar el programa. Los cupos limitan cuántas personas pueden postular.</app-seccion-encabezado>
     <div class="space-y-5 max-w-xl mt-6">
       <div>
         <label class="block text-sm font-semibold mb-1.5">Nombre del programa *</label>

@@ -17,7 +17,7 @@ import { UsuarioService } from '../../../application/services/usuario.service';
         }
         @case ('exito') {
           <span class="material-symbols-outlined text-5xl text-secondary">check_circle</span>
-          <h1 class="text-xl font-extrabold text-primary-dark mt-4">¡Cuenta verificada!</h1>
+          <h1 class="text-xl font-extrabold text-tinta mt-4">¡Cuenta verificada!</h1>
           <p class="mt-2 text-on-surface-variant">Ya puedes iniciar sesión con la contraseña temporal que te enviamos por correo.</p>
           <a routerLink="/login" class="inline-block mt-6 px-6 py-3 rounded-lg font-bold bg-primary text-white hover:bg-primary-dark transition-colors">
             Ir a iniciar sesión
@@ -25,7 +25,7 @@ import { UsuarioService } from '../../../application/services/usuario.service';
         }
         @case ('error') {
           <span class="material-symbols-outlined text-5xl text-error">error</span>
-          <h1 class="text-xl font-extrabold text-primary-dark mt-4">No pudimos verificar tu cuenta</h1>
+          <h1 class="text-xl font-extrabold text-tinta mt-4">No pudimos verificar tu cuenta</h1>
           <p class="mt-2 text-on-surface-variant">{{ mensajeError() }}</p>
           <a routerLink="/login" class="inline-block mt-6 px-6 py-3 rounded-lg font-semibold text-primary hover:bg-primary-fixed transition-colors">
             Volver a iniciar sesión

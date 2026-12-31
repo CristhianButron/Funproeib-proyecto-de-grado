@@ -9,15 +9,15 @@ import { rutaInicialPorRol } from '../../shared/utils/rol-ruta';
   selector: 'app-login',
   imports: [ReactiveFormsModule, RouterLink],
   template: `
-  <div class="min-h-screen grid lg:grid-cols-2 bg-surface">
+  <div class="min-h-screen lg:h-screen grid lg:grid-cols-2 bg-surface">
     <!-- Panel izquierdo -->
-    <div class="hidden lg:flex flex-col items-center justify-center bg-gradient-to-br from-primary-dark to-primary text-white p-12">
-      <img src="logo-funproeib.png" alt="Funproeib" class="h-40 w-auto bg-white rounded-3xl p-4 shadow-lg" />
-      <h2 class="text-3xl font-extrabold mt-8 text-center">FUNPROEIB ANDES</h2>
-      <p class="text-primary-light mt-3 text-center max-w-sm">
-        Sistema de gestión académica y verificación de postulaciones
-        en programas de formación.
-      </p>
+    <div class="hidden lg:flex flex-col bg-tertiary text-white">
+      <img src="carrusel-1.webp" alt="" class="flex-1 min-h-0 w-full object-cover object-left" />
+      <div class="greca" aria-hidden="true"></div>
+      <div class="p-10 flex items-center gap-6">
+        <img src="logo-funproeib.png" alt="FUNPROEIB ANDES" class="h-24 w-auto bg-white rounded-lg p-2" />
+        <p class="text-xl leading-snug max-w-xs">Postulaciones y seguimiento de los programas de formación.</p>
+      </div>
     </div>
 
     <!-- Formulario -->
@@ -27,7 +27,7 @@ import { rutaInicialPorRol } from '../../shared/utils/rol-ruta';
           <img src="logo-funproeib.png" alt="Funproeib" class="h-24 w-auto" />
         </div>
         <h1 class="text-3xl font-extrabold text-on-surface">Iniciar sesión</h1>
-        <p class="text-on-surface-variant mt-2 mb-8">Ingresa tus credenciales para continuar.</p>
+        <p class="text-on-surface-variant mt-2 mb-8">Usa el correo con el que te registraste.</p>
 
         @if (error()) {
           <div class="mb-5 p-3 rounded-lg bg-error-container text-on-error-container text-sm">

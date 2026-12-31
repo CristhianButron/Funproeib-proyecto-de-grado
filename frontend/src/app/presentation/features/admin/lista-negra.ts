@@ -7,14 +7,15 @@ import { UsuarioResponse } from '../../../domain/models/usuario.model';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ToastService } from '../../shared/services/toast.service';
 import { SelectBuscableComponent, OpcionBuscable } from '../../shared/components/select-buscable.component';
+import { FechaPipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-lista-negra',
-  imports: [FormsModule, SelectBuscableComponent],
+  imports: [FechaPipe, FormsModule, SelectBuscableComponent],
   template: `
   <div>
     <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-primary-dark">Lista negra</h1>
+      <h1 class="text-3xl font-extrabold text-tinta">Lista negra</h1>
       <p class="text-on-surface-variant">Postulantes bloqueados. No podrán postularse mientras estén activos.</p>
     </div>
 
@@ -89,12 +90,12 @@ import { SelectBuscableComponent, OpcionBuscable } from '../../shared/components
         <table class="w-full text-left">
           <thead class="bg-surface-low">
             <tr>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Postulante</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Motivo</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Observaciones</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Fecha</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase">Registrado por</th>
-              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant uppercase text-right">Acción</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Postulante</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Motivo</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Observaciones</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Fecha</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Registrado por</th>
+              <th class="px-6 py-3 text-xs font-bold text-on-surface-variant text-right">Acción</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-outline-variant">
@@ -106,7 +107,7 @@ import { SelectBuscableComponent, OpcionBuscable } from '../../shared/components
                 </td>
                 <td class="px-6 py-4 text-sm">{{ labelMotivo(e.motivo) }}</td>
                 <td class="px-6 py-4 text-sm text-on-surface-variant max-w-xs truncate" [title]="e.observaciones || ''">{{ e.observaciones || '—' }}</td>
-                <td class="px-6 py-4 text-sm">{{ e.fechaRegistro }}</td>
+                <td class="px-6 py-4 text-sm">{{ e.fechaRegistro | fecha }}</td>
                 <td class="px-6 py-4 text-sm text-on-surface-variant">{{ e.registradoPorNombre }}</td>
                 <td class="px-6 py-4 text-right">
                   <button (click)="desactivar(e)" class="px-3 py-1.5 rounded-lg text-primary hover:bg-primary-fixed text-sm font-semibold">Quitar bloqueo</button>

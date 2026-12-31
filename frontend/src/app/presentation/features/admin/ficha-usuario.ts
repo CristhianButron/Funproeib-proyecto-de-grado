@@ -48,7 +48,7 @@ import { UsuarioResponse } from '../../../domain/models/usuario.model';
           <p class="text-xs text-on-surface-variant">Compara las fotos con el nombre y CI declarados antes de decidir.</p>
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
-              <p class="text-xs font-bold text-on-surface-variant uppercase mb-2">Anverso</p>
+              <p class="text-xs font-bold text-on-surface-variant mb-2">Anverso</p>
               @if (imgAnverso()) {
                 <img [src]="imgAnverso()" class="w-full rounded-lg border border-outline-variant" alt="Anverso del carnet" />
               } @else {
@@ -56,7 +56,7 @@ import { UsuarioResponse } from '../../../domain/models/usuario.model';
               }
             </div>
             <div>
-              <p class="text-xs font-bold text-on-surface-variant uppercase mb-2">Reverso</p>
+              <p class="text-xs font-bold text-on-surface-variant mb-2">Reverso</p>
               @if (imgReverso()) {
                 <img [src]="imgReverso()" class="w-full rounded-lg border border-outline-variant" alt="Reverso del carnet" />
               } @else {

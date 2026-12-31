@@ -46,6 +46,31 @@ describe('PortalPostulacionDetalleComponent - resultado', () => {
   it('pendiente: no anuncia ningún resultado', () => {
     expect(textoCon('PENDIENTE')).not.toContain('aceptada');
   });
+
+  it('incompleta: abre en lo primero que falta y lo enumera en la revisión', () => {
+    const lista = (x: unknown[]) => () => of(x);
+    TestBed.configureTestingModule({
+      imports: [PortalPostulacionDetalleComponent],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '7' } } } },
+        { provide: PostulacionService, useValue: { obtenerPorId: () => of({ id: 7, idPrograma: 3, nombrePrograma: 'Taller', estado: 'INCOMPLETA' }) } },
+        { provide: DocumentoService, useValue: { listarPorPostulacion: lista([{ id: 1, idReqDocumento: 10 }]) } },
+        { provide: ReqDocumentoService, useValue: { listarPorPrograma: lista([{ id: 10, nombreDocumento: 'Título', obligatorio: true }, { id: 11, nombreDocumento: 'Aval', obligatorio: false }]) } },
+        { provide: PreguntaService, useValue: { listarPorPrograma: lista([{ id: 20, enunciado: '¿Por qué postulas?', tipo: 'TEXTO', obligatoria: true, opciones: [], idPreguntaCondicion: null }]) } },
+        { provide: RespuestaService, useValue: { listarPorPostulacion: lista([]) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(PortalPostulacionDetalleComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    expect(c.paso()).toBe('preguntas');
+    expect(c.pasos().map(p => p.detalle)).toEqual(['Completo', 'Falta 1', 'Por completar']);
+    c.siguiente();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Te falta:');
+    expect(fixture.nativeElement.textContent).not.toContain('Aval');
+  });
 });
 
 describe('PortalPostulacionDetalleComponent - corrección', () => {
@@ -91,6 +116,14 @@ describe('PortalPostulacionDetalleComponent - corrección', () => {
     fixture.componentInstance.archivos[1] = archivo;
     fixture.componentInstance.subirArchivo(requisito as never);
     expect(subirArchivo).toHaveBeenCalledWith(7, 1, archivo, { emisor: 'Universidad X', fechaEmision: '2020-05-10' });
+  });
+
+  it('un documento observado cuenta como pendiente en la guía, y uno por revisar no', () => {
+    const c = abrir(of([observado])).fixture.componentInstance;
+    expect(c.paso()).toBe('documentos');
+    expect(c.faltantes().map(f => f.nombre)).toEqual(['Título (corregir)']);
+    TestBed.resetTestingModule();
+    expect(abrir(of([{ ...observado, estado: 'PENDIENTE', motivo: null }])).fixture.componentInstance.faltantes()).toEqual([]);
   });
 
   it('avisa si no se pudieron cargar los documentos, en vez de pedirlos de nuevo', () => {

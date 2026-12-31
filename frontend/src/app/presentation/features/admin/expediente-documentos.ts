@@ -40,7 +40,7 @@ import { HistorialVersionesComponent } from './historial-versiones';
                   <span class="material-symbols-outlined text-[16px]">download</span> Descargar
                 </button>
               }
-              <span class="px-3 py-1 rounded-full text-xs font-bold" [class]="badge(d.estado)">{{ label(d.estado) }}</span>
+              <span class="px-3 py-1 etiqueta" [class]="badge(d.estado)">{{ label(d.estado) }}</span>
               @if (puedeRevisar() && d.estado === 'PENDIENTE') {
                 <button type="button" (click)="aprobar(d)" [disabled]="guardando()"
                   class="px-3 py-1 rounded-lg text-xs font-bold bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50">Aprobar</button>

@@ -16,7 +16,7 @@ import { PasswordRequisitosComponent } from '../../shared/components/password-re
         @case ('sinToken') {
           <div class="text-center">
             <span class="material-symbols-outlined text-5xl text-error">error</span>
-            <h1 class="text-xl font-extrabold text-primary-dark mt-4">Enlace no válido</h1>
+            <h1 class="text-xl font-extrabold text-tinta mt-4">Enlace no válido</h1>
             <p class="mt-2 text-on-surface-variant">Este enlace no es válido. Solicita uno nuevo desde la pantalla de inicio de sesión.</p>
             <a routerLink="/olvide-password" class="inline-block mt-6 px-6 py-3 rounded-lg font-bold bg-primary text-white hover:bg-primary-dark transition-colors">
               Solicitar enlace nuevo
@@ -26,7 +26,7 @@ import { PasswordRequisitosComponent } from '../../shared/components/password-re
         @case ('exito') {
           <div class="text-center">
             <span class="material-symbols-outlined text-5xl text-secondary">check_circle</span>
-            <h1 class="text-xl font-extrabold text-primary-dark mt-4">¡Contraseña actualizada!</h1>
+            <h1 class="text-xl font-extrabold text-tinta mt-4">¡Contraseña actualizada!</h1>
             <p class="mt-2 text-on-surface-variant">Ya puedes iniciar sesión con tu nueva contraseña.</p>
             <a routerLink="/login" class="inline-block mt-6 px-6 py-3 rounded-lg font-bold bg-primary text-white hover:bg-primary-dark transition-colors">
               Ir a iniciar sesión
@@ -34,7 +34,7 @@ import { PasswordRequisitosComponent } from '../../shared/components/password-re
           </div>
         }
         @case ('formulario') {
-          <h1 class="text-xl font-extrabold text-primary-dark text-center">Define tu nueva contraseña</h1>
+          <h1 class="text-xl font-extrabold text-tinta text-center">Define tu nueva contraseña</h1>
           <p class="text-on-surface-variant text-sm text-center mt-2 mb-6">Elige una contraseña nueva para tu cuenta.</p>
 
           @if (error()) {

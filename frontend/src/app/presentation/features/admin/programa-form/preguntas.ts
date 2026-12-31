@@ -13,23 +13,31 @@ import { ESTILOS_CAMPO } from './estilos-campo';
   imports: [FormsModule, SeccionEncabezadoComponent],
   template: `
   <section>
-    <app-seccion-encabezado icono="quiz" titulo="Preguntas de postulación">Elige qué tipo de respuesta espera cada pregunta: el sistema rechaza las que no correspondan. El evaluador las leerá para calificar los criterios.</app-seccion-encabezado>
+    <app-seccion-encabezado titulo="Preguntas">Lo que cada postulante responde y el evaluador lee para calificar. Elige el tipo de respuesta y el sistema no aceptará otra cosa. Si no necesitas ninguna, continúa.</app-seccion-encabezado>
     <div class="space-y-2 my-6 max-w-2xl">
       @for (q of preguntas(); track q.id) {
         <div class="flex items-center justify-between gap-3 rounded-xl border border-outline-variant px-5 py-3">
           <div class="flex-1 min-w-0">
             <p class="font-medium text-sm text-on-surface">{{ $index + 1 }}. {{ q.enunciado }}</p>
             <div class="flex flex-wrap items-center gap-2 mt-1.5">
-              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary">{{ NOMBRE_TIPO[q.tipo] }}</span>
-              <span class="px-2 py-0.5 rounded-full text-xs font-bold" [class]="q.obligatoria ? 'bg-error-container text-on-error-container' : 'bg-surface-high text-on-surface-variant'">{{ q.obligatoria ? 'Obligatoria' : 'Opcional' }}</span>
+              <span class="px-2 py-0.5 etiqueta bg-primary-fixed text-primary">{{ NOMBRE_TIPO[q.tipo] }}</span>
+              <span class="px-2 py-0.5 etiqueta" [class]="q.obligatoria ? 'bg-primary-fixed text-primary' : 'bg-surface-high text-on-surface-variant'">{{ q.obligatoria ? 'Obligatoria' : 'Opcional' }}</span>
               @if (detalle(q)) { <span class="text-xs text-on-surface-variant">{{ detalle(q) }}</span> }
             </div>
             @if (condicionDe(q); as c) { <p class="text-xs text-on-surface-variant mt-1">{{ c }}</p> }
           </div>
           <button (click)="eliminarPregunta(q)" class="text-error hover:bg-error-container rounded-lg p-1.5 transition-colors shrink-0" title="Eliminar" aria-label="Eliminar pregunta"><span class="material-symbols-outlined text-[18px]">delete</span></button>
         </div>
-      } @empty { <p class="text-sm text-on-surface-variant italic">Sin preguntas aún.</p> }
+      } @empty { <p class="text-sm text-on-surface-variant italic">Todavía no haces ninguna pregunta.</p> }
     </div>
+    @if (sugerencias().length > 0) {
+      <p class="mt-6 mb-2 text-sm text-on-surface-variant">Ejemplos. Elige uno para adaptarlo abajo:</p>
+      <div class="flex flex-wrap gap-2 mb-4">
+        @for (s of sugerencias(); track s.enunciado) {
+          <button type="button" (click)="usarSugerencia(s)" class="px-3 py-1.5 rounded-lg border border-outline-variant text-sm font-semibold text-primary hover:bg-primary-fixed transition-colors text-left">{{ s.enunciado }}</button>
+        }
+      </div>
+    }
     <div class="bg-surface rounded-xl border border-outline-variant p-4 space-y-3 max-w-2xl">
       <textarea [(ngModel)]="nuevaPregunta" rows="2" class="campo w-full" placeholder="Ej: ¿Cuántas veces hiciste voluntariado y cuál te gustó más? Describe tu experiencia." aria-label="Pregunta"></textarea>
       <div class="grid sm:grid-cols-2 gap-3">
@@ -83,6 +91,13 @@ export class ProgramaPreguntasComponent implements OnInit {
   idCondicion: number | null = null;
   valorCondicion: string | null = null;
 
+  private ejemplos: { enunciado: string; tipo: TipoRespuesta; opciones?: string; minimo?: string; maximo?: string }[] = [
+    { enunciado: '¿Por qué quieres participar en este programa?', tipo: 'TEXTO' },
+    { enunciado: '¿Tienes experiencia laboral en el área?', tipo: 'BOOLEANO' },
+    { enunciado: '¿Cuántos años de experiencia tienes?', tipo: 'NUMERO', minimo: '0', maximo: '60' },
+    { enunciado: '¿Qué lenguas hablas?', tipo: 'SELECCION_MULTIPLE', opciones: 'Castellano\nQuechua\nAymara\nGuaraní\nOtra' },
+  ];
+  sugerencias = computed(() => this.ejemplos.filter(e => !this.preguntas().some(q => q.enunciado === e.enunciado)));
   posiblesCondiciones = computed(() => this.preguntas().filter(q => puedeCondicionar(q.tipo)));
 
   readonly NOMBRE_TIPO = NOMBRE_TIPO;
@@ -94,6 +109,16 @@ export class ProgramaPreguntasComponent implements OnInit {
 
   ngOnInit(): void {
     this.preguntaService.listarPorPrograma(this.idPrograma()).subscribe(q => this.preguntas.set(q));
+  }
+
+  // Solo llena el formulario: se agrega cuando la persona lo revisa y confirma.
+  usarSugerencia(s: { enunciado: string; tipo: TipoRespuesta; opciones?: string; minimo?: string; maximo?: string }): void {
+    this.limpiar();
+    this.nuevaPregunta = s.enunciado;
+    this.tipo = s.tipo;
+    this.opciones = s.opciones ?? '';
+    this.minimo = s.minimo ?? '';
+    this.maximo = s.maximo ?? '';
   }
 
   agregarPregunta(): void {

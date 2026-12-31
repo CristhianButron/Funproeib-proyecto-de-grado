@@ -19,7 +19,7 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
       <div class="flex items-center gap-3 mb-6">
         <img src="logo-funproeib.png" alt="Funproeib" class="h-12 w-auto" />
         <div>
-          <h1 class="text-2xl font-extrabold text-primary-dark">Registro de Postulante</h1>
+          <h1 class="text-2xl font-extrabold text-tinta">Registro de Postulante</h1>
           <p class="text-on-surface-variant text-sm">Crea tu cuenta para postular a los programas.</p>
         </div>
       </div>
@@ -49,19 +49,19 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
       <form [formGroup]="form" (ngSubmit)="registrar()" class="bg-white rounded-2xl border border-outline-variant shadow-card p-8 space-y-6">
 
         <div>
-          <h2 class="text-sm font-bold text-primary uppercase tracking-wide border-b border-outline-variant pb-2 mb-4">Datos de acceso</h2>
+          <h2 class="text-lg font-semibold text-on-surface border-b border-outline-variant pb-2 mb-4">Datos de acceso</h2>
           <div class="grid sm:grid-cols-3 gap-4 mb-4">
             <div>
               <label class="block text-sm font-semibold mb-1">Nombre(s) *</label>
-              <input formControlName="nombre" class="campo uppercase" placeholder="Ej: Juan" />
+              <input formControlName="nombre" class="campo" placeholder="Ej: Juan" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido paterno *</label>
-              <input formControlName="apellidoPaterno" class="campo uppercase" placeholder="Ej: Mamani" />
+              <input formControlName="apellidoPaterno" class="campo" placeholder="Ej: Mamani" />
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Apellido materno</label>
-              <input formControlName="apellidoMaterno" class="campo uppercase" placeholder="Ej: Quispe" />
+              <input formControlName="apellidoMaterno" class="campo" placeholder="Ej: Quispe" />
             </div>
           </div>
           <div class="grid sm:grid-cols-2 gap-4">
@@ -83,7 +83,7 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
             </div>
             <div>
               <label class="block text-sm font-semibold mb-1">Extensión</label>
-              <input formControlName="ciExtension" class="campo uppercase" placeholder="Opcional" />
+              <input formControlName="ciExtension" class="campo" placeholder="Opcional" />
             </div>
           </div>
           <p class="text-xs text-on-surface-variant mt-3 flex items-center gap-1">
@@ -93,7 +93,7 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
         </div>
 
         <div>
-          <h2 class="text-sm font-bold text-primary uppercase tracking-wide border-b border-outline-variant pb-2 mb-4">Perfil del postulante</h2>
+          <h2 class="text-lg font-semibold text-on-surface border-b border-outline-variant pb-2 mb-4">Perfil del postulante</h2>
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-semibold mb-1">Género *</label>
@@ -128,7 +128,7 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
                 @for (op of opcionesEtnia; track op) { <option [value]="op">{{ op === 'OTRA' ? 'Otra' : op === 'NINGUNA' ? 'Ninguna / Prefiero no indicar' : op }}</option> }
               </select>
               @if (etniaSeleccion.value === 'OTRA') {
-                <input [formControl]="etniaOtroTexto" class="campo mt-2 uppercase" placeholder="Especifica tu autoidentificación étnica" />
+                <input [formControl]="etniaOtroTexto" class="campo mt-2" placeholder="Especifica tu autoidentificación étnica" />
               }
             </div>
             <div>
@@ -159,7 +159,7 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
               </div>
               @if (carreraSeleccionEsOtra()) {
                 <input [(ngModel)]="carreraOtroTexto" [ngModelOptions]="{standalone: true}" (keydown.enter)="$event.preventDefault(); agregarCarrera()"
-                  class="campo mt-2 uppercase" placeholder="Especifica la carrera o profesión" />
+                  class="campo mt-2" placeholder="Especifica la carrera o profesión" />
               }
               @if (carreras().length > 0) {
                 <ul class="mt-2 space-y-1">
@@ -180,9 +180,9 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
         </div>
 
         <div>
-          <h2 class="text-sm font-bold text-primary uppercase tracking-wide border-b border-outline-variant pb-2 mb-4">Procedencia geográfica</h2>
+          <h2 class="text-lg font-semibold text-on-surface border-b border-outline-variant pb-2 mb-4">Procedencia geográfica</h2>
 
-          <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-wide mb-3">Lugar de nacimiento</h3>
+          <h3 class="text-xs font-bold text-on-surface-variant mb-3">Lugar de nacimiento</h3>
           <div class="grid sm:grid-cols-2 gap-4 mb-5">
             <div>
               <label class="block text-sm font-semibold mb-1">País de nacimiento *</label>
@@ -198,11 +198,11 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
             </div>
             <div class="sm:col-span-2">
               <label class="block text-sm font-semibold mb-1">Provincia de nacimiento</label>
-              <input formControlName="provinciaNacimiento" class="campo uppercase" placeholder="Si la conoces (opcional)" />
+              <input formControlName="provinciaNacimiento" class="campo" placeholder="Si la conoces (opcional)" />
             </div>
           </div>
 
-          <h3 class="text-xs font-bold text-on-surface-variant uppercase tracking-wide mb-3">Residencia actual</h3>
+          <h3 class="text-xs font-bold text-on-surface-variant mb-3">Residencia actual</h3>
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-semibold mb-1">País de residencia actual *</label>
@@ -218,13 +218,13 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
             </div>
             <div class="sm:col-span-2">
               <label class="block text-sm font-semibold mb-1">Dirección de domicilio</label>
-              <input formControlName="direccionDomicilio" class="campo uppercase" placeholder="Si quieres indicarla (opcional)" />
+              <input formControlName="direccionDomicilio" class="campo" placeholder="Si quieres indicarla (opcional)" />
             </div>
           </div>
         </div>
 
         <div>
-          <h2 class="text-sm font-bold text-primary uppercase tracking-wide border-b border-outline-variant pb-2 mb-4">Verificación de identidad</h2>
+          <h2 class="text-lg font-semibold text-on-surface border-b border-outline-variant pb-2 mb-4">Verificación de identidad</h2>
           <p class="text-xs text-on-surface-variant mb-4 flex items-center gap-1">
             <span class="material-symbols-outlined text-[16px]">info</span>
             Sube una foto o escaneo de tu carnet de identidad (JPG o PNG). Un administrador la revisará antes de habilitar tu cuenta.

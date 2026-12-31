@@ -12,7 +12,7 @@ import { PasswordRequisitosComponent } from '../../shared/components/password-re
   <div class="min-h-screen flex items-center justify-center bg-surface p-6">
     <div class="w-full max-w-md bg-white rounded-2xl border border-outline-variant shadow-card p-8">
       <img src="logo-funproeib.png" alt="Funproeib" class="h-16 w-auto mx-auto mb-6" />
-      <h1 class="text-xl font-extrabold text-primary-dark text-center">Cambia tu contraseña</h1>
+      <h1 class="text-xl font-extrabold text-tinta text-center">Cambia tu contraseña</h1>
       <p class="text-on-surface-variant text-sm text-center mt-2 mb-6">
         Es tu primer ingreso. Por seguridad, define una nueva contraseña antes de continuar.
       </p>

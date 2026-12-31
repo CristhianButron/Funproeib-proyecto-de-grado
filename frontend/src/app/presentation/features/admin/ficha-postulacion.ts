@@ -15,6 +15,7 @@ import { badgePostulacion, badgeAprovechamiento } from '../../shared/utils/estad
 import { programaFinalizo } from '../../../domain/rules/fechas';
 import { FormsModule } from '@angular/forms';
 import { HistorialEstadosComponent } from './historial-estados';
+import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
 import { ExpedienteDocumentosComponent } from './expediente-documentos';
 
 const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
@@ -24,7 +25,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
 // Ficha de postulación (página propia); una vez ACEPTADA, "Beneficiarios" apunta a FichaBeneficiarioComponent en vez de acá.
 @Component({
   selector: 'app-ficha-postulacion',
-  imports: [FormsModule, RouterLink, HistorialEstadosComponent, ExpedienteDocumentosComponent],
+  imports: [FechaPipe, LegiblePipe, FormsModule, RouterLink, HistorialEstadosComponent, ExpedienteDocumentosComponent],
   template: `
   <div class="max-w-4xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
@@ -49,10 +50,10 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
         <div class="bg-primary text-white px-6 py-5 flex items-center justify-between flex-wrap gap-3">
           <div class="min-w-0">
             <h1 class="font-bold text-xl flex items-center gap-2 truncate"><span class="material-symbols-outlined">badge</span> {{ perfil()?.nombreCompleto }}</h1>
-            <p class="text-primary-light text-sm mt-1">{{ postulacion()!.nombrePrograma }} · Postulado el {{ postulacion()!.fechaPostulacion }}</p>
+            <p class="text-primary-light text-sm mt-1">{{ postulacion()!.nombrePrograma }} · Postulado el {{ postulacion()!.fechaPostulacion | fecha }}</p>
           </div>
           <div class="flex items-center gap-3 shrink-0">
-            <span class="px-3 py-1 rounded-full text-xs font-bold bg-white/20">{{ postulacion()!.estado }}</span>
+            <span class="px-3 py-1 etiqueta bg-white/20">{{ postulacion()!.estado | legible }}</span>
             <button (click)="irAEvaluar()" class="px-4 py-2 rounded-lg bg-white text-primary font-bold hover:bg-surface-low transition-colors flex items-center gap-1.5 text-sm">
               <span class="material-symbols-outlined text-[18px]">fact_check</span> Evaluar
             </button>
@@ -63,23 +64,23 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <!-- Datos personales -->
           @if (perfil(); as u) {
             <section>
-              <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-4">Datos personales</h2>
+              <h2 class="text-lg font-semibold text-on-surface mb-4">Datos personales</h2>
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                <div><p class="text-xs text-on-surface-variant uppercase">Nombre</p><p class="font-semibold">{{ u.nombreCompleto }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">CI</p><p class="font-semibold">{{ u.ci }}{{ u.ciExtension ? ' ' + u.ciExtension : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Correo</p><p class="font-semibold">{{ u.correo }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Edad</p><p class="font-semibold">{{ u.edad }} años</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Género</p><p class="font-semibold">{{ u.genero }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Nivel educativo</p><p class="font-semibold">{{ u.nivelEducativo }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Autoidentificación</p><p class="font-semibold">{{ u.autoidentificacionEtnica || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Estado civil</p><p class="font-semibold">{{ u.estadoCivil || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Lugar de nacimiento</p><p class="font-semibold">{{ u.ciudadNacimiento }}{{ u.paisNacimiento ? ', ' + u.paisNacimiento : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Provincia de nacimiento</p><p class="font-semibold">{{ u.provinciaNacimiento || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Ciudad actual de residencia</p><p class="font-semibold">{{ u.ciudad }}{{ u.pais ? ', ' + u.pais : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant uppercase">Dirección de domicilio</p><p class="font-semibold">{{ u.direccionDomicilio || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Nombre</p><p class="font-semibold">{{ u.nombreCompleto }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">CI</p><p class="font-semibold">{{ u.ci }}{{ u.ciExtension ? ' ' + u.ciExtension : '' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Correo</p><p class="font-semibold">{{ u.correo }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Edad</p><p class="font-semibold">{{ u.edad }} años</p></div>
+                <div><p class="text-xs text-on-surface-variant">Género</p><p class="font-semibold">{{ u.genero | legible }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Nivel educativo</p><p class="font-semibold">{{ u.nivelEducativo | legible }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Autoidentificación</p><p class="font-semibold">{{ u.autoidentificacionEtnica || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Estado civil</p><p class="font-semibold">{{ (u.estadoCivil | legible) || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Lugar de nacimiento</p><p class="font-semibold">{{ u.ciudadNacimiento }}{{ u.paisNacimiento ? ', ' + u.paisNacimiento : '' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Provincia de nacimiento</p><p class="font-semibold">{{ u.provinciaNacimiento || '—' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Ciudad actual de residencia</p><p class="font-semibold">{{ u.ciudad }}{{ u.pais ? ', ' + u.pais : '' }}</p></div>
+                <div><p class="text-xs text-on-surface-variant">Dirección de domicilio</p><p class="font-semibold">{{ u.direccionDomicilio || '—' }}</p></div>
                 @if (u.carreras && u.carreras.length > 0) {
                   <div class="sm:col-span-2 lg:col-span-3">
-                    <p class="text-xs text-on-surface-variant uppercase">Carrera o profesión</p>
+                    <p class="text-xs text-on-surface-variant">Carrera o profesión</p>
                     <p class="font-semibold">{{ u.carreras.join(', ') }}</p>
                   </div>
                 }
@@ -90,7 +91,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <!-- Documentos -->
           <section class="border-t border-outline-variant pt-6">
             <div class="flex items-center justify-between gap-3 mb-4">
-              <h2 class="text-sm font-bold text-primary uppercase tracking-wide flex items-center gap-2">
+              <h2 class="text-lg font-semibold text-on-surface flex items-center gap-2">
                 <span class="material-symbols-outlined text-[18px]">folder</span> Documentos
               </h2>
               @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('BENEFICIARIOS_VER')) {
@@ -103,13 +104,13 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <!-- Cambiar estado de la postulación -->
           @if (auth.tienePermiso('POSTULANTES_EDITAR')) {
             <section class="border-t border-outline-variant pt-6">
-              <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-4">Cambiar estado de la postulación</h2>
+              <h2 class="text-lg font-semibold text-on-surface mb-4">Cambiar estado de la postulación</h2>
               @if (postulacion()!.decisionesPosibles.length) {
                 <input [(ngModel)]="motivo" maxlength="500" placeholder="Motivo (opcional, queda en el historial)" aria-label="Motivo del cambio"
                   class="w-full max-w-xl mb-3 px-3 py-2 rounded-lg border border-outline-variant text-sm outline-none focus:border-primary" />
               }
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-3 py-1.5 rounded-lg text-xs font-bold" [class]="badge(postulacion()!.estado)">{{ postulacion()!.estado }}</span>
+                <span class="px-3 py-1.5 rounded-lg text-xs font-bold" [class]="badge(postulacion()!.estado)">{{ postulacion()!.estado | legible }}</span>
                 @for (e of postulacion()!.decisionesPosibles; track e) {
                   <button (click)="cambiarEstado(e)"
                     class="px-3 py-1.5 rounded-lg text-xs font-bold border border-outline-variant text-on-surface-variant hover:bg-surface-low transition-colors">
@@ -123,7 +124,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <!-- Historial: mismos permisos que exige el servidor -->
           @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('EVALUACIONES_VER')) {
             <section class="border-t border-outline-variant pt-6">
-              <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-4 flex items-center gap-2">
+              <h2 class="text-lg font-semibold text-on-surface mb-4 flex items-center gap-2">
                 <span class="material-symbols-outlined text-[18px]">history</span> Historial de estados
               </h2>
               <app-historial-estados [idPostulacion]="postulacion()!.id" [estadoActual]="postulacion()!.estado" />
@@ -133,7 +134,7 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           <!-- Estado final (aprovechamiento): solo una vez aceptado -->
           @if (postulacion()!.estado === 'ACEPTADA' && auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
             <section class="border-t border-outline-variant pt-6">
-              <h2 class="text-sm font-bold text-primary uppercase tracking-wide mb-2">Estado final (aprovechamiento)</h2>
+              <h2 class="text-lg font-semibold text-on-surface mb-2">Estado final (aprovechamiento)</h2>
               <p class="text-xs text-on-surface-variant mb-4">
                 Abandono se puede marcar en cualquier momento. Aprobado/Reprobado solo una vez que el programa finalice{{ programaYaFinalizo() ? '' : programaSel() ? ' (finaliza el ' + programaSel()!.fechaFin + ')' : '' }}.
               </p>
