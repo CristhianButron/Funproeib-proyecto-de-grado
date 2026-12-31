@@ -5,18 +5,21 @@ import org.certificaciones.funproeibbackend.domain.model.Usuario;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoLectura;
 import org.certificaciones.funproeibbackend.domain.model.enums.ResultadoCampo;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** estado null = nunca se pidió leer este carnet. Los campos solo vienen con la lectura LISTA. */
+/** estado null = nunca se pidió leer este carnet. Los campos solo vienen con la lectura LISTA; ciReverso, solo si no es el del anverso. */
 public record LecturaCarnetResponse(boolean habilitado, EstadoLectura estado, LocalDateTime fechaLectura,
-                                    Campo ci, Campo nombres, Campo apellidos) {
+                                    Campo ci, Campo nombres, Campo apellidos,
+                                    LocalDate vencimiento, boolean vencido, String ciReverso) {
 
     public record Campo(String declarado, String leido, ResultadoCampo resultado) {
     }
 
     public static LecturaCarnetResponse de(boolean habilitado, LecturaCarnet lectura, Usuario usuario) {
         if (lectura == null || lectura.getEstado() != EstadoLectura.LISTA) {
-            return new LecturaCarnetResponse(habilitado, lectura == null ? null : lectura.getEstado(), null, null, null, null);
+            return new LecturaCarnetResponse(habilitado, lectura == null ? null : lectura.getEstado(),
+                    null, null, null, null, null, false, null);
         }
         String completo = lectura.getNombreCompletoLeido();
         return new LecturaCarnetResponse(habilitado, lectura.getEstado(), lectura.getFechaLectura(),
@@ -24,7 +27,8 @@ public record LecturaCarnetResponse(boolean habilitado, EstadoLectura estado, Lo
                 new Campo(usuario.getNombre(), lectura.getNombresLeidos() != null ? lectura.getNombresLeidos() : completo,
                         lectura.compararNombres(usuario)),
                 new Campo(LecturaCarnet.apellidos(usuario), lectura.getApellidosLeidos() != null ? lectura.getApellidosLeidos() : completo,
-                        lectura.compararApellidos(usuario)));
+                        lectura.compararApellidos(usuario)),
+                lectura.getVencimientoLeido(), lectura.estaVencido(LocalDate.now()), lectura.carasDistintas() ? lectura.getCiReversoLeido() : null);
     }
 
     private static String ciDeclarado(Usuario usuario) {

@@ -112,7 +112,7 @@ class LecturaCarnetIntegrationTest {
         pedir(get("/api/usuarios/{id}/carnet/lectura", usuario.getId()), admin)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PENDIENTE")).andExpect(jsonPath("$.ci").doesNotExist());
 
-        when(lector.leer(JPEG, JPEG)).thenReturn(new DatosCarnet(new Campo(usuario.getCi(), 0.99), null, new Campo("CARLA", 0.99), new Campo("ROJAS", 0.99), null));
+        when(lector.leer(JPEG, JPEG)).thenReturn(new DatosCarnet(new Campo(usuario.getCi(), 0.99), null, new Campo("CARLA", 0.99), new Campo("ROJAS", 0.99), null, null, null));
         despacho.leerPendientes();
 
         pedir(get("/api/usuarios/{id}/carnet/lectura", usuario.getId()), admin)
@@ -169,5 +169,91 @@ class LecturaCarnetIntegrationTest {
         baja.eliminarConSusDatos(usuario);
         em.flush();
         assertThat(lecturaRepository.existsById(usuario.getId())).isFalse();
+    }
+
+    private String pedirCorreccion(Usuario usuario) throws Exception {
+        pedir(patch("/api/usuarios/{id}/identidad/correccion", usuario.getId()).contentType("application/json")
+                .content("{\"motivo\":\"  La foto del anverso está borrosa  \",\"segundos\":50,\"conOcr\":true}"), admin)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.motivoCorreccion").value("La foto del anverso está borrosa"))
+                .andExpect(jsonPath("$.identidadVerificada").value(false));
+        em.flush();
+        return usuarioRepository.findById(usuario.getId()).orElseThrow().getTokenCorreccion();
+    }
+
+    private ResultActions entregar(String token, byte[] anverso) throws Exception {
+        return mockMvc.perform(multipart("/api/usuarios/corregir-carnet")
+                .file(new MockMultipartFile("carnetAnverso", "nueva.jpg", "image/jpeg", anverso))
+                .file(new MockMultipartFile("carnetReverso", "nueva.jpg", "image/jpeg", JPEG)).param("token", token));
+    }
+
+    @Test
+    @DisplayName("Corrección: la cuenta se conserva, la persona sube fotos nuevas sin sesión y se vuelven a leer")
+    void correccion() throws Exception {
+        Usuario usuario = registrar();
+        when(lector.leer(any(), any())).thenReturn(new DatosCarnet(new Campo("1", 0.99), null, null, null, null, new Campo("2", 0.99), new Campo("2020-01-01", 0.99)));
+        despacho.leerPendientes();
+        pedir(get("/api/usuarios/{id}/carnet/lectura", usuario.getId()), admin).andExpect(jsonPath("$.vencido").value(true))
+                .andExpect(jsonPath("$.vencimiento").value("2020-01-01")).andExpect(jsonPath("$.ciReverso").value("2"));
+        String fotoAnterior = usuarioRepository.findById(usuario.getId()).orElseThrow().getRutaCarnetAnverso();
+
+        String enlace = pedirCorreccion(usuario);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM correo_saliente WHERE destinatario = ? AND tipo = 'CORRECCION_CARNET'", Long.class, usuario.getCorreo())).isOne();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM correo_saliente WHERE destinatario = ? AND tipo = 'RECHAZO_IDENTIDAD'", Long.class, usuario.getCorreo())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tiempo_revision WHERE segundos = 50 AND con_ocr AND decision = 'CORRECCION'", Long.class)).isPositive();
+        mockMvc.perform(get("/api/usuarios/corregir-carnet").param("token", enlace)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.motivo").value("La foto del anverso está borrosa")).andExpect(jsonPath("$.length()").value(2));
+
+        // Un archivo que no es una foto no gasta el enlace.
+        entregar(enlace, new byte[]{1, 2, 3, 4}).andExpect(status().isUnprocessableEntity());
+        entregar(enlace, JPEG).andExpect(status().isNoContent());
+        em.flush();
+        em.clear();
+
+        Usuario corregido = usuarioRepository.findById(usuario.getId()).orElseThrow();
+        assertThat(corregido.getMotivoCorreccion()).isNull();
+        assertThat(corregido.getIdentidadVerificada()).isFalse();
+        assertThat(corregido.getRutaCarnetAnverso()).isNotEqualTo(fotoAnterior);
+        pedir(get("/api/usuarios/{id}/carnet/lectura", usuario.getId()), admin).andExpect(jsonPath("$.estado").value("PENDIENTE"));
+        // El enlace sirve una sola vez.
+        entregar(enlace, JPEG).andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    @DisplayName("Corrección: enlace vencido, enlace reemplazado, sin motivo, sin permiso y cuenta ya verificada")
+    void correccionRechazada() throws Exception {
+        Usuario usuario = registrar();
+        String anterior = pedirCorreccion(usuario);
+        String vigente = pedirCorreccion(usuario);
+        entregar(anterior, JPEG).andExpect(status().isUnprocessableEntity());
+
+        jdbc.update("UPDATE usuario SET token_correccion_expira = now() - interval '1 minute' WHERE id_usuario = ?", usuario.getId());
+        em.clear();
+        entregar(vigente, JPEG).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.mensaje", org.hamcrest.Matchers.containsString("venció")));
+
+        MockHttpServletRequestBuilder sinMotivo = patch("/api/usuarios/{id}/identidad/correccion", usuario.getId()).contentType("application/json").content("{\"motivo\":\" \"}");
+        pedir(sinMotivo, admin).andExpect(status().isUnprocessableEntity());
+        pedir(patch("/api/usuarios/{id}/identidad/correccion", usuario.getId()).contentType("application/json").content("{\"motivo\":\"x\"}"),
+                token(usuario.getId(), RolUsuario.POSTULANTE)).andExpect(status().isForbidden());
+
+        // Verificar cierra la corrección: el enlace ya no puede cambiar las fotos de una cuenta verificada.
+        String ultimo = pedirCorreccion(usuario);
+        pedir(patch("/api/usuarios/{id}/identidad/verificar", usuario.getId()), admin).andExpect(status().isOk()).andExpect(jsonPath("$.motivoCorreccion").doesNotExist());
+        em.flush();
+        entregar(ultimo, JPEG).andExpect(status().isUnprocessableEntity());
+        pedir(patch("/api/usuarios/{id}/identidad/correccion", usuario.getId()).contentType("application/json").content("{\"motivo\":\"x\"}"), admin)
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    @DisplayName("Si las fotos cambian mientras se leen, el resultado de las anteriores se descarta")
+    void fotosReemplazadasDuranteLaLectura() throws Exception {
+        Usuario usuario = registrar();
+        when(lector.leer(any(), any())).thenAnswer(inv -> {
+            jdbc.update("UPDATE usuario SET ruta_carnet_anverso = 'usuario-0/otra.jpg' WHERE id_usuario = ?", usuario.getId());
+            em.detach(usuarioRepository.findById(usuario.getId()).orElseThrow());
+            return new DatosCarnet(new Campo("1", 0.99), null, null, null, null, null, null);
+        });
+        despacho.leerPendientes();
+        assertThat(lecturaRepository.findById(usuario.getId()).orElseThrow().getCiLeido()).isNull();
     }
 }

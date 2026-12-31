@@ -117,6 +117,27 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
+    public void enviarCorreccionCarnet(String destinatario, String nombre, String motivo, String tokenCorreccion, LocalDateTime vence) {
+        String asunto = "Corrige las fotos de tu carnet - FUNPROEIB ANDES";
+        String cuerpo = """
+                Hola %s,
+
+                Revisamos las fotos de tu carnet de identidad y necesitamos que las subas de nuevo.
+                Tu cuenta sigue registrada: no tienes que volver a llenar tus datos.
+
+                Motivo:
+                %s
+
+                Sube las fotos corregidas en este enlace:
+                %s/corregir-carnet?token=%s
+
+                El enlace vence el %s y solo se puede usar una vez.
+                """.formatted(nombre, motivo, frontendUrl, tokenCorreccion, vence.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+
+        encolar(new NuevoCorreo(TipoCorreo.CORRECCION_CARNET, destinatario, asunto, cuerpo, TipoCorreo.CORRECCION_CARNET.name(), null, vence));
+    }
+
+    @Override
     public void enviarDecisionPostulacion(String destinatario, String nombre, String nombrePrograma, boolean aceptada) {
         String asunto = "Resultado de tu postulación - FUNPROEIB ANDES";
         String decision = aceptada

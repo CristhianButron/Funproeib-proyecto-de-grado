@@ -180,8 +180,8 @@ class UsuarioServiceImplTest {
         UsuarioResponse res = registro.registrar(req, carnetAnverso, carnetReverso);
 
         assertThat(res.getId()).isEqualTo(42L);
-        assertThat(carpetaSubidas.resolve("usuario-42/carnet-anverso.jpg")).exists();
-        assertThat(carpetaSubidas.resolve("usuario-42/carnet-reverso.png")).exists();
+        assertThat(carpetaSubidas.resolve("usuario-42")).isDirectoryContaining("glob:**/carnet-anverso-*.jpg")
+                .isDirectoryContaining("glob:**/carnet-reverso-*.png");
     }
 
     @Test

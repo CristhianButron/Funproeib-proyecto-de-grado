@@ -55,11 +55,14 @@ class LectorCarnetHttpTest {
     void lectura() {
         respuesta = """
                 {"ci":{"valor":"1234567","confianza":0.98},"complemento":{"valor":"1B","confianza":0.98},"nombres":null,"apellidos":null,
-                 "nombreCompleto":{"valor":"ÁNGEL ÑAUPA","confianza":0.91},"milisegundos":1500}""";
+                 "nombreCompleto":{"valor":"ÁNGEL ÑAUPA","confianza":0.91},
+                 "ciReverso":{"valor":"7654321","confianza":0.9},"vencimiento":{"valor":"2033-05-02","confianza":0.9},"milisegundos":1500}""";
         DatosCarnet datos = leer();
         assertThat(datos.ci()).isEqualTo(new DatosCarnet.Campo("1234567", 0.98));
         assertThat(datos.complemento().valor()).isEqualTo("1B");
         assertThat(datos.nombres()).isNull();
+        assertThat(datos.ciReverso().valor()).isEqualTo("7654321");
+        assertThat(datos.vencimiento().valor()).isEqualTo("2033-05-02");
         assertThat(datos.nombreCompleto().valor()).isEqualTo("ÁNGEL ÑAUPA");
         assertThat(claveRecibida).isEqualTo("secreta");
         assertThat(cuerpoRecibido).contains("name=\"anverso\"; filename=", "name=\"reverso\"; filename=");

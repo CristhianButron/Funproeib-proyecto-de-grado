@@ -1,4 +1,4 @@
-"""Ubica número de CI, nombres y apellidos en el texto leído de un carnet boliviano.
+"""Ubica número de CI, nombres, apellidos y vencimiento en el texto leído de un carnet boliviano.
 
 Reconoce los dos formatos en circulación:
 - el nuevo, con las etiquetas NOMBRES y APELLIDOS en el anverso y una zona de lectura mecánica (MRZ) en el reverso;
@@ -7,6 +7,7 @@ Reconoce los dos formatos en circulación:
 import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import date
 
 
 @dataclass
@@ -37,6 +38,10 @@ _NO_ES_NOMBRE = re.compile(r"\b(BOLIVIA|PLURINACIONAL|ESTADO|CEDULA|IDENTIDAD|ID
                            r"NACIDO|DOMICILIO|PROFESION|OCUPACION|EMITID[AO]|EMISION|EXPIRA(CION)?|FIRMA|INTERESADO|SERVICIO|SERIE|SECCION|"
                            r"CERTIFICA|PERTENECE|LUGAR|VALIDA?|HASTA)\b")
 _ETIQUETA_NUMERO = re.compile(r"(?:\bN[°ºO0]?\s*[.:°º]|\bN[°ºO]|\bNRO\b|\bNUMERO\b|\bNO\b|\bC\.?I\.?\b)\W*(\d{5,10})(?!\d)")
+
+_ETIQUETA_VENCIMIENTO = re.compile(r"\bEXPIRA(?:CION)?\b|\bVENCE\b|\bVENCIMIENTO\b|\bVALID[AO] HASTA\b")
+_MESES = ("ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC")
+_FECHA = re.compile(r"(?<!\d)(\d{1,2})\s*(?:[/.-]\s*(\d{1,2})\s*[/.-]|(?:DE\s*)?(" + "|".join(_MESES) + r")[A-Z]*\.?\s*(?:DEL?\s*)?)\s*(\d{4})(?!\d)")
 
 
 def sin_tildes(texto: str) -> str:
@@ -91,13 +96,59 @@ def _mrz(lineas: list[Linea]) -> dict[str, Campo]:
     """Zona de lectura mecánica del reverso: IDBOL<número>... y APELLIDOS<<NOMBRES."""
     campos: dict[str, Campo] = {}
     for l in lineas:
-        t = sin_tildes(l.texto).replace(" ", "").replace("«", "<<")
+        # En esa letra la I suele leerse como una barra.
+        t = sin_tildes(l.texto).replace(" ", "").replace("«", "<<").replace("|", "I")
         if "ci" not in campos and (m := re.match(r"^[I1C][<A-Z0-9]?B[O0]L([0-9O]{5,9})(?=[<\dK]|$)", t)):
             campos["ci"] = Campo(m.group(1).replace("O", "0"), l.confianza)
         elif re.fullmatch(r"[A-ZÑ<]+", t) and (m := re.match(r"^([A-ZÑ]+(?:<[A-ZÑ]+)*)<<([A-ZÑ]+(?:<[A-ZÑ]+)*)(?:<|$)", t)):
             campos["apellidos"] = Campo(m.group(1).replace("<", " "), l.confianza)
             campos["nombres"] = Campo(m.group(2).replace("<", " "), l.confianza)
     return campos
+
+
+def _fecha(texto: str) -> str | None:
+    """La primera fecha del texto, como 2021-05-02."""
+    if not (m := _FECHA.search(sin_tildes(texto))):
+        return None
+    try:
+        return date(int(m[4]), int(m[2]) if m[2] else _MESES.index(m[3]) + 1, int(m[1])).isoformat()
+    except ValueError:
+        return None
+
+
+def _vencimiento(lineas: list[Linea]) -> Campo | None:
+    """La fecha va en la misma línea, a la derecha o debajo de su etiqueta. La de emisión nunca se toma por esta."""
+    for l in lineas:
+        plano = sin_tildes(l.texto)
+        if not (m := _ETIQUETA_VENCIMIENTO.search(plano)):
+            continue
+        if fecha := _fecha(plano[m.end():]):
+            return Campo(fecha, l.confianza)
+        centro = (l.y1 + l.y2) / 2
+        derecha = sorted((o for o in lineas if o is not l and o.y1 < centro < o.y2 and 0 <= o.x1 - l.x2 + l.alto < 12 * l.alto), key=lambda o: o.x1)
+        debajo = sorted((o for o in lineas if o is not l and centro <= o.y1 < l.y2 + 1.5 * max(l.alto, o.alto) and abs(o.x1 - l.x1) < 3 * l.alto),
+                        key=lambda o: o.y1)
+        # Solo el texto más cercano de cada lado: más allá empieza otro dato, que también puede ser una fecha.
+        for o in derecha[:1] + debajo[:1]:
+            if fecha := _fecha(o.texto):
+                return Campo(fecha, min(l.confianza, o.confianza))
+    return None
+
+
+def _digito_control(texto: str) -> str:
+    """El de la norma ICAO 9303, para descartar fechas mal leídas."""
+    return str(sum(int(c) * (7, 3, 1)[i % 3] for i, c in enumerate(texto)) % 10)
+
+
+def _vencimiento_mrz(lineas: list[Linea]) -> Campo | None:
+    for l in lineas:
+        m = re.match(r"^(\d{6})(\d)[MFX<](\d{6})(\d)[A-Z0-9]{3}", sin_tildes(l.texto).replace(" ", ""))
+        if m and _digito_control(m[1]) == m[2] and _digito_control(m[3]) == m[4]:
+            try:
+                return Campo(date(2000 + int(m[3][:2]), int(m[3][2:4]), int(m[3][4:])).isoformat(), l.confianza)
+            except ValueError:
+                return None
+    return None
 
 
 def _numero(lineas: list[Linea]) -> Campo | None:
@@ -150,12 +201,19 @@ def extraer(anverso: list[Linea], reverso: list[Linea]) -> dict[str, Campo | Non
     nombres = primero(lambda lado: _valor_de_etiqueta(lado, re.compile(r"\bNOMBRES?\b(?!\s+Y\s+APELLIDOS?)\s*[:.]?")))
     apellidos = primero(lambda lado: _valor_de_etiqueta(lado, re.compile(r"(?<!Y )\bAPELLIDOS?\b(?!\s+Y\s+NOMBRES?)\s*[:.]?")))
     nombres, apellidos = nombres or mrz.get("nombres"), apellidos or mrz.get("apellidos")
-    ci = _numero(anverso) or mrz.get("ci") or _numero(reverso)
+    ci_anverso = _numero(anverso)
+    ci = ci_anverso or mrz.get("ci") or _numero(reverso)
+    # Solo para comparar las dos caras: en el reverso cuenta la zona mecánica o un número con su etiqueta, no uno suelto.
+    con_etiqueta = [l for l in reverso if not re.search(r"\b(DOMICILIO|SERIE|SECCION)\b", sin_tildes(l.texto))
+                    and _ETIQUETA_NUMERO.search(sin_tildes(l.texto))]
+    ci_reverso = _mrz(reverso).get("ci") or (_numero(con_etiqueta) if con_etiqueta else None)
     return {
         "ci": ci,
         "complemento": ci and primero(lambda lado: _complemento(lado, ci.valor)),
         "nombres": nombres,
         "apellidos": apellidos,
+        "ciReverso": ci_reverso if ci_anverso else None,
+        "vencimiento": primero(_vencimiento) or primero(_vencimiento_mrz),
         # Solo si no se pudieron leer por separado: en el carnet antiguo no hay cómo saber dónde termina el nombre.
         "nombreCompleto": None if nombres and apellidos else primero(_nombre_antiguo),
     }

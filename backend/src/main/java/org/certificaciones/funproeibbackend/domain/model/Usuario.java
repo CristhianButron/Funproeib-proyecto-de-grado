@@ -1,5 +1,6 @@
 package org.certificaciones.funproeibbackend.domain.model;
 
+import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoCivil;
 import org.certificaciones.funproeibbackend.domain.model.enums.Genero;
 import org.certificaciones.funproeibbackend.domain.model.enums.NivelEducativo;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Entity
 @Table(name = "usuario")
@@ -22,6 +24,9 @@ import java.util.Set;
 @AllArgsConstructor
 @Builder
 public class Usuario {
+
+    private static final int DIAS_PARA_CORREGIR = 7;
+    private static final int MOTIVO_MAXIMO = 500;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -105,6 +110,17 @@ public class Usuario {
     @Column(name = "ruta_carnet_reverso", length = 255)
     private String rutaCarnetReverso;
 
+    // --- Corrección pedida al revisar el carnet. Con motivo = se espera que la persona suba fotos nuevas ---
+
+    @Column(name = "motivo_correccion", length = MOTIVO_MAXIMO)
+    private String motivoCorreccion;
+
+    @Column(name = "token_correccion", length = 100)
+    private String tokenCorreccion;
+
+    @Column(name = "token_correccion_expira")
+    private LocalDateTime tokenCorreccionExpira;
+
     // --- Campos de perfil del postulante ---
 
     @Enumerated(EnumType.STRING)
@@ -162,6 +178,32 @@ public class Usuario {
     @Column(name = "id_programa")
     @Builder.Default
     private Set<Long> programasAsignados = new HashSet<>();
+
+    /** Pide fotos nuevas del carnet. Repetirlo cambia el enlace: el anterior deja de servir. */
+    public void pedirCorreccion(String motivo, LocalDateTime ahora) {
+        if (Boolean.TRUE.equals(identidadVerificada)) {
+            throw new BusinessException("La identidad de esta cuenta ya fue verificada");
+        }
+        if (motivo == null || motivo.isBlank()) {
+            throw new BusinessException("Debes escribir qué tiene que corregir la persona");
+        }
+        if (motivo.strip().length() > MOTIVO_MAXIMO) {
+            throw new BusinessException("El motivo no puede superar los " + MOTIVO_MAXIMO + " caracteres");
+        }
+        motivoCorreccion = motivo.strip();
+        tokenCorreccion = UUID.randomUUID().toString();
+        tokenCorreccionExpira = ahora.plusDays(DIAS_PARA_CORREGIR);
+    }
+
+    public boolean puedeCorregir(LocalDateTime ahora) {
+        return tokenCorreccionExpira != null && ahora.isBefore(tokenCorreccionExpira);
+    }
+
+    public void cerrarCorreccion() {
+        motivoCorreccion = null;
+        tokenCorreccion = null;
+        tokenCorreccionExpira = null;
+    }
 
     // Nombre completo derivado (no persistido), para listados y reportes.
     public String getNombreCompleto() {

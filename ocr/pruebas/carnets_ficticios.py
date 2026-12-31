@@ -64,11 +64,13 @@ def dibujar(p: Persona) -> tuple[Image.Image, Image.Image]:
                                    (510, "FECHA DE NACIMIENTO", "14/03/1991"), (620, "FECHA DE EMISIÓN", "02/05/2023")):
             a.text((430, y), etiqueta, font=_letra(24), fill=(90, 90, 100))
             a.text((430, y + 32), valor, font=_letra(40, True), fill=negro)
+        a.text((830, 620), "FECHA DE EXPIRACIÓN", font=_letra(24), fill=(90, 90, 100))
+        a.text((830, 652), "02/05/2033", font=_letra(40, True), fill=negro)
         for y, etiqueta, valor in ((60, "DOMICILIO", "AV. SIEMPREVIVA 123 COCHABAMBA"), (180, "PROFESIÓN / OCUPACIÓN", "ESTUDIANTE")):
             r.text((70, y), etiqueta, font=_letra(24), fill=(90, 90, 100))
             r.text((70, y + 32), valor, font=_letra(36, True), fill=negro)
         plano = lambda t: "".join({"Á": "A", "É": "E", "Í": "I", "Ó": "O", "Ú": "U", "Ñ": "N", " ": "<"}.get(c, c) for c in t)
-        for y, t in ((540, f"IDBOL{p.ci}"), (610, "9103142M3305021BOL"), (680, f"{plano(p.apellidos)}<<{plano(p.nombres)}")):
+        for y, t in ((540, f"IDBOL{p.ci}"), (610, "9103144M3305027BOL"), (680, f"{plano(p.apellidos)}<<{plano(p.nombres)}")):
             r.text((70, y), t.ljust(30, "<")[:30], font=_letra(58, mono=True), fill=negro)
     else:
         a.text((430, 210), f"No. {p.ci}", font=_letra(60, True), fill=(150, 30, 40))

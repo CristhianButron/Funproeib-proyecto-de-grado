@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.certificaciones.funproeibbackend.domain.model.enums.ResultadoCampo.*;
@@ -32,7 +33,7 @@ class LecturaCarnetTest {
     @Test
     @DisplayName("Sin tildes ni eñes sigue coincidiendo")
     void coincide() {
-        LecturaCarnet l = leida(new DatosCarnet(campo("1234567"), null, campo("JOSE LUIS"), campo("NAUPA QUISPE"), null));
+        LecturaCarnet l = leida(new DatosCarnet(campo("1234567"), null, campo("JOSE LUIS"), campo("NAUPA QUISPE"), null, null, null));
         assertThat(l.compararCi(usuario)).isEqualTo(COINCIDE);
         assertThat(l.compararNombres(usuario)).isEqualTo(COINCIDE);
         assertThat(l.compararApellidos(usuario)).isEqualTo(COINCIDE);
@@ -41,7 +42,7 @@ class LecturaCarnetTest {
     @Test
     @DisplayName("Un dígito o una letra distinta se avisa")
     void noCoincide() {
-        LecturaCarnet l = leida(new DatosCarnet(campo("1234568"), null, campo("JOSÉ"), campo("ÑAUPA QUISPES"), null));
+        LecturaCarnet l = leida(new DatosCarnet(campo("1234568"), null, campo("JOSÉ"), campo("ÑAUPA QUISPES"), null, null, null));
         assertThat(l.compararCi(usuario)).isEqualTo(NO_COINCIDE);
         assertThat(l.compararNombres(usuario)).isEqualTo(NO_COINCIDE);
         assertThat(l.compararApellidos(usuario)).isEqualTo(NO_COINCIDE);
@@ -50,7 +51,7 @@ class LecturaCarnetTest {
     @Test
     @DisplayName("Lo que falta o se leyó con poca confianza es no legible, nunca una discrepancia")
     void noLegible() {
-        LecturaCarnet l = leida(new DatosCarnet(new Campo("9999999", 0.5), null, null, null, null));
+        LecturaCarnet l = leida(new DatosCarnet(new Campo("9999999", 0.5), null, null, null, null, null, null));
         assertThat(l.getCiLeido()).isNull();
         assertThat(l.compararCi(usuario)).isEqualTo(NO_LEGIBLE);
         assertThat(l.compararNombres(usuario)).isEqualTo(NO_LEGIBLE);
@@ -70,7 +71,7 @@ class LecturaCarnetTest {
             "JOSELUIS ROJAS QUISPE, COINCIDE, NO_COINCIDE",
     })
     void nombreCompleto(String leido, String nombres, String apellidos) {
-        LecturaCarnet l = leida(new DatosCarnet(null, null, null, null, campo(leido)));
+        LecturaCarnet l = leida(new DatosCarnet(null, null, null, null, campo(leido), null, null));
         assertThat(l.compararNombres(usuario)).hasToString(nombres);
         assertThat(l.compararApellidos(usuario)).hasToString(apellidos);
     }
@@ -78,7 +79,7 @@ class LecturaCarnetTest {
     @Test
     @DisplayName("Un espacio perdido no es una discrepancia")
     void palabrasJuntas() {
-        LecturaCarnet l = leida(new DatosCarnet(null, null, campo("JOSELUIS"), campo("ÑAUPAQUISPE"), null));
+        LecturaCarnet l = leida(new DatosCarnet(null, null, campo("JOSELUIS"), campo("ÑAUPAQUISPE"), null, null, null));
         assertThat(l.compararNombres(usuario)).isEqualTo(COINCIDE);
         assertThat(l.compararApellidos(usuario)).isEqualTo(COINCIDE);
     }
@@ -87,7 +88,7 @@ class LecturaCarnetTest {
     @DisplayName("Un apellido que es el final de otro no coincide")
     void apellidoContenidoEnOtro() {
         Usuario mani = Usuario.builder().ci("1").nombre("ANA").apellidoPaterno("MANI").build();
-        assertThat(leida(new DatosCarnet(null, null, null, null, campo("ANA MAMANI"))).compararApellidos(mani)).isEqualTo(NO_COINCIDE);
+        assertThat(leida(new DatosCarnet(null, null, null, null, campo("ANA MAMANI"), null, null)).compararApellidos(mani)).isEqualTo(NO_COINCIDE);
     }
 
     @ParameterizedTest(name = "registro {0}, carnet {1}: {2}")
@@ -104,8 +105,25 @@ class LecturaCarnetTest {
     })
     void complemento(String extension, String leido, String esperado) {
         Usuario u = Usuario.builder().ci("4822012").ciExtension(extension).nombre("ANA").apellidoPaterno("ROJAS").build();
-        LecturaCarnet l = leida(new DatosCarnet(campo("4822012"), leido == null ? null : campo(leido), null, null, null));
+        LecturaCarnet l = leida(new DatosCarnet(campo("4822012"), leido == null ? null : campo(leido), null, null, null, null, null));
         assertThat(l.compararCi(u)).hasToString(esperado);
+    }
+
+    @ParameterizedTest(name = "vence {0}, hoy 2026-05-04: vencido = {1}")
+    @DisplayName("Avisa si el carnet está vencido; el día del vencimiento todavía vale")
+    @CsvSource({"2026-05-03, true", "2026-05-04, false", "2033-05-02, false", "no es fecha, false", ", false"})
+    void vencido(String leido, boolean esperado) {
+        LecturaCarnet l = leida(new DatosCarnet(null, null, null, null, null, null, leido == null ? null : campo(leido)));
+        assertThat(l.estaVencido(LocalDate.of(2026, 5, 4))).isEqualTo(esperado);
+    }
+
+    @Test
+    @DisplayName("Avisa si el número de las dos caras es distinto, pero no si falta uno o se leyó con poca confianza")
+    void carasDistintas() {
+        assertThat(leida(new DatosCarnet(campo("1234567"), null, null, null, null, campo("7654321"), null)).carasDistintas()).isTrue();
+        assertThat(leida(new DatosCarnet(campo("1234567"), null, null, null, null, campo("1234567"), null)).carasDistintas()).isFalse();
+        assertThat(leida(new DatosCarnet(campo("1234567"), null, null, null, null, null, null)).carasDistintas()).isFalse();
+        assertThat(leida(new DatosCarnet(campo("1234567"), null, null, null, null, new Campo("7654321", 0.5), null)).carasDistintas()).isFalse();
     }
 
     @Test

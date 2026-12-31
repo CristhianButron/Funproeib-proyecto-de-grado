@@ -99,6 +99,9 @@ export interface UsuarioResponse {
   emailVerificado?: boolean;
   identidadVerificada?: boolean;
   debeCambiarPassword?: boolean;
+  // Con valor = se le pidió corregir las fotos del carnet y todavía no lo hizo.
+  motivoCorreccion?: string;
+  correccionVence?: string;
   // Solo con valores reales para EVALUADOR; ya viene resuelto con los permisos por defecto si nunca se configuró.
   permisos?: Permiso[];
   // Ídem, pero sin default: vacío significa literalmente "sin restricción, ve todos los programas".
@@ -141,6 +144,16 @@ export interface LecturaCarnet {
   ci?: CampoCarnet;
   nombres?: CampoCarnet;
   apellidos?: CampoCarnet;
+  vencimiento?: string;
+  vencido?: boolean;
+  // Solo viene si el número del reverso no es el del anverso.
+  ciReverso?: string;
+}
+
+// Lo que ve quien abre el enlace para corregir las fotos de su carnet.
+export interface CorreccionPendiente {
+  motivo: string;
+  vence: string;
 }
 
 // Cuánto tardó una revisión de identidad y si la lectura estaba a la vista.

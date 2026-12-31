@@ -22,6 +22,10 @@ confianza menor a 0,8 se muestra como *No legible*.
 El complemento del CI (el `1B` de `4822012-1B`) se compara con la extensión del registro. Si son distintos sale *No
 coincide*; si aparece solo en uno de los dos lados sale *Revisar complemento*.
 
+También se lee la fecha de vencimiento, para avisar si el carnet está vencido, y el número del reverso (zona mecánica), para
+avisar si las dos fotos parecen de carnets distintos. El carnet antiguo no repite el número en el reverso: ahí no se compara.
+Son avisos para quien revisa, no rechazan a nadie.
+
 ## Ponerlo a andar
 
 En local no hace falta Docker (el `Dockerfile` es solo para producción). Con Python 3.10 a 3.13, en PowerShell y desde esta carpeta, una sola vez:

@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 // Lo que se guarda de cada lectura. Cada método es una transacción corta; la lectura en sí ocurre fuera (ver DespachoLecturasCarnet).
@@ -43,9 +44,16 @@ public class ColaLecturasCarnet {
                 ? Optional.empty() : usuarioRepository.findById(idUsuario);
     }
 
+    /** Si las fotos se reemplazaron mientras se leían, el resultado se descarta: ya hay otra lectura pendiente para las nuevas. */
     @Transactional
-    void registrar(Long idUsuario, DatosCarnet datos) {
-        lecturaRepository.findById(idUsuario).ifPresent(l -> {
+    void registrar(Usuario leido, DatosCarnet datos) {
+        boolean mismasFotos = usuarioRepository.findById(leido.getId())
+                .filter(u -> Objects.equals(u.getRutaCarnetAnverso(), leido.getRutaCarnetAnverso())
+                        && Objects.equals(u.getRutaCarnetReverso(), leido.getRutaCarnetReverso())).isPresent();
+        if (!mismasFotos) {
+            return;
+        }
+        lecturaRepository.findById(leido.getId()).ifPresent(l -> {
             l.registrar(datos, LocalDateTime.now());
             lecturaRepository.save(l);
         });

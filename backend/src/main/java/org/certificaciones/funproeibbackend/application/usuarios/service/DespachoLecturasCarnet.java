@@ -43,7 +43,7 @@ public class DespachoLecturasCarnet {
                 cola.fallar(idUsuario);
                 return false;
             }
-            cola.registrar(idUsuario, datos);
+            cola.registrar(usuario, datos);
             return true;
         }).orElse(true);
     }

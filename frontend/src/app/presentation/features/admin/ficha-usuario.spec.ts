@@ -64,6 +64,35 @@ describe('FichaUsuarioComponent: lectura automática del carnet', () => {
     expect(servicio.verificarIdentidad).toHaveBeenCalledWith(5, { segundos: 42, conOcr: true });
   });
 
+  it('avisa si el carnet está vencido o si las caras tienen números distintos', () => {
+    component.ngOnInit();
+    expect(component.avisos(LISTA)).toEqual([]);
+    const avisos = component.avisos({ ...LISTA, vencido: true, ciReverso: '7654321' });
+    expect(avisos[0]).toContain('vencido');
+    expect(avisos[1]).toContain('1234567 y el reverso, 7654321');
+  });
+
+  it('pide una corrección con el motivo sugerido y conserva la cuenta', () => {
+    servicio.obtenerLecturaCarnet.mockReturnValue(of({ ...LISTA, vencido: true }));
+    servicio.pedirCorreccionCarnet = vi.fn((id: number, motivo: string) => of({ id, nombreCompleto: 'Ana Quispe', motivoCorreccion: motivo }));
+    component.ngOnInit();
+    component.abrirCorreccion();
+    expect(component.motivo).toContain('Tu carnet está vencido');
+    component.motivo = '  Foto borrosa ';
+    vi.advanceTimersByTime(30000);
+    component.pedirCorreccion();
+    expect(servicio.pedirCorreccionCarnet).toHaveBeenCalledWith(5, 'Foto borrosa', { segundos: 30, conOcr: true });
+    expect([component.usuario()?.motivoCorreccion, component.pidiendo()]).toEqual(['Foto borrosa', false]);
+  });
+
+  it('no pide una corrección sin motivo', () => {
+    servicio.pedirCorreccionCarnet = vi.fn();
+    component.ngOnInit();
+    component.abrirCorreccion();
+    component.pedirCorreccion();
+    expect(servicio.pedirCorreccionCarnet).not.toHaveBeenCalled();
+  });
+
   it('si la lectura falla, la identidad se puede verificar igual', () => {
     servicio.obtenerLecturaCarnet.mockReturnValue(throwError(() => new Error('falló')));
     component.ngOnInit();

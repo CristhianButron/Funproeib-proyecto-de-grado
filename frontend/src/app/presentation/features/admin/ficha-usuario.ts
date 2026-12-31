@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit, Signal, signal } from '@angular/core';
-import { Location } from '@angular/common';
+import { DatePipe, Location } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UsuarioService } from '../../../application/services/usuario.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
@@ -17,7 +18,7 @@ const ESPERA_LECTURA_MS = 4000;
 // Verificación de identidad de una cuenta: página propia (/admin/usuarios/:id), no un modal flotante.
 @Component({
   selector: 'app-ficha-usuario',
-  imports: [RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink],
   template: `
   <div class="max-w-3xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
@@ -86,6 +87,11 @@ const ESPERA_LECTURA_MS = 4000;
                 <div aria-live="polite">
                   @switch (l.estado) {
                     @case ('LISTA') {
+                      @for (aviso of avisos(l); track aviso) {
+                        <p class="mb-2 p-3 rounded-lg bg-amber-100 text-amber-800 text-sm flex items-start gap-2">
+                          <span class="material-symbols-outlined text-[18px]">warning</span> <span>{{ aviso }}</span>
+                        </p>
+                      }
                       <ul class="divide-y divide-outline-variant">
                         @for (fila of filas(l); track fila.nombre) {
                           <li class="py-2 flex items-start justify-between gap-3">
@@ -99,6 +105,10 @@ const ESPERA_LECTURA_MS = 4000;
                             </span>
                           </li>
                         }
+                        <li class="py-2 text-sm">
+                          <p class="font-semibold">Vencimiento</p>
+                          <p class="text-on-surface-variant">Carnet: {{ l.vencimiento ? (l.vencimiento | date:'dd/MM/yyyy') : 'no se pudo leer' }}</p>
+                        </li>
                       </ul>
                     }
                     @case ('PENDIENTE') { <p class="text-sm text-on-surface-variant">Leyendo el carnet… Puedes revisar las fotos mientras tanto.</p> }
@@ -110,15 +120,39 @@ const ESPERA_LECTURA_MS = 4000;
               </section>
             }
           }
+          @if (usuario()!.motivoCorreccion; as motivoPedido) {
+            <div class="p-4 rounded-lg bg-primary-fixed text-primary text-sm">
+              <p class="font-bold flex items-center gap-1"><span class="material-symbols-outlined text-[18px]">schedule_send</span> Se espera que la persona corrija las fotos</p>
+              <p class="mt-1 whitespace-pre-line break-words">{{ motivoPedido }}</p>
+              <p class="mt-1 text-xs">Su enlace vence el {{ usuario()!.correccionVence | date:'dd/MM/yyyy HH:mm' }}. Si se le pasa, vuelve a pedir la corrección.</p>
+            </div>
+          }
+          @if (pidiendo()) {
+            <div class="rounded-lg border border-outline-variant p-4">
+              <label for="motivo-correccion" class="text-sm font-semibold">¿Qué debe corregir la persona?</label>
+              <textarea id="motivo-correccion" [(ngModel)]="motivo" maxlength="500" rows="3"
+                class="w-full mt-1 px-3 py-2 rounded-lg border border-outline-variant text-sm outline-none focus:border-primary"></textarea>
+              <p class="text-xs text-on-surface-variant">Se le enviará por correo con un enlace para subir las fotos de nuevo. Su cuenta y sus datos se conservan. Si el error está en el nombre o el CI, corrígelo tú desde Usuarios.</p>
+              <div class="flex justify-end gap-2 mt-2">
+                <button type="button" (click)="pidiendo.set(false)" class="px-3 py-1.5 rounded-lg text-sm font-semibold text-on-surface-variant hover:bg-surface-high">Cancelar</button>
+                <button type="button" (click)="pedirCorreccion()" [disabled]="enviando() || !motivo.trim()"
+                  class="px-3 py-1.5 rounded-lg text-sm font-bold bg-primary text-white disabled:opacity-50">{{ enviando() ? 'Enviando...' : 'Enviar pedido' }}</button>
+              </div>
+            </div>
+          }
           @if (!usuario()!.identidadVerificada) {
             <div class="flex flex-wrap gap-2 pt-4 border-t border-outline-variant">
               <button (click)="verificarIdentidad()" class="px-4 py-2 rounded-lg text-sm font-bold bg-primary text-white hover:bg-primary-dark transition-colors flex items-center gap-1">
                 <span class="material-symbols-outlined text-[18px]">check_circle</span> Verificar identidad
               </button>
+              <button (click)="abrirCorreccion()" class="px-4 py-2 rounded-lg text-sm font-bold border border-primary text-primary hover:bg-primary-fixed transition-colors flex items-center gap-1">
+                <span class="material-symbols-outlined text-[18px]">edit_document</span> {{ usuario()!.motivoCorreccion ? 'Volver a pedir corrección' : 'Pedir corrección' }}
+              </button>
               <button (click)="rechazarIdentidad()" class="px-4 py-2 rounded-lg text-sm font-bold bg-error text-white hover:opacity-90 transition-colors flex items-center gap-1">
                 <span class="material-symbols-outlined text-[18px]">block</span> Rechazar y eliminar cuenta
               </button>
             </div>
+            <p class="text-xs text-on-surface-variant">Si la foto no se ve bien o el carnet está vencido, pide una corrección. Rechaza solo si sospechas de una falsificación.</p>
           }
         </div>
       </div>
@@ -132,6 +166,9 @@ export class FichaUsuarioComponent implements OnInit, OnDestroy {
   imgAnverso = signal<string | null>(null);
   imgReverso = signal<string | null>(null);
   lectura = signal<LecturaCarnet | null>(null);
+  pidiendo = signal(false);
+  enviando = signal(false);
+  motivo = '';
   private inicioRevision = 0;
   private espera?: ReturnType<typeof setTimeout>;
   private destruido = false;
@@ -165,6 +202,38 @@ export class FichaUsuarioComponent implements OnInit, OnDestroy {
   filas(l: LecturaCarnet) {
     return [{ nombre: 'Número de CI', campo: l.ci! }, { nombre: 'Nombres', campo: l.nombres! }, { nombre: 'Apellidos', campo: l.apellidos! }]
       .map(f => ({ ...f, resultado: RESULTADOS[f.campo.resultado] }));
+  }
+
+  avisos(l: LecturaCarnet): string[] {
+    return [
+      ...(l.vencido ? ['El carnet está vencido, según la fecha leída. Confírmalo en la foto.'] : []),
+      ...(l.ciReverso ? [`El anverso y el reverso podrían ser de carnets distintos: el anverso dice ${l.ci?.leido} y el reverso, ${l.ciReverso}. Confírmalo en las fotos.`] : []),
+    ];
+  }
+
+  // Propone el motivo según los avisos; quien revisa lo puede cambiar.
+  abrirCorreccion(): void {
+    const l = this.lectura();
+    this.motivo = [
+      ...(l?.vencido ? ['Tu carnet está vencido: sube las fotos del vigente.'] : []),
+      ...(l?.ciReverso ? ['El anverso y el reverso no parecen ser del mismo carnet: sube los dos lados del mismo documento.'] : []),
+    ].join('\n');
+    this.pidiendo.set(true);
+  }
+
+  pedirCorreccion(): void {
+    const u = this.usuario();
+    if (!u || !this.motivo.trim() || this.enviando()) return;
+    this.enviando.set(true);
+    this.usuarioService.pedirCorreccionCarnet(u.id, this.motivo.trim(), this.medicion()).subscribe({
+      next: (actualizado) => {
+        this.enviando.set(false);
+        this.pidiendo.set(false);
+        this.usuario.set(actualizado);
+        this.notificar(`Se pidió la corrección a ${actualizado.nombreCompleto}.`, false);
+      },
+      error: (err) => { this.enviando.set(false); this.notificar(err.mensaje || 'No se pudo pedir la corrección', true); },
+    });
   }
 
   leerCarnet(): void {
@@ -213,7 +282,7 @@ export class FichaUsuarioComponent implements OnInit, OnDestroy {
     const u = this.usuario();
     if (!u) return;
     this.usuarioService.verificarIdentidad(u.id, this.medicion()).subscribe({
-      next: (actualizado) => { this.usuario.set(actualizado); this.notificar(`Identidad de ${actualizado.nombreCompleto} verificada.`, false); },
+      next: (actualizado) => { this.usuario.set(actualizado); this.pidiendo.set(false); this.notificar(`Identidad de ${actualizado.nombreCompleto} verificada.`, false); },
       error: (err) => this.notificar(err.mensaje || 'No se pudo verificar la identidad', true),
     });
   }

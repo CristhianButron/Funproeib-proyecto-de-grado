@@ -7,7 +7,9 @@ import org.certificaciones.funproeibbackend.domain.model.enums.ResultadoCampo;
 
 import java.text.Normalizer;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Matcher;
@@ -63,6 +65,13 @@ public class LecturaCarnet {
     @Column(name = "nombre_completo_leido", length = LARGO_MAXIMO)
     private String nombreCompletoLeido;
 
+    // El número impreso en la otra cara: si es distinto, las fotos pueden ser de dos carnets.
+    @Column(name = "ci_reverso_leido", length = LARGO_MAXIMO)
+    private String ciReversoLeido;
+
+    @Column(name = "vencimiento_leido")
+    private LocalDate vencimientoLeido;
+
     public static LecturaCarnet pendiente(Long idUsuario, LocalDateTime ahora) {
         return builder().idUsuario(idUsuario).estado(EstadoLectura.PENDIENTE).proximoIntento(ahora).build();
     }
@@ -76,6 +85,18 @@ public class LecturaCarnet {
         nombresLeidos = confiable(datos.nombres());
         apellidosLeidos = confiable(datos.apellidos());
         nombreCompletoLeido = confiable(datos.nombreCompleto());
+        ciReversoLeido = confiable(datos.ciReverso());
+        vencimientoLeido = fecha(confiable(datos.vencimiento()));
+    }
+
+    /** Se calcula al consultar: un carnet vigente al registrarse puede vencer antes de la revisión. */
+    public boolean estaVencido(LocalDate hoy) {
+        return vencimientoLeido != null && vencimientoLeido.isBefore(hoy);
+    }
+
+    /** Falso también cuando falta leer un número: sin los dos no hay nada que comparar. */
+    public boolean carasDistintas() {
+        return ciLeido != null && ciReversoLeido != null && !ciLeido.equals(ciReversoLeido);
     }
 
     public void registrarFallo(LocalDateTime ahora) {
@@ -171,6 +192,14 @@ public class LecturaCarnet {
 
     private static String sinEspacios(String texto) {
         return normalizar(texto).replace(" ", "");
+    }
+
+    private static LocalDate fecha(String texto) {
+        try {
+            return texto == null ? null : LocalDate.parse(texto);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private static String confiable(DatosCarnet.Campo campo) {

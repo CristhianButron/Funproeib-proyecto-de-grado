@@ -38,6 +38,8 @@ final class UsuarioMapper {
                 .emailVerificado(usuario.getEmailVerificado())
                 .identidadVerificada(usuario.getIdentidadVerificada())
                 .debeCambiarPassword(usuario.getDebeCambiarPassword())
+                .motivoCorreccion(usuario.getMotivoCorreccion())
+                .correccionVence(usuario.getTokenCorreccionExpira())
                 .permisos(permisosEfectivos(usuario))
                 .programasAsignados(usuario.getRol() == RolUsuario.EVALUADOR ? Set.copyOf(usuario.getProgramasAsignados()) : Set.of())
                 .genero(usuario.getGenero())

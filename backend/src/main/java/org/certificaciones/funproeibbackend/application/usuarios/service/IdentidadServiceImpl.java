@@ -8,7 +8,6 @@ import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchi
 import org.certificaciones.funproeibbackend.application.port.EmailService;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
-import org.certificaciones.funproeibbackend.domain.model.TiempoRevision;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
 import org.certificaciones.funproeibbackend.domain.model.enums.DecisionIdentidad;
 import org.certificaciones.funproeibbackend.domain.repository.TiempoRevisionRepository;
@@ -18,7 +17,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 // Revisión humana del carnet que un postulante cargó al registrarse.
@@ -64,7 +62,8 @@ public class IdentidadServiceImpl implements IdentidadService {
             throw new BusinessException("No se puede verificar la identidad: faltan las fotos del carnet");
         }
         usuario.setIdentidadVerificada(true);
-        registrarTiempo(medicion, DecisionIdentidad.VERIFICADA);
+        usuario.cerrarCorreccion();
+        medicion.aTiempo(DecisionIdentidad.VERIFICADA).ifPresent(tiempoRepository::save);
         return UsuarioMapper.mapToResponse(usuarioRepository.save(usuario));
     }
 
@@ -77,16 +76,9 @@ public class IdentidadServiceImpl implements IdentidadService {
         String nombre = usuario.getNombre();
 
         bajaDeCuenta.eliminarConSusDatos(usuario);
-        registrarTiempo(medicion, DecisionIdentidad.RECHAZADA);
+        medicion.aTiempo(DecisionIdentidad.RECHAZADA).ifPresent(tiempoRepository::save);
 
         emailService.enviarRechazoIdentidad(correo, nombre);
-    }
-
-    private void registrarTiempo(MedicionRevision medicion, DecisionIdentidad decision) {
-        if (medicion.esValida()) {
-            tiempoRepository.save(TiempoRevision.builder().fecha(LocalDateTime.now()).segundos(medicion.segundos())
-                    .conOcr(medicion.conOcr()).decision(decision).build());
-        }
     }
 
     private Usuario buscarUsuario(Long id) {

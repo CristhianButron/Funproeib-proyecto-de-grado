@@ -46,8 +46,8 @@ public class SecurityConfig {
                         // Público: registro, login y recuperación de contraseña sin sesión.
                         .requestMatchers(HttpMethod.POST, "/api/usuarios/registro", "/api/usuarios/login",
                                 "/api/usuarios/reenviar-verificacion", "/api/usuarios/olvide-password",
-                                "/api/usuarios/restablecer-password").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/usuarios/verificar-correo").permitAll()
+                                "/api/usuarios/restablecer-password", "/api/usuarios/corregir-carnet").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios/verificar-correo", "/api/usuarios/corregir-carnet").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/ubicaciones/**").permitAll()
 
                         // Público: landing, convocatoria completa y sus requisitos de documentos.

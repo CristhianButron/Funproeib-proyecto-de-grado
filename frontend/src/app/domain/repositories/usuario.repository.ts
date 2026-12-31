@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LecturaCarnet, LoginRequest, MedicionRevision, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
+import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, CorreccionPendiente, LecturaCarnet, LoginRequest, MedicionRevision, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
 
 export abstract class UsuarioRepository {
   abstract registrar(request: UsuarioRegistroRequest, carnetAnverso: File, carnetReverso: File): Observable<UsuarioResponse>;
@@ -28,6 +28,10 @@ export abstract class UsuarioRepository {
   abstract verificarIdentidad(id: number, medicion: MedicionRevision): Observable<UsuarioResponse>;
   // Elimina la cuenta completa del postulante: no queda en ningún estado "rechazada".
   abstract rechazarIdentidad(id: number, medicion: MedicionRevision): Observable<void>;
+  // Pide fotos nuevas del carnet por correo; la cuenta y sus datos se conservan.
+  abstract pedirCorreccionCarnet(id: number, motivo: string, medicion: MedicionRevision): Observable<UsuarioResponse>;
+  abstract obtenerCorreccionCarnet(token: string): Observable<CorreccionPendiente>;
+  abstract corregirCarnet(token: string, carnetAnverso: File, carnetReverso: File): Observable<void>;
   abstract obtenerCarnet(id: number, lado: 'anverso' | 'reverso'): Observable<Blob>;
   abstract obtenerLecturaCarnet(id: number): Observable<LecturaCarnet>;
   abstract volverALeerCarnet(id: number): Observable<LecturaCarnet>;

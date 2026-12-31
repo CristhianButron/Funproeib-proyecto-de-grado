@@ -19,7 +19,7 @@ def valores(anverso, reverso=()):
 def test_carnet_nuevo():
     v = valores(lineas("ESTADO PLURINACIONAL DE BOLIVIA", "CÉDULA DE IDENTIDAD", "N° 6433012", "NOMBRES", "JOSÉ LUIS", "APELLIDOS",
                        "ÑAUPA QUISPE", "FECHA DE NACIMIENTO", "14/03/1991"))
-    assert v == {"ci": "6433012", "complemento": None, "nombres": "JOSÉ LUIS", "apellidos": "ÑAUPA QUISPE", "nombreCompleto": None}
+    assert v == {"ci": "6433012", "ciReverso": None, "vencimiento": None, "complemento": None, "nombres": "JOSÉ LUIS", "apellidos": "ÑAUPA QUISPE", "nombreCompleto": None}
 
 
 def test_etiqueta_y_valor_en_la_misma_linea_o_apellidos_en_dos():
@@ -37,12 +37,12 @@ def test_valor_a_la_derecha():
 def test_carnet_antiguo():
     v = valores(lineas("CEDULA DE IDENTIDAD", "No. 1810111", "Emitida el 02 de Mayo de 2015"),
                 lineas("CERTIFICA: Que la firma, fotografía e impresión pertenecen", "A: MARÍA ELENA YUJRA QUISPE", "Nacido el 14 de Marzo de 1991"))
-    assert v == {"ci": "1810111", "complemento": None, "nombres": None, "apellidos": None, "nombreCompleto": "MARÍA ELENA YUJRA QUISPE"}
+    assert v == {"ci": "1810111", "ciReverso": None, "vencimiento": None, "complemento": None, "nombres": None, "apellidos": None, "nombreCompleto": "MARÍA ELENA YUJRA QUISPE"}
 
 
 def test_zona_mecanica_completa_lo_que_falta_en_el_anverso():
     v = valores(lineas("ESTADO PLURINACIONAL DE BOLIVIA"),
-                lineas("IDBOL6433012<<<<<<<<<<<<<<<<<<", "9103142M3305021BOL<<<<<<<<<<<<", "NAUPA<QUISPE<<JOSE<LUIS<<<<<<<"))
+                lineas("IDBOL6433012<<<<<<<<<<<<<<<<<<", "9103144M3305027BOL<<<<<<<<<<<<", "NAUPA<QUISPE<<JOSE<LUIS<<<<<<<"))
     assert (v["ci"], v["nombres"], v["apellidos"]) == ("6433012", "JOSE LUIS", "NAUPA QUISPE")
 
 
@@ -74,3 +74,40 @@ def test_no_toma_por_complemento_lo_que_no_lo_es():
     # Otro número, una fecha o un texto sin guion no son el complemento de este CI.
     for texto in ("No. 4822012", "No. 4822012 LP", "No. 4822012-18"):
         assert valores(lineas(texto, "SERIE 99999-2C"))["complemento"] is None
+
+
+@pytest.mark.parametrize("texto, fecha", [
+    ("Expira el 02 de Mayo de 2021", "2021-05-02"),
+    ("FECHA DE EXPIRACIÓN: 02/05/2033", "2033-05-02"),
+    ("Emitida el 02 de Mayo de 2015 Expira el 03 de Junio de 2021", "2021-06-03"),
+    ("VÁLIDA HASTA 5-12-2030", "2030-12-05"),
+    ("Expira el 31 de Febrero de 2021", None),
+    ("Emitida el 02 de Mayo de 2015", None),
+    ("Expira INDEFINIDO", None),
+])
+def test_vencimiento_en_la_misma_linea(texto, fecha):
+    assert valores(lineas(texto))["vencimiento"] == fecha
+
+
+def test_vencimiento_al_lado_de_la_emision():
+    anverso = [Linea("FECHA DE EMISIÓN", .9, 430, 620, 660, 645), Linea("FECHA DE EXPIRACIÓN", .9, 830, 620, 1090, 645),
+               Linea("02/05/2023", .9, 430, 652, 640, 690), Linea("02/05/2033", .9, 830, 652, 1040, 690)]
+    assert valores(anverso)["vencimiento"] == "2033-05-02"
+    # Si no se leyó su fecha, no se toma la de emisión.
+    assert valores(anverso[:3])["vencimiento"] is None
+
+
+def test_vencimiento_de_la_zona_mecanica_solo_con_sus_digitos_de_control():
+    assert valores([], lineas("9103144M3305027BOL<<<<<<<<<<<<"))["vencimiento"] == "2033-05-02"
+    assert valores([], lineas("9103144M3805027BOL<<<<<<<<<<<<"))["vencimiento"] is None
+
+
+def test_numero_en_las_dos_caras():
+    v = valores(lineas("N° 6433012"), lineas("IDBOL7788991<<<<<<<<<<<<<<<<<<"))
+    assert (v["ci"], v["ciReverso"]) == ("6433012", "7788991")
+    assert valores(lineas("N° 6433012"), lineas("Domicilio AV. SIEMPREVIVA No. 12345", "7788991"))["ciReverso"] is None
+    # Como lo devuelve el lector de verdad: la I como barra y la O como cero.
+    v = valores(lineas("N° 6433012"), lineas("|DB0L6433012<<<<<<<<<<<<<<<<<<", "9103144M3305027B0L<<<<<<<<<<<<", "MAMAN|<YUJRA<<EDWIN<<<<<<<<<<<"))
+    assert (v["ciReverso"], v["vencimiento"], v["apellidos"]) == ("6433012", "2033-05-02", "MAMANI YUJRA")
+    # Sin número en el anverso no hay con qué comparar.
+    assert valores([], lineas("IDBOL7788991<<<<<<<<<<<<<<<<<<"))["ciReverso"] is None

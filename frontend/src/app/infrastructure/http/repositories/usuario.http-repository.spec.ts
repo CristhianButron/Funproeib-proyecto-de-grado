@@ -107,6 +107,23 @@ describe('UsuarioService (llamadas HTTP)', () => {
     req.flush(null);
   });
 
+  it('pedirCorreccionCarnet envía el motivo y la medición en el cuerpo', () => {
+    service.pedirCorreccionCarnet(7, 'Foto borrosa', { segundos: 40, conOcr: true }).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/correccion`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ motivo: 'Foto borrosa', segundos: 40, conOcr: true });
+    req.flush({});
+  });
+
+  it('corregirCarnet sube las dos fotos con el token del enlace', () => {
+    service.corregirCarnet('abc', new File(['1'], 'a.jpg'), new File(['2'], 'r.jpg')).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/corregir-carnet`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.get('token')).toBe('abc');
+    expect([req.request.body.get('carnetAnverso').name, req.request.body.get('carnetReverso').name]).toEqual(['a.jpg', 'r.jpg']);
+    req.flush(null);
+  });
+
   it('obtenerCarnet hace GET a /usuarios/{id}/carnet/{lado} pidiendo un blob', () => {
     service.obtenerCarnet(7, 'anverso').subscribe();
     const req = httpMock.expectOne(`${base}/usuarios/7/carnet/anverso`);
