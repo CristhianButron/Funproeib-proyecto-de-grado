@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { CorreosComponent } from './correos';
 import { CorreoService } from '../../../application/services/correo.service';
@@ -22,6 +23,7 @@ describe('CorreosComponent', () => {
     TestBed.configureTestingModule({
       imports: [CorreosComponent],
       providers: [
+        provideRouter([]),
         { provide: CorreoService, useValue: { listar, reintentar, resumen } },
         { provide: ConfirmDialogService, useValue: { confirmar: () => Promise.resolve(confirma) } },
       ],
