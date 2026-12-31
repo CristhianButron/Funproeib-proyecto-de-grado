@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AvanceModuloRequest, ParticipacionResponse, SeguimientoResponse } from '../../domain/models/seguimiento.model';
+import { AvanceModuloRequest, MiPrograma, ParticipacionResponse, SeguimientoResponse } from '../../domain/models/seguimiento.model';
 import { SeguimientoRepository } from '../../domain/repositories/seguimiento.repository';
 
 @Injectable({ providedIn: 'root' })
@@ -17,6 +17,10 @@ export class SeguimientoService {
 
   listarPorPrograma(idPrograma: number): Observable<ParticipacionResponse[]> {
     return this.repositorio.listarPorPrograma(idPrograma);
+  }
+
+  misProgramas(): Observable<MiPrograma[]> {
+    return this.repositorio.misProgramas();
   }
 
   listarPorUsuario(idUsuario: number): Observable<ParticipacionResponse[]> {

@@ -2,26 +2,26 @@ import { of, throwError } from 'rxjs';
 import { ConfiguracionComponent } from './configuracion';
 
 describe('ConfiguracionComponent', () => {
-  function crear(criterios: unknown[], usuarios: unknown[], programas: unknown[], correos: unknown = of({ ENVIADO: 0, SIMULADO: 2, PENDIENTE: 0, FALLIDO: 0 })) {
-    const de = (x: unknown) => ({ listarTodos: () => of(x), resumen: () => x }) as any;
-    const c = new ConfiguracionComponent(de(criterios), de(usuarios), de(programas), de(correos));
+  function crear(cambios: Record<string, unknown> = {}) {
+    const datos = { criterios: of([{ activo: true }, { activo: false }]), usuarios: of([{}, {}]), porVerificar: of([]), correos: of({ ENVIADO: 1, SIMULADO: 0, FALLIDO: 0 }), bloqueados: of([]), ...cambios };
+    const c = new ConfiguracionComponent({ listarTodos: () => datos.criterios } as any,
+      { listarTodos: () => datos.usuarios, listarPendientesIdentidad: () => datos.porVerificar } as any,
+      { resumen: () => datos.correos } as any, { listarActivos: () => datos.bloqueados } as any);
     c.ngOnInit();
     return c;
   }
 
-  it('destaca un único próximo paso: el primero que falta', () => {
-    const c = crear([{ activo: true }], [{ rol: 'POSTULANTE', activo: true }], []);
-    expect(c.pasos().map(p => [p.listo, p.siguiente])).toEqual([[true, false], [false, true], [false, false]]);
+  it('resume cada apartado sin pedir atención si todo está bien', () => {
+    expect(crear().apartados().map(a => [a.situacion, a.atencion])).toEqual([['1 activo', false], ['2 cuentas', false], ['1 enviado', false], ['Nadie', false]]);
   });
 
-  it('con todo listo no destaca nada', () => {
-    const c = crear([{ activo: true }], [{ rol: 'EVALUADOR', activo: true }], [{ estado: 'ABIERTO' }]);
-    expect(c.pasos().every(p => p.listo && !p.siguiente)).toBe(true);
-    expect(c.pasos()[2].situacion).toBe('1 programa, 1 recibe postulaciones.');
-    expect(c.textoCorreos()).toContain('desactivado');
+  it('señala lo que necesita atención', () => {
+    const c = crear({ criterios: of([]), porVerificar: of([{}, {}, {}]), correos: of({ ENVIADO: 9, SIMULADO: 0, FALLIDO: 2 }) });
+    expect(c.apartados().map(a => [a.situacion, a.atencion])).toEqual([['Falta definirlos', true], ['3 por verificar', true], ['2 fallidos', true], ['Nadie', false]]);
   });
 
-  it('avisa si no pudo comprobar algo', () => {
-    expect(crear([], [], [], throwError(() => new Error('sin conexión'))).error()).toBe(true);
+  it('avisa si el envío está desactivado o si algo no se pudo cargar', () => {
+    expect(crear({ correos: of({ ENVIADO: 0, SIMULADO: 4, FALLIDO: 0 }) }).apartados()[2].situacion).toContain('desactivado');
+    expect(crear({ usuarios: throwError(() => new Error('falló')) }).error()).toBe(true);
   });
 });

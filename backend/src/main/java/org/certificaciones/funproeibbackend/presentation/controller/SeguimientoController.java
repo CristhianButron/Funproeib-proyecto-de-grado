@@ -3,6 +3,7 @@ package org.certificaciones.funproeibbackend.presentation.controller;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.AvanceModuloRequest;
+import org.certificaciones.funproeibbackend.application.postulaciones.dto.MiProgramaResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.ParticipacionResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.SeguimientoResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.usecase.SeguimientoService;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-// Seguimiento administrativo por módulo: información interna, no se expone al postulante.
+// Seguimiento administrativo por módulo: información interna. El postulante solo tiene /mis-programas, sin notas ni evidencias.
 @RestController
 @RequestMapping("/api/seguimiento")
 @RequiredArgsConstructor
@@ -31,6 +32,12 @@ public class SeguimientoController {
     public ResponseEntity<SeguimientoResponse> registrar(@PathVariable Long idPostulacion, @PathVariable Long idModulo,
                                                          @Valid @RequestBody AvanceModuloRequest request) {
         return ResponseEntity.ok(seguimientoService.registrar(idPostulacion, idModulo, request));
+    }
+
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/mis-programas")
+    public ResponseEntity<List<MiProgramaResponse>> misProgramas() {
+        return ResponseEntity.ok(seguimientoService.listarMios());
     }
 
     @GetMapping("/programa/{idPrograma}")

@@ -1,5 +1,6 @@
 import { Component, OnInit, Signal, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ListaNegraService } from '../../../application/services/listanegra.service';
 import { ListaNegraCandidatoResponse, ListaNegraResponse, MotivoListaNegra } from '../../../domain/models/lista-negra.model';
 import { UsuarioService } from '../../../application/services/usuario.service';
@@ -11,10 +12,11 @@ import { FechaPipe } from '../../shared/pipes/texto.pipes';
 
 @Component({
   selector: 'app-lista-negra',
-  imports: [FechaPipe, FormsModule, SelectBuscableComponent],
+  imports: [RouterLink, FechaPipe, FormsModule, SelectBuscableComponent],
   template: `
   <div>
     <div class="mb-6">
+      <a routerLink="/admin/configuracion" class="text-primary font-semibold hover:underline">Configuración</a>
       <h1 class="text-3xl font-extrabold text-tinta">Lista negra</h1>
       <p class="text-on-surface-variant">Postulantes bloqueados. No podrán postularse mientras estén activos.</p>
     </div>

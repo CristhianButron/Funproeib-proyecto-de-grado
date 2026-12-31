@@ -82,4 +82,13 @@ describe('AdminLayoutComponent', () => {
     expect(authFake.logout).toHaveBeenCalled();
     expect(routerFake.navigate).toHaveBeenCalledWith(['/']);
   });
+
+  it('Configuración sigue marcada en las pantallas que se abren desde ella, y solo un ítem a la vez', () => {
+    const marcados = (url: string) => { routerFake.url = url; return component.items.filter(i => component.activo(i)).map(i => i.label); };
+    expect(marcados('/admin')).toEqual(['Inicio']);
+    expect(marcados('/admin/usuarios/5')).toEqual(['Configuración']);
+    expect(marcados('/admin/documentos?estado=PENDIENTE')).toEqual(['Documentos']);
+    expect(marcados('/admin/postulaciones/3')).toEqual(['Postulantes']);
+    expect(marcados('/admin/perfil')).toEqual([]);
+  });
 });

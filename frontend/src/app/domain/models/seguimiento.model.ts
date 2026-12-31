@@ -32,6 +32,20 @@ export interface SeguimientoResponse {
   modulos: AvanceModuloResponse[];
 }
 
+/** Lo que ve la propia persona de un programa suyo: sin notas ni evidencias. */
+export interface MiPrograma {
+  idPostulacion: number;
+  nombrePrograma: string;
+  tipo: TipoPrograma;
+  edicion: string | null;
+  fechaInicio: string;
+  fechaFin: string;
+  finalizado: boolean;
+  resultado: EstadoAprovechamiento;
+  avance: ResumenAvance;
+  modulos: { nombre: string; estado: EstadoModulo }[];
+}
+
 /** Un programa en el que la persona fue aceptada. */
 export interface ParticipacionResponse {
   idPostulacion: number;

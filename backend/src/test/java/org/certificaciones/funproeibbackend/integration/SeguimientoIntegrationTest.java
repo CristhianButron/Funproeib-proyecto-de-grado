@@ -199,6 +199,22 @@ class SeguimientoIntegrationTest {
     }
 
     @Test
+    @DisplayName("La persona ve sus programas con el resultado y los módulos, pero sin notas, evidencias ni responsables")
+    void misProgramas() throws Exception {
+        registrar(modulos.get(0), Map.of("estado", "APROBADO", "nota", 85.5, "evidencia", "Acta reservada")).andExpect(status().isOk());
+        recargar();
+        mockMvc.perform(get("/api/seguimiento/mis-programas").header("Authorization", beneficiario)).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].nombrePrograma", is("Curso seguimiento")))
+                .andExpect(jsonPath("$[0].finalizado", is(false))).andExpect(jsonPath("$[0].resultado", is("PENDIENTE")))
+                .andExpect(jsonPath("$[0].avance.porcentaje", is(33)))
+                .andExpect(jsonPath("$[0].modulos[*].estado", contains("APROBADO", "SIN_INFORMACION", "SIN_INFORMACION")))
+                .andExpect(content().string(not(anyOf(containsString("85.5"), containsString("Acta reservada"), containsString("Administrador")))));
+        // Cada quien ve solo los suyos, y sin sesión no se ve nada.
+        mockMvc.perform(get("/api/seguimiento/mis-programas").header("Authorization", admin)).andExpect(jsonPath("$[?(@.idPostulacion == " + idPostulacion + ")]", hasSize(0)));
+        mockMvc.perform(get("/api/seguimiento/mis-programas")).andExpect(status().is4xxClientError());
+    }
+
+    @Test
     @DisplayName("Al eliminar la cuenta se va también su avance")
     void eliminarCuenta() throws Exception {
         registrar(modulos.get(0), Map.of("estado", "EN_CURSO")).andExpect(status().isOk());

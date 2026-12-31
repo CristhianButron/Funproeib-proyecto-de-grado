@@ -1,4 +1,5 @@
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { Component, OnInit, signal } from '@angular/core';
 import { CorreoService } from '../../../application/services/correo.service';
 import { CorreoResponse, EstadoCorreo, ResumenCorreos, TipoCorreo } from '../../../domain/models/correo.model';
@@ -23,11 +24,12 @@ const TIPOS: Record<TipoCorreo, string> = {
 /** Correos enviados, por enviar y fallidos. No muestra su contenido. */
 @Component({
   selector: 'app-correos',
-  imports: [DatePipe],
+  imports: [RouterLink, DatePipe],
   template: `
   <div>
     <div class="mb-6 flex items-start justify-between gap-3 flex-wrap">
       <div>
+        <a routerLink="/admin/configuracion" class="text-primary font-semibold hover:underline">Configuración</a>
         <h1 class="text-3xl font-extrabold text-tinta">Correos</h1>
         <p class="text-on-surface-variant">Si un envío falla, el sistema lo reintenta solo durante casi un día.</p>
       </div>

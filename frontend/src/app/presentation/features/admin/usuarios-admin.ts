@@ -40,6 +40,7 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
   <div>
     <div class="mb-6 flex items-center justify-between flex-wrap gap-3">
       <div>
+        <a routerLink="/admin/configuracion" class="text-primary font-semibold hover:underline">Configuración</a>
         <h1 class="text-3xl font-extrabold text-tinta">Gestión de usuarios</h1>
         <p class="text-on-surface-variant">Crea cuentas, edita datos, cambia el rol o activa/desactiva cualquiera.</p>
       </div>

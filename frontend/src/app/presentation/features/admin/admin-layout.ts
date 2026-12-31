@@ -1,11 +1,13 @@
 import { Component, OnDestroy, OnInit, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet, Router } from '@angular/router';
+import { RouterLink, RouterOutlet, Router } from '@angular/router';
 import { AuthService } from '../../../application/services/auth.service';
 import { UsuarioService } from '../../../application/services/usuario.service';
 
+interface ItemMenu { ruta: string; label: string; icono: string; incluye?: string[]; }
+
 @Component({
   selector: 'app-admin-layout',
-  imports: [RouterLink, RouterLinkActive, RouterOutlet],
+  imports: [RouterLink, RouterOutlet],
   template: `
   <div class="min-h-screen flex bg-surface">
     <!-- Fondo oscuro para cerrar el menú al tocar afuera, solo en móvil/tablet -->
@@ -35,32 +37,18 @@ import { UsuarioService } from '../../../application/services/usuario.service';
         </button>
       </div>
 
-      <nav class="barra-lateral flex-1 px-3 space-y-4 overflow-y-auto">
-        @for (seccion of secciones; track seccion.titulo) {
-          <div>
-            @if (!colapsado()) {
-              <p class="px-4 mb-1 text-[11px] font-bold text-on-tertiary-container/70">{{ seccion.titulo }}</p>
+      <nav class="barra-lateral flex-1 px-3 space-y-0.5 overflow-y-auto">
+        @for (item of items; track item.ruta) {
+          <a [routerLink]="item.ruta" [class.bg-tertiary-container]="activo(item)" [class.text-white]="activo(item)" [class.text-on-tertiary-container]="!activo(item)"
+            [attr.aria-current]="activo(item) ? 'page' : null" (click)="sidebarAbierto.set(false)" [title]="colapsado() ? item.label : ''"
+            class="flex items-center gap-3 px-4 py-2.5 rounded-lg hover:bg-tertiary-container hover:text-white transition-colors" [class.justify-center]="colapsado()">
+            <span class="material-symbols-outlined shrink-0">{{ item.icono }}</span>
+            @if (!colapsado()) { <span class="font-medium text-sm flex-1">{{ item.label }}</span> }
+            @if (item.ruta === '/admin/configuracion' && pendientesIdentidad() > 0) {
+              @if (colapsado()) { <span class="absolute ml-7 -mt-5 w-2 h-2 rounded-full bg-error"></span> }
+              @else { <span class="px-2 py-0.5 etiqueta bg-error text-white" title="Cuentas por verificar">{{ pendientesIdentidad() }}</span> }
             }
-            <div class="space-y-0.5">
-              @for (item of seccion.items; track item.ruta) {
-                <a [routerLink]="item.ruta" routerLinkActive="bg-tertiary-container text-white"
-                  [routerLinkActiveOptions]="{ exact: item.exact }" (click)="sidebarAbierto.set(false)"
-                  [title]="colapsado() ? item.label : ''"
-                  class="flex items-center gap-3 px-4 py-2 rounded-lg text-on-tertiary-container hover:bg-tertiary-container hover:text-white transition-colors"
-                  [class.justify-center]="colapsado()">
-                  <span class="material-symbols-outlined shrink-0">{{ item.icono }}</span>
-                  @if (!colapsado()) {
-                    <span class="font-medium text-sm flex-1">{{ item.label }}</span>
-                    @if (item.ruta === '/admin/usuarios' && pendientesIdentidad() > 0) {
-                      <span class="px-2 py-0.5 etiqueta bg-error text-white">{{ pendientesIdentidad() }}</span>
-                    }
-                  } @else if (item.ruta === '/admin/usuarios' && pendientesIdentidad() > 0) {
-                    <span class="absolute ml-7 -mt-5 w-2 h-2 rounded-full bg-error"></span>
-                  }
-                </a>
-              }
-            </div>
-          </div>
+          </a>
         }
       </nav>
 
@@ -85,7 +73,7 @@ import { UsuarioService } from '../../../application/services/usuario.service';
           class="lg:hidden text-on-surface-variant hover:text-primary">
           <span class="material-symbols-outlined">menu</span>
         </button>
-        <div class="flex items-center gap-4 min-w-0">
+        <a routerLink="/admin/perfil" title="Mi perfil" class="flex items-center gap-4 min-w-0 rounded-lg px-2 py-1 hover:bg-surface-low transition-colors">
           <div class="text-right hidden sm:block min-w-0">
             <p class="font-bold text-sm text-on-surface truncate">{{ auth.usuario()?.nombreCompleto }}</p>
             <p class="text-xs text-on-surface-variant">Administrador</p>
@@ -93,7 +81,7 @@ import { UsuarioService } from '../../../application/services/usuario.service';
           <div class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold shrink-0">
             {{ inicial() }}
           </div>
-        </div>
+        </a>
       </header>
       <main class="flex-1 p-4 lg:p-6 min-w-0"><router-outlet /></main>
     </div>
@@ -101,39 +89,15 @@ import { UsuarioService } from '../../../application/services/usuario.service';
   `,
 })
 export class AdminLayoutComponent implements OnInit, OnDestroy {
-  secciones = [
-    {
-      titulo: 'Panel',
-      items: [
-        { ruta: '/admin', label: 'Inicio', icono: 'home', exact: true },
-      ],
-    },
-    {
-      titulo: 'Convocatorias',
-      items: [
-        { ruta: '/admin/programas', label: 'Programas', icono: 'school', exact: false },
-        { ruta: '/admin/postulantes', label: 'Postulantes', icono: 'group', exact: false },
-        { ruta: '/admin/documentos', label: 'Documentos', icono: 'folder_open', exact: false },
-        { ruta: '/admin/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium', exact: false },
-        { ruta: '/admin/evaluaciones', label: 'Evaluaciones', icono: 'assessment', exact: false },
-      ],
-    },
-    {
-      titulo: 'Administración',
-      items: [
-        { ruta: '/admin/configuracion', label: 'Configuración', icono: 'tune', exact: false },
-        { ruta: '/admin/reportes', label: 'Reportes', icono: 'summarize', exact: false },
-        { ruta: '/admin/correos', label: 'Correos', icono: 'mail', exact: false },
-        { ruta: '/admin/lista-negra', label: 'Lista negra', icono: 'block', exact: false },
-        { ruta: '/admin/usuarios', label: 'Usuarios', icono: 'manage_accounts', exact: false },
-      ],
-    },
-    {
-      titulo: 'Cuenta',
-      items: [
-        { ruta: '/admin/perfil', label: 'Mi perfil', icono: 'person', exact: false },
-      ],
-    },
+  readonly items: ItemMenu[] = [
+    { ruta: '/admin', label: 'Inicio', icono: 'home' },
+    { ruta: '/admin/programas', label: 'Programas', icono: 'school' },
+    { ruta: '/admin/postulantes', label: 'Postulantes', icono: 'group', incluye: ['/admin/postulaciones', '/admin/expediente'] },
+    { ruta: '/admin/evaluaciones', label: 'Evaluaciones', icono: 'assessment' },
+    { ruta: '/admin/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium' },
+    { ruta: '/admin/documentos', label: 'Documentos', icono: 'folder_open' },
+    { ruta: '/admin/reportes', label: 'Reportes', icono: 'summarize' },
+    { ruta: '/admin/configuracion', label: 'Configuración', icono: 'tune', incluye: ['/admin/usuarios', '/admin/correos', '/admin/lista-negra'] },
   ];
 
   pendientesIdentidad = signal(0);
@@ -158,6 +122,13 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       next: (d) => this.pendientesIdentidad.set(d.length),
       error: () => {},
     });
+  }
+
+  /** Un ítem sigue marcado en las pantallas que se abren desde él, aunque su dirección sea otra. */
+  activo(item: ItemMenu): boolean {
+    const url = this.router.url.split('?')[0];
+    if (item.ruta === '/admin') return url === '/admin';
+    return [item.ruta, ...(item.incluye ?? [])].some(ruta => url === ruta || url.startsWith(ruta + '/'));
   }
 
   inicial(): string {
