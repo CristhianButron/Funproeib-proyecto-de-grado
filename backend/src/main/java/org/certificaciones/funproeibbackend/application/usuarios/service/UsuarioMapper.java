@@ -37,6 +37,7 @@ final class UsuarioMapper {
                 .activo(usuario.getActivo())
                 .emailVerificado(usuario.getEmailVerificado())
                 .identidadVerificada(usuario.getIdentidadVerificada())
+                .verificadaAutomaticamente(usuario.getVerificadaAutomaticamente())
                 .debeCambiarPassword(usuario.getDebeCambiarPassword())
                 .motivoCorreccion(usuario.getMotivoCorreccion())
                 .correccionVence(usuario.getTokenCorreccionExpira())

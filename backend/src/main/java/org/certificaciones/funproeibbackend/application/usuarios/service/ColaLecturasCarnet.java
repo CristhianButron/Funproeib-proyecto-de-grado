@@ -6,9 +6,13 @@ import org.certificaciones.funproeibbackend.domain.model.LecturaCarnet;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
 import org.certificaciones.funproeibbackend.domain.repository.LecturaCarnetRepository;
 import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -21,6 +25,11 @@ public class ColaLecturasCarnet {
 
     // Muy por encima de lo que tarda una lectura: si el servidor se detuvo a la mitad, pasado este rato se vuelve a intentar.
     private static final int MINUTOS_APARTADA = 10;
+
+    private static final Logger log = LoggerFactory.getLogger(ColaLecturasCarnet.class);
+
+    @Value("${app.ocr.verificacion-automatica:true}")
+    private boolean verificacionAutomatica;
 
     private final LecturaCarnetRepository lecturaRepository;
     private final UsuarioRepository usuarioRepository;
@@ -47,16 +56,24 @@ public class ColaLecturasCarnet {
     /** Si las fotos se reemplazaron mientras se leían, el resultado se descarta: ya hay otra lectura pendiente para las nuevas. */
     @Transactional
     void registrar(Usuario leido, DatosCarnet datos) {
-        boolean mismasFotos = usuarioRepository.findById(leido.getId())
+        Optional<Usuario> actual = usuarioRepository.findById(leido.getId())
                 .filter(u -> Objects.equals(u.getRutaCarnetAnverso(), leido.getRutaCarnetAnverso())
-                        && Objects.equals(u.getRutaCarnetReverso(), leido.getRutaCarnetReverso())).isPresent();
-        if (!mismasFotos) {
+                        && Objects.equals(u.getRutaCarnetReverso(), leido.getRutaCarnetReverso()));
+        if (actual.isEmpty()) {
             return;
         }
         lecturaRepository.findById(leido.getId()).ifPresent(l -> {
             l.registrar(datos, LocalDateTime.now());
             lecturaRepository.save(l);
+            verificarSiTodoCoincide(actual.get(), l);
         });
+    }
+
+    private void verificarSiTodoCoincide(Usuario usuario, LecturaCarnet lectura) {
+        if (verificacionAutomatica && lectura.permiteVerificar(usuario, LocalDate.now()) && usuario.verificarAutomaticamente()) {
+            usuarioRepository.save(usuario);
+            log.info("Identidad de la cuenta {} verificada automáticamente: todo coincide con el carnet", usuario.getId());
+        }
     }
 
     @Transactional

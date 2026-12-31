@@ -4,7 +4,10 @@ Servicio interno que lee con [PaddleOCR](https://github.com/PaddlePaddle/PaddleO
 apellidos de las dos fotos del carnet. El backend compara lo leído con el registro y la pantalla **Verificación de
 identidad** muestra *Coincide*, *No coincide* o *No legible*.
 
-**Solo ayuda a revisar.** No demuestra que el carnet sea auténtico y no aprueba ni rechaza a nadie: decide una persona.
+**No demuestra que el carnet sea auténtico.** Si el CI, los nombres y los apellidos coinciden, el carnet está vigente y las dos
+caras son del mismo, la cuenta se habilita sola y queda marcada como *Automática*. Ante cualquier duda decide una persona, y
+nunca se rechaza a nadie automáticamente. Un administrador puede deshacer una verificación automática: esa cuenta ya no vuelve
+a habilitarse sola. Para que todas las revise una persona: `APP_OCR_VERIFICACION_AUTOMATICA=false`.
 Las fotos no salen a servicios de terceros, y este servicio no las guarda ni escribe en el log lo que lee.
 
 ## Cómo funciona

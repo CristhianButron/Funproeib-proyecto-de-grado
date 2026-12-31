@@ -123,6 +123,19 @@ public class LecturaCarnet {
         return declarado == null || complementoLeido == null ? ResultadoCampo.REVISAR_COMPLEMENTO : ResultadoCampo.NO_COINCIDE;
     }
 
+    /**
+     * Si alcanza para habilitar la cuenta sin que la mire una persona: los tres datos coinciden, el carnet está vigente y las
+     * dos caras no son de carnets distintos. Ante cualquier duda, incluida una fecha que no se pudo leer, es falso.
+     */
+    public boolean permiteVerificar(Usuario usuario, LocalDate hoy) {
+        return estado == EstadoLectura.LISTA
+                && compararCi(usuario) == ResultadoCampo.COINCIDE
+                && compararNombres(usuario) == ResultadoCampo.COINCIDE
+                && compararApellidos(usuario) == ResultadoCampo.COINCIDE
+                && vencimientoLeido != null && !estaVencido(hoy)
+                && !carasDistintas();
+    }
+
     public String ciLeidoConComplemento() {
         return ciLeido == null || complementoLeido == null ? ciLeido : ciLeido + "-" + complementoLeido;
     }

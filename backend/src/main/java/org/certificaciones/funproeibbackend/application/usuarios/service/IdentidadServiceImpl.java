@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 // Revisión humana del carnet que un postulante cargó al registrarse.
@@ -50,6 +51,8 @@ public class IdentidadServiceImpl implements IdentidadService {
     public List<UsuarioResponse> listarPendientesIdentidad() {
         return usuarioRepository.findAllConUbicacion().stream()
                 .filter(u -> !Boolean.TRUE.equals(u.getIdentidadVerificada()))
+                // Mientras su enlace esté vigente se espera a la persona, no al administrador. Si se le pasó, vuelve a aparecer.
+                .filter(u -> !u.puedeCorregir(LocalDateTime.now()))
                 .map(UsuarioMapper::mapToResponse)
                 .toList();
     }
@@ -61,8 +64,7 @@ public class IdentidadServiceImpl implements IdentidadService {
         if (usuario.getRutaCarnetAnverso() == null || usuario.getRutaCarnetReverso() == null) {
             throw new BusinessException("No se puede verificar la identidad: faltan las fotos del carnet");
         }
-        usuario.setIdentidadVerificada(true);
-        usuario.cerrarCorreccion();
+        usuario.verificarIdentidad();
         medicion.aTiempo(DecisionIdentidad.VERIFICADA).ifPresent(tiempoRepository::save);
         return UsuarioMapper.mapToResponse(usuarioRepository.save(usuario));
     }

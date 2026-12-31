@@ -31,6 +31,27 @@ class LecturaCarnetTest {
     }
 
     @Test
+    @DisplayName("Solo permite verificar sin una persona si coincide todo, está vigente y las caras no son de carnets distintos")
+    void permiteVerificar() {
+        LocalDate hoy = AHORA.toLocalDate();
+        Campo ci = campo("1234567"), nombres = campo("JOSE LUIS"), apellidos = campo("NAUPA QUISPE"), vigente = campo("2030-01-01");
+        assertThat(leida(new DatosCarnet(ci, null, nombres, apellidos, null, null, vigente)).permiteVerificar(usuario, hoy)).isTrue();
+        assertThat(leida(new DatosCarnet(ci, null, null, null, campo("JOSE LUIS NAUPA QUISPE"), ci, vigente)).permiteVerificar(usuario, hoy)).isTrue();
+
+        for (DatosCarnet dudoso : java.util.List.of(
+                new DatosCarnet(campo("1234568"), null, nombres, apellidos, null, null, vigente),
+                new DatosCarnet(ci, campo("1B"), nombres, apellidos, null, null, vigente),
+                new DatosCarnet(ci, null, campo("JOSE LUISA"), apellidos, null, null, vigente),
+                new DatosCarnet(ci, null, nombres, new Campo("NAUPA QUISPE", 0.5), null, null, vigente),
+                new DatosCarnet(ci, null, nombres, apellidos, null, campo("7654321"), vigente),
+                new DatosCarnet(ci, null, nombres, apellidos, null, null, campo("2026-05-03")),
+                new DatosCarnet(ci, null, nombres, apellidos, null, null, null), DatosCarnet.ILEGIBLE)) {
+            assertThat(leida(dudoso).permiteVerificar(usuario, hoy)).as(dudoso.toString()).isFalse();
+        }
+        assertThat(LecturaCarnet.pendiente(1L, AHORA).permiteVerificar(usuario, hoy)).isFalse();
+    }
+
+    @Test
     @DisplayName("Sin tildes ni eñes sigue coincidiendo")
     void coincide() {
         LecturaCarnet l = leida(new DatosCarnet(campo("1234567"), null, campo("JOSE LUIS"), campo("NAUPA QUISPE"), null, null, null));

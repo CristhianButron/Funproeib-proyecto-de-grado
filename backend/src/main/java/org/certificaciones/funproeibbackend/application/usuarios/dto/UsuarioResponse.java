@@ -28,6 +28,7 @@ public class UsuarioResponse {
     private Boolean activo;
     private Boolean emailVerificado;
     private Boolean identidadVerificada;
+    private Boolean verificadaAutomaticamente;
     private Boolean debeCambiarPassword;
 
     // Con valor = se le pidió corregir las fotos del carnet y todavía no lo hizo.

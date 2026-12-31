@@ -3,6 +3,7 @@ package org.certificaciones.funproeibbackend.integration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import org.certificaciones.funproeibbackend.application.port.LectorCarnet;
+import org.certificaciones.funproeibbackend.application.usuarios.service.ColaLecturasCarnet;
 import org.certificaciones.funproeibbackend.application.usuarios.service.BajaDeCuentaService;
 import org.certificaciones.funproeibbackend.application.usuarios.service.DespachoLecturasCarnet;
 import org.certificaciones.funproeibbackend.domain.model.DatosCarnet;
@@ -25,6 +26,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -58,6 +61,7 @@ class LecturaCarnetIntegrationTest {
     @Autowired private LecturaCarnetRepository lecturaRepository;
     @Autowired private DespachoLecturasCarnet despacho;
     @Autowired private BajaDeCuentaService baja;
+    @Autowired private ColaLecturasCarnet cola;
     @Autowired private JwtService jwtService;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager em;
@@ -121,8 +125,76 @@ class LecturaCarnetIntegrationTest {
                 .andExpect(jsonPath("$.nombres.resultado").value("COINCIDE"))
                 .andExpect(jsonPath("$.apellidos.resultado").value("NO_COINCIDE"))
                 .andExpect(jsonPath("$.apellidos.leido").value("ROJAS"));
-        // La lectura no decide: la identidad sigue sin verificar.
+        // Un dato no coincide: queda para que la revise una persona.
         assertThat(usuarioRepository.findById(usuario.getId()).orElseThrow().getIdentidadVerificada()).isFalse();
+    }
+
+    private static DatosCarnet todoCoincide(Usuario u) {
+        return new DatosCarnet(new Campo(u.getCi(), 0.99), null, new Campo("CARLA", 0.99), new Campo("QUISPE", 0.99), null, null, new Campo("2099-01-01", 0.99));
+    }
+
+    private Usuario actual(Usuario u) {
+        em.flush();
+        em.clear();
+        return usuarioRepository.findById(u.getId()).orElseThrow();
+    }
+
+    @Test
+    @DisplayName("Si todo coincide se habilita sola y marcada; al deshacerlo, ya no se habilita sola aunque vuelva a coincidir")
+    void verificacionAutomatica() throws Exception {
+        Usuario usuario = registrar();
+        when(lector.leer(any(), any())).thenReturn(todoCoincide(usuario));
+        despacho.leerPendientes();
+        assertThat(actual(usuario).getIdentidadVerificada()).isTrue();
+        pedir(get("/api/usuarios/pendientes-identidad"), admin).andExpect(jsonPath("$[?(@.id == " + usuario.getId() + ")]").isEmpty());
+
+        String enlace = pedirCorreccion(usuario);
+        Usuario enRevision = actual(usuario);
+        assertThat(enRevision.getIdentidadVerificada()).isFalse();
+        assertThat(enRevision.getVerificadaAutomaticamente()).isFalse();
+        // Mientras se espera a la persona no es una tarea del administrador.
+        pedir(get("/api/usuarios/pendientes-identidad"), admin).andExpect(jsonPath("$[?(@.id == " + usuario.getId() + ")]").isEmpty());
+        entregar(enlace, JPEG).andExpect(status().isNoContent());
+        em.flush();
+        despacho.leerPendientes();
+        assertThat(actual(usuario).getIdentidadVerificada()).isFalse();
+        pedir(get("/api/usuarios/pendientes-identidad"), admin).andExpect(jsonPath("$[?(@.id == " + usuario.getId() + ")]").isNotEmpty());
+
+        pedir(patch("/api/usuarios/{id}/identidad/verificar", usuario.getId()), admin).andExpect(status().isOk())
+                .andExpect(jsonPath("$.identidadVerificada").value(true)).andExpect(jsonPath("$.verificadaAutomaticamente").value(false));
+    }
+
+    @Test
+    @DisplayName("Tras corregir unas fotos que revisó una persona sí puede habilitarse sola, y una persona puede confirmarla")
+    void automaticaTrasCorregir() throws Exception {
+        Usuario usuario = registrar();
+        when(lector.leer(any(), any())).thenReturn(DatosCarnet.ILEGIBLE);
+        despacho.leerPendientes();
+        assertThat(actual(usuario).getIdentidadVerificada()).isFalse();
+        entregar(pedirCorreccion(usuario), JPEG).andExpect(status().isNoContent());
+        em.flush();
+        when(lector.leer(any(), any())).thenReturn(todoCoincide(usuario));
+        despacho.leerPendientes();
+        assertThat(actual(usuario).getVerificadaAutomaticamente()).isTrue();
+        pedir(patch("/api/usuarios/{id}/identidad/verificar", usuario.getId()), admin).andExpect(jsonPath("$.verificadaAutomaticamente").value(false));
+        // Confirmada por una persona, ya no se deshace pidiendo una corrección.
+        pedir(patch("/api/usuarios/{id}/identidad/correccion", usuario.getId()).contentType("application/json").content("{\"motivo\":\"x\"}"), admin)
+                .andExpect(status().isUnprocessableEntity());
+    }
+
+    @Test
+    @DisplayName("Con la verificación automática desactivada todas esperan a una persona")
+    void automaticaDesactivada() throws Exception {
+        Object real = AopTestUtils.getUltimateTargetObject(cola);
+        ReflectionTestUtils.setField(real, "verificacionAutomatica", false);
+        try {
+            Usuario usuario = registrar();
+            when(lector.leer(any(), any())).thenReturn(todoCoincide(usuario));
+            despacho.leerPendientes();
+            assertThat(actual(usuario).getIdentidadVerificada()).isFalse();
+        } finally {
+            ReflectionTestUtils.setField(real, "verificacionAutomatica", true);
+        }
     }
 
     @Test

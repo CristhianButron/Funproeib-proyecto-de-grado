@@ -104,6 +104,16 @@ public class Usuario {
     @Builder.Default
     private Boolean identidadVerificada = false;
 
+    // La habilitó la lectura del carnet porque todo coincidía; ninguna persona la revisó todavía.
+    @Column(name = "verificada_automaticamente", nullable = false, columnDefinition = "boolean not null default false")
+    @Builder.Default
+    private Boolean verificadaAutomaticamente = false;
+
+    // Alguien deshizo una verificación automática: aunque las fotos nuevas coincidan, decide una persona.
+    @Column(name = "exige_revision_manual", nullable = false, columnDefinition = "boolean not null default false")
+    @Builder.Default
+    private Boolean exigeRevisionManual = false;
+
     @Column(name = "ruta_carnet_anverso", length = 255)
     private String rutaCarnetAnverso;
 
@@ -179,9 +189,30 @@ public class Usuario {
     @Builder.Default
     private Set<Long> programasAsignados = new HashSet<>();
 
-    /** Pide fotos nuevas del carnet. Repetirlo cambia el enlace: el anterior deja de servir. */
+    /** La decisión de una persona, que también confirma una verificación automática. */
+    public void verificarIdentidad() {
+        identidadVerificada = true;
+        verificadaAutomaticamente = false;
+        exigeRevisionManual = false;
+        cerrarCorreccion();
+    }
+
+    /** Falso si no corresponde: ya estaba verificada, se le pidió corregir las fotos o una persona debe revisarla. */
+    public boolean verificarAutomaticamente() {
+        if (Boolean.TRUE.equals(identidadVerificada) || exigeRevisionManual || motivoCorreccion != null) {
+            return false;
+        }
+        identidadVerificada = true;
+        verificadaAutomaticamente = true;
+        return true;
+    }
+
+    /**
+     * Pide fotos nuevas del carnet. Repetirlo cambia el enlace: el anterior deja de servir.
+     * Una verificación automática se puede deshacer así; la que hizo una persona, no.
+     */
     public void pedirCorreccion(String motivo, LocalDateTime ahora) {
-        if (Boolean.TRUE.equals(identidadVerificada)) {
+        if (Boolean.TRUE.equals(identidadVerificada) && !verificadaAutomaticamente) {
             throw new BusinessException("La identidad de esta cuenta ya fue verificada");
         }
         if (motivo == null || motivo.isBlank()) {
@@ -189,6 +220,11 @@ public class Usuario {
         }
         if (motivo.strip().length() > MOTIVO_MAXIMO) {
             throw new BusinessException("El motivo no puede superar los " + MOTIVO_MAXIMO + " caracteres");
+        }
+        if (verificadaAutomaticamente) {
+            identidadVerificada = false;
+            verificadaAutomaticamente = false;
+            exigeRevisionManual = true;
         }
         motivoCorreccion = motivo.strip();
         tokenCorreccion = UUID.randomUUID().toString();

@@ -1,5 +1,5 @@
 -- Mejoras de la ficha 06: vencimiento y número del reverso del carnet, y corrección de las fotos sin eliminar la cuenta.
--- Se puede ejecutar más de una vez. Necesario antes de desplegar si APP_DDL_AUTO=validate. Requiere la 008.
+-- Se puede ejecutar más de una vez. Necesario antes de desplegar si APP_DDL_AUTO=validate. Requiere la 009.
 -- Solo agrega columnas vacías: las cuentas existentes no cambian.
 BEGIN;
 
