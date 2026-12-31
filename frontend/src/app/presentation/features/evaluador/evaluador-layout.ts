@@ -78,7 +78,7 @@ import { Permiso } from '../../../domain/models/usuario.model';
           class="lg:hidden text-on-surface-variant hover:text-primary">
           <span class="material-symbols-outlined">menu</span>
         </button>
-        <div class="flex items-center gap-4 min-w-0">
+        <a routerLink="/evaluador/perfil" title="Mi perfil" class="flex items-center gap-4 min-w-0 rounded-lg px-2 py-1 hover:bg-surface-low transition-colors">
           <div class="text-right hidden sm:block min-w-0">
             <p class="font-bold text-sm text-on-surface truncate">{{ auth.usuario()?.nombreCompleto }}</p>
             <p class="text-xs text-on-surface-variant">Evaluador</p>
@@ -86,7 +86,7 @@ import { Permiso } from '../../../domain/models/usuario.model';
           <div class="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center font-bold shrink-0">
             {{ inicial() }}
           </div>
-        </div>
+        </a>
       </header>
       <main class="flex-1 p-4 lg:p-6 min-w-0"><router-outlet /></main>
     </div>
@@ -96,7 +96,7 @@ import { Permiso } from '../../../domain/models/usuario.model';
 export class EvaluadorLayoutComponent {
   sidebarAbierto = signal(false);
   colapsado = signal(this.leerColapsado());
-  private secciones: { titulo: string; items: { ruta: string; label: string; icono: string; exact: boolean; permiso: Permiso | null }[] }[] = [
+  private secciones: { titulo: string; items: { ruta: string; label: string; icono: string; exact: boolean; permiso: Permiso }[] }[] = [
     {
       titulo: 'Convocatorias',
       items: [
@@ -113,20 +113,14 @@ export class EvaluadorLayoutComponent {
         { ruta: '/evaluador/reportes', label: 'Reportes', icono: 'summarize', exact: false, permiso: 'REPORTES_VER' },
       ],
     },
-    {
-      titulo: 'Cuenta',
-      items: [
-        { ruta: '/evaluador/perfil', label: 'Mi perfil', icono: 'person', exact: false, permiso: null },
-      ],
-    },
   ];
 
-  // Cada evaluador ve solo las secciones/ítems para los que tiene permiso; "Mi perfil" no depende de ninguno.
+  // Cada evaluador ve solo las secciones/ítems para los que tiene permiso.
   seccionesVisibles = computed(() =>
     this.secciones
       .map((seccion) => ({
         ...seccion,
-        items: seccion.items.filter((item) => item.permiso === null || this.auth.tienePermiso(item.permiso)),
+        items: seccion.items.filter((item) => this.auth.tienePermiso(item.permiso)),
       }))
       .filter((seccion) => seccion.items.length > 0)
   );
