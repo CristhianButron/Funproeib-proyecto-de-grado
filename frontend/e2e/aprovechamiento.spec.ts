@@ -149,7 +149,11 @@ test.describe('Estado final de aprovechamiento de beneficiarios', () => {
     // base puede tener otros beneficiarios reales ya cargados: no asumimos que
     // la fila de la prueba sea la única ni la primera, la ubicamos por su texto único.
     await page.goto('/admin/reportes');
-    await page.locator('select').nth(2).selectOption({ label: nombrePrograma });
+    await page.getByRole('button', { name: 'Usar Lista de beneficiarios' }).click();
+    await page.getByRole('button', { name: 'A quiénes' }).click();
+    const opcion = page.getByLabel('Programa', { exact: true }).locator('option', { hasText: nombrePrograma });
+    await page.getByLabel('Programa', { exact: true }).selectOption({ label: (await opcion.textContent())!.trim() });
+    await page.getByRole('button', { name: 'Resultado', exact: false }).first().click();
     const filaReporte = page.locator('tbody tr', { hasText: 'Beneficiario E2E' });
     await expect(filaReporte).toBeVisible();
     await expect(filaReporte.getByText('Aprobado', { exact: true })).toBeVisible();

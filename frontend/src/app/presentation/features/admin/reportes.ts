@@ -1,491 +1,483 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { Workbook, Fill, Borders } from 'exceljs';
-import { ReporteService } from '../../../application/services/reporte.service';
+import { Subscription } from 'rxjs';
 import { ProgramaService } from '../../../application/services/programa.service';
+import { ReporteService } from '../../../application/services/reporte.service';
 import { UbicacionService } from '../../../application/services/ubicacion.service';
-import { BeneficiarioReporte, ReporteFiltro } from '../../../domain/models/reporte.model';
-import { ProgramaResponse, TipoPrograma } from '../../../domain/models/programa.model';
-import { Genero, NivelEducativo } from '../../../domain/models/usuario.model';
 import { EstadoAprovechamiento } from '../../../domain/models/postulacion.model';
+import { ProgramaResponse, TipoPrograma } from '../../../domain/models/programa.model';
+import { ConfiguracionReporte, FiltroReporte, OpcionReporte, OpcionesReporte, ReporteGuardado, TablaReporte } from '../../../domain/models/reporte.model';
 import { CiudadResponse, PaisResponse } from '../../../domain/models/ubicacion.model';
+import { Genero, NivelEducativo } from '../../../domain/models/usuario.model';
 import { hoy, programaFinalizo } from '../../../domain/rules/fechas';
-import { FechaPipe } from '../../shared/pipes/texto.pipes';
+import { LegiblePipe } from '../../shared/pipes/texto.pipes';
+import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
+import { ToastService } from '../../shared/services/toast.service';
+import { descargarExcel, textoCelda } from '../../shared/utils/excel-reporte';
+import { ESTILOS_CAMPO } from './programa-form/estilos-campo';
 
-const TERRACOTA_OSCURO = 'FF9A4A2E';
-const BLANCO = 'FFFFFFFF';
-const GRIS_FILA = 'FFF3F4F6';
-const GRIS_BORDE = 'FFD1D5DB';
+type Paso = 'filtros' | 'contenido' | 'resultado';
+type Lista = 'columnas' | 'agrupaciones' | 'indicadores';
 
-const COLOR_GENERO: Record<Genero, string> = {
-  MASCULINO: 'FFDCEAFB',
-  FEMENINO: 'FFFCE1EC',
-  OTRO: 'FFEDE3FB',
-  PREFIERO_NO_INDICAR: 'FFF1F1F1',
-};
+const MAXIMO_EN_PANTALLA = 200;
+const COLUMNAS_INICIALES = ['NOMBRE', 'GENERO', 'EDAD', 'CIUDAD', 'PROGRAMA', 'EDICION', 'FECHA_FIN', 'RESULTADO'];
 
-function fillSolido(argb: string): Fill {
-  return { type: 'pattern', pattern: 'solid', fgColor: { argb } };
-}
-
-function bordeCompleto(argb: string): Partial<Borders> {
-  const estilo = { style: 'thin' as const, color: { argb } };
-  return { top: estilo, left: estilo, bottom: estilo, right: estilo };
-}
-
-const LABEL_GENERO: Record<Genero, string> = {
-  MASCULINO: 'Masculino',
-  FEMENINO: 'Femenino',
-  OTRO: 'Otro',
-  PREFIERO_NO_INDICAR: 'Prefiere no indicar',
-};
-
-const LABEL_NIVEL: Record<NivelEducativo, string> = {
-  SECUNDARIA: 'Secundaria',
-  TECNICO_MEDIO: 'Técnico medio',
-  TECNICO_SUPERIOR: 'Técnico superior',
-  LICENCIATURA: 'Licenciatura',
-  ESPECIALIZACION: 'Especialización',
-  MAESTRIA: 'Maestría',
-  DOCTORADO: 'Doctorado',
-};
-
-const LABEL_TIPO: Record<TipoPrograma, string> = {
-  DIPLOMADO: 'Diplomado',
-  CURSO: 'Curso',
-  TALLER: 'Taller',
-};
-
-const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
-  PENDIENTE: 'Pendiente',
-  APROBADO: 'Aprobado',
-  REPROBADO: 'Reprobado',
-  ABANDONO: 'Abandono',
-};
-
-const COLOR_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
-  PENDIENTE: 'FFF3F4F6',
-  APROBADO: 'FFDCFCE7',
-  REPROBADO: 'FFFEE2E2',
-  ABANDONO: 'FFFEF3C7',
-};
+const MODELOS: { nombre: string; explicacion: string; configuracion: Omit<ConfiguracionReporte, 'filtro'> }[] = [
+  { nombre: 'Beneficiarios por programa', explicacion: 'Cuántas personas completaron cada programa.',
+    configuracion: { columnas: [], agrupaciones: ['PROGRAMA'], indicadores: ['CANTIDAD', 'PORCENTAJE'] } },
+  { nombre: 'Por región y resultado', explicacion: 'De qué ciudad son y cómo terminaron.',
+    configuracion: { columnas: [], agrupaciones: ['CIUDAD', 'RESULTADO'], indicadores: ['CANTIDAD', 'PORCENTAJE'] } },
+  { nombre: 'Lista de beneficiarios', explicacion: 'Una fila por persona, con las columnas que elijas.',
+    configuracion: { columnas: COLUMNAS_INICIALES, agrupaciones: [], indicadores: [] } },
+];
 
 @Component({
   selector: 'app-reportes',
-  imports: [FechaPipe, FormsModule],
+  imports: [FormsModule, LegiblePipe],
   template: `
-  <div>
-    <div class="mb-6">
-      <h1 class="text-3xl font-extrabold text-tinta">Reportes de beneficiarios</h1>
-      <p class="text-on-surface-variant">
-        Personas que completaron talleres y diplomados ya finalizados, de todo el histórico. No incluye postulaciones en trámite.
-        Es un reporte de solo lectura; para registrar el estado final de un beneficiario ve a <strong>Beneficiarios</strong>.
-      </p>
-    </div>
+  <div class="max-w-6xl mx-auto">
+    @if (!armando()) {
+      <h1 class="text-3xl font-semibold text-tinta">Reportes</h1>
+      <p class="mb-8 text-on-surface-variant max-w-prose">Beneficiarios de programas ya finalizados. Elige qué mostrar, guárdalo con un nombre y vuelve a usarlo cuando lo necesites.</p>
 
-    <!-- Filtros -->
-    <div class="bg-white rounded-xl shadow-card border border-outline-variant p-5 mb-6 space-y-5">
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div>
-          <label class="rotulo">Género</label>
-          <select class="campo" [ngModel]="filtro().genero ?? ''" (ngModelChange)="actualizar('genero', $event || null)">
-            <option value="">Todos</option>
-            @for (g of generos; track g) { <option [value]="g">{{ LABEL_GENERO[g] }}</option> }
-          </select>
-        </div>
-
-        <div>
-          <label class="rotulo">Tipo de programa</label>
-          <select class="campo" [ngModel]="filtro().tipoPrograma ?? ''" (ngModelChange)="setTipoPrograma($event || null)">
-            <option value="">Todos</option>
-            @for (t of tipos; track t) { <option [value]="t">{{ LABEL_TIPO[t] }}</option> }
-          </select>
-        </div>
-
-        <div>
-          <label class="rotulo">Programa específico</label>
-          <select class="campo" [ngModel]="filtro().idPrograma ?? ''" (ngModelChange)="actualizar('idPrograma', $event ? +$event : null)">
-            <option value="">Todos</option>
-            @for (p of programasFiltrados(); track p.id) { <option [value]="p.id">{{ p.nombre }} @if (p.edicion) { ({{ p.edicion }}) }</option> }
-          </select>
-        </div>
-
-        <div>
-          <label class="rotulo">Nivel educativo</label>
-          <select class="campo" [ngModel]="filtro().nivelEducativo ?? ''" (ngModelChange)="actualizar('nivelEducativo', $event || null)">
-            <option value="">Todos</option>
-            @for (n of niveles; track n) { <option [value]="n">{{ LABEL_NIVEL[n] }}</option> }
-          </select>
-        </div>
-
-        <div>
-          <label class="rotulo">País de origen</label>
-          <select class="campo" [ngModel]="filtro().idPais ?? ''" (ngModelChange)="setPais($event ? +$event : null)">
-            <option value="">Todos</option>
-            @for (p of paises(); track p.id) { <option [value]="p.id">{{ p.nombre }}</option> }
-          </select>
-        </div>
-
-        <div>
-          <label class="rotulo">Ciudad</label>
-          <select class="campo" [disabled]="!filtro().idPais" [ngModel]="filtro().idCiudad ?? ''" (ngModelChange)="actualizar('idCiudad', $event ? +$event : null)">
-            <option value="">Todas</option>
-            @for (c of ciudades(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
-          </select>
-        </div>
-
-        <div>
-          <label class="rotulo">Programa finalizó desde</label>
-          <input type="date" class="campo" [ngModel]="filtro().fechaDesde ?? ''" (ngModelChange)="actualizar('fechaDesde', $event || null)" />
-        </div>
-
-        <div>
-          <label class="rotulo">Programa finalizó hasta</label>
-          <input type="date" class="campo" [ngModel]="filtro().fechaHasta ?? ''" (ngModelChange)="actualizar('fechaHasta', $event || null)" />
-        </div>
-      </div>
-
-      <div class="flex items-center justify-between pt-2 border-t border-outline-variant">
-        <button (click)="limpiar()" class="text-sm font-semibold text-on-surface-variant hover:text-primary flex items-center gap-1">
-          <span class="material-symbols-outlined text-[18px]">filter_alt_off</span> Limpiar filtros
-        </button>
-        <button (click)="exportarExcel()" [disabled]="!beneficiarios().length || exportando()" class="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-dark transition-colors disabled:opacity-40 flex items-center gap-2">
-          <span class="material-symbols-outlined text-[18px]">download</span> {{ exportando() ? 'Generando...' : 'Exportar Excel' }}
-        </button>
-      </div>
-    </div>
-
-    <!-- Resumen -->
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-      <div class="bg-white p-4 rounded-xl shadow-card border border-outline-variant">
-        <p class="text-xs text-on-surface-variant">Total beneficiarios</p>
-        <p class="text-2xl font-extrabold text-primary-dark">{{ beneficiarios().length }}</p>
-      </div>
-      @for (g of generos; track g) {
-        <div class="bg-white p-4 rounded-xl shadow-card border border-outline-variant">
-          <p class="text-xs text-on-surface-variant">{{ LABEL_GENERO[g] }}</p>
-          <p class="text-2xl font-extrabold text-primary-dark">{{ resumenGenero()[g] ?? 0 }}</p>
-        </div>
+      <h2 class="text-xl font-semibold mb-3">Reportes guardados</h2>
+      @if (errorGuardados()) {
+        <p class="mb-10 text-error">No se pudieron cargar los reportes guardados.</p>
+      } @else if (guardados().length > 0) {
+        <ul class="mb-10 bg-white border border-outline-variant rounded-xl divide-y divide-outline-variant">
+          @for (r of guardados(); track r.id) {
+            <li class="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
+              <div class="min-w-0 flex-1">
+                <button type="button" (click)="abrir(r)" class="font-semibold text-primary hover:underline text-left break-words">{{ r.nombre }}</button>
+                <p class="text-sm text-on-surface-variant">{{ resumenDe(r.configuracion) }} · {{ r.compartido ? 'Compartido por ' + (r.autor || 'otra persona') : 'Solo lo ves tú' }}</p>
+              </div>
+              @if (r.puedeModificarse) {
+                <button type="button" (click)="eliminar(r)" [attr.aria-label]="'Eliminar ' + r.nombre" class="text-sm font-semibold text-error hover:underline">Eliminar</button>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="mb-10 text-on-surface-variant">Todavía no guardaste ninguno. Empieza con uno de estos y guárdalo a tu manera.</p>
       }
-    </div>
 
-    @if (error()) {
-      <div class="bg-error-container text-on-error-container rounded-xl px-4 py-3 mb-6 text-sm font-semibold flex items-center gap-2">
-        <span class="material-symbols-outlined text-[18px]">error</span> {{ error() }}
+      <h2 class="text-xl font-semibold mb-3">Empezar uno nuevo</h2>
+      <ul class="bg-white border border-outline-variant rounded-xl divide-y divide-outline-variant">
+        @for (m of MODELOS; track m.nombre) {
+          <li class="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
+            <div class="flex-1 min-w-[14rem]"><p class="font-semibold">{{ m.nombre }}</p><p class="text-sm text-on-surface-variant">{{ m.explicacion }}</p></div>
+            <button type="button" (click)="usarModelo(m)" [attr.aria-label]="'Usar ' + m.nombre" class="px-4 py-2 rounded-lg border border-primary text-primary font-semibold hover:bg-primary-fixed transition-colors">Usar</button>
+          </li>
+        }
+        <li class="px-5 py-4 flex items-center justify-between gap-4 flex-wrap">
+          <div class="flex-1 min-w-[14rem]"><p class="font-semibold">Desde cero</p><p class="text-sm text-on-surface-variant">Te guiamos: a quiénes incluir, qué mostrar y el resultado.</p></div>
+          <button type="button" (click)="desdeCero()" class="px-4 py-2 rounded-lg bg-primary text-white font-semibold hover:bg-primary-dark transition-colors">Armar</button>
+        </li>
+      </ul>
+    } @else {
+      <button type="button" (click)="volver()" class="text-primary font-semibold hover:underline">Reportes</button>
+      <h1 class="mt-1 mb-6 text-3xl font-semibold text-tinta break-words">{{ nombre() || 'Nuevo reporte' }}</h1>
+
+      <nav aria-label="Pasos del reporte" class="grid grid-cols-3 border border-outline-variant rounded-t-xl bg-white overflow-hidden divide-x divide-outline-variant">
+        @for (p of PASOS; track p.id; let i = $index) {
+          <button type="button" (click)="ir(p.id)" [attr.aria-current]="paso() === p.id ? 'step' : null"
+            class="min-w-0 px-3 sm:px-5 py-3 text-left transition-colors" [class]="paso() === p.id ? 'shadow-[inset_0_-3px_0_#1d4e74]' : 'shadow-[inset_0_-1px_0_#d8dade] hover:bg-surface-low'">
+            <span class="block text-sm sm:text-base font-semibold" [class.text-primary]="paso() === p.id"><span class="hidden sm:inline">{{ i + 1 }}. </span>{{ p.titulo }}</span>
+            <span class="hidden sm:block text-sm text-on-surface-variant truncate">{{ p.id === 'filtros' ? textoFiltros() : p.id === 'contenido' ? resumenDe(paraEnviar()) : 'Tabla y Excel' }}</span>
+          </button>
+        }
+      </nav>
+
+      <div class="bg-white rounded-b-xl border border-t-0 border-outline-variant">
+        <div class="p-6">
+          @switch (paso()) {
+            @case ('filtros') {
+              <p class="mb-5 text-on-surface-variant max-w-prose">A quiénes incluir. Lo que dejes en «Todos» no filtra.</p>
+              <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <label class="block text-sm font-semibold">Finalizó desde
+                  <input type="date" class="campo mt-1 font-normal" [ngModel]="filtro().fechaDesde" (ngModelChange)="filtrar({ fechaDesde: $event || null })" /></label>
+                <label class="block text-sm font-semibold">Finalizó hasta
+                  <input type="date" class="campo mt-1 font-normal" [ngModel]="filtro().fechaHasta" (ngModelChange)="filtrar({ fechaHasta: $event || null })" /></label>
+                <label class="block text-sm font-semibold">Tipo de programa
+                  <select class="campo mt-1 font-normal" [ngModel]="filtro().tipoPrograma ?? null" (ngModelChange)="filtrar({ tipoPrograma: $event, idPrograma: null })">
+                    <option [ngValue]="null">Todos</option>
+                    @for (t of TIPOS; track t) { <option [ngValue]="t">{{ t | legible }}</option> }
+                  </select></label>
+                <label class="block text-sm font-semibold">Programa
+                  <select class="campo mt-1 font-normal" [ngModel]="filtro().idPrograma ?? null" (ngModelChange)="filtrar({ idPrograma: $event })">
+                    <option [ngValue]="null">Todos</option>
+                    @for (p of programasFiltrados(); track p.id) { <option [ngValue]="p.id">{{ nombrePrograma(p) }}</option> }
+                  </select></label>
+                <label class="block text-sm font-semibold">Resultado final
+                  <select class="campo mt-1 font-normal" [ngModel]="filtro().resultado ?? null" (ngModelChange)="filtrar({ resultado: $event })">
+                    <option [ngValue]="null">Todos</option>
+                    @for (r of RESULTADOS; track r) { <option [ngValue]="r">{{ r | legible }}</option> }
+                  </select></label>
+                <label class="block text-sm font-semibold">Género
+                  <select class="campo mt-1 font-normal" [ngModel]="filtro().genero ?? null" (ngModelChange)="filtrar({ genero: $event })">
+                    <option [ngValue]="null">Todos</option>
+                    @for (g of GENEROS; track g) { <option [ngValue]="g">{{ g | legible }}</option> }
+                  </select></label>
+                <label class="block text-sm font-semibold">Nivel educativo
+                  <select class="campo mt-1 font-normal" [ngModel]="filtro().nivelEducativo ?? null" (ngModelChange)="filtrar({ nivelEducativo: $event })">
+                    <option [ngValue]="null">Todos</option>
+                    @for (n of NIVELES; track n) { <option [ngValue]="n">{{ n | legible }}</option> }
+                  </select></label>
+                <label class="block text-sm font-semibold">País
+                  <select class="campo mt-1 font-normal" [ngModel]="filtro().idPais ?? null" (ngModelChange)="elegirPais($event)">
+                    <option [ngValue]="null">Todos</option>
+                    @for (p of paises(); track p.id) { <option [ngValue]="p.id">{{ p.nombre }}</option> }
+                  </select></label>
+                <label class="block text-sm font-semibold">Ciudad
+                  <select class="campo mt-1 font-normal" [disabled]="!filtro().idPais" [ngModel]="filtro().idCiudad ?? null" (ngModelChange)="filtrar({ idCiudad: $event })">
+                    <option [ngValue]="null">{{ filtro().idPais ? 'Todas' : 'Elige antes un país' }}</option>
+                    @for (c of ciudades(); track c.id) { <option [ngValue]="c.id">{{ c.nombre }}</option> }
+                  </select></label>
+              </div>
+            }
+            @case ('contenido') {
+              <fieldset class="mb-6">
+                <legend class="mb-2 font-semibold">¿Qué quieres ver?</legend>
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <label class="flex gap-3 p-4 border rounded-lg cursor-pointer" [class]="esResumen() ? 'border-primary bg-primary-fixed' : 'border-outline-variant'">
+                    <input type="radio" name="forma" [checked]="esResumen()" (change)="esResumen.set(true)" class="mt-1 accent-primary" />
+                    <span><span class="block font-semibold">Un resumen</span><span class="text-sm text-on-surface-variant">Cantidades y porcentajes por grupo. No muestra datos de personas.</span></span></label>
+                  <label class="flex gap-3 p-4 border rounded-lg cursor-pointer" [class]="!esResumen() ? 'border-primary bg-primary-fixed' : 'border-outline-variant'">
+                    <input type="radio" name="forma" [checked]="!esResumen()" (change)="esResumen.set(false)" class="mt-1 accent-primary" />
+                    <span><span class="block font-semibold">Una lista de personas</span><span class="text-sm text-on-surface-variant">Una fila por beneficiario, con las columnas que elijas.</span></span></label>
+                </div>
+              </fieldset>
+              @if (opciones(); as o) {
+                @if (esResumen()) {
+                  <div class="grid sm:grid-cols-2 gap-4 mb-6">
+                    <label class="block text-sm font-semibold">Agrupar por
+                      <select class="campo mt-1 font-normal" [ngModel]="config().agrupaciones.at(0) ?? null" (ngModelChange)="agrupar(0, $event)">
+                        <option [ngValue]="null">Elige un dato</option>
+                        @for (a of o.agrupaciones; track a.clave) { <option [ngValue]="a.clave">{{ a.titulo }}</option> }
+                      </select></label>
+                    <label class="block text-sm font-semibold">Y dentro de cada grupo, por
+                      <select class="campo mt-1 font-normal" [disabled]="!config().agrupaciones[0]" [ngModel]="config().agrupaciones.at(1) ?? null" (ngModelChange)="agrupar(1, $event)">
+                        <option [ngValue]="null">Nada más</option>
+                        @for (a of o.agrupaciones; track a.clave) { @if (a.clave !== config().agrupaciones[0]) { <option [ngValue]="a.clave">{{ a.titulo }}</option> } }
+                      </select></label>
+                  </div>
+                  <fieldset>
+                    <legend class="mb-2 font-semibold">Indicadores</legend>
+                    @for (i of o.indicadores; track i.clave) {
+                      <label class="flex items-center gap-2 py-1.5"><input type="checkbox" class="w-4 h-4 accent-primary" [checked]="elegido('indicadores', i.clave)" (change)="alternar('indicadores', i.clave)" /> {{ i.titulo }}</label>
+                    }
+                    <p class="mt-2 text-sm text-on-surface-variant max-w-prose">«Beneficiarios» cuenta a una persona una vez por cada programa que completó. «Personas distintas» la cuenta una sola vez.</p>
+                  </fieldset>
+                } @else {
+                  <fieldset>
+                    <legend class="mb-2 font-semibold">Columnas</legend>
+                    <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6">
+                      @for (c of o.columnas; track c.clave) {
+                        <label class="flex items-center gap-2 py-1.5"><input type="checkbox" class="w-4 h-4 accent-primary" [checked]="elegido('columnas', c.clave)" (change)="alternar('columnas', c.clave)" />
+                          <span>{{ c.titulo }}@if (c.personal) { <span class="text-sm text-amber-800"> (dato personal)</span> }</span></label>
+                      }
+                    </div>
+                  </fieldset>
+                }
+              } @else {
+                <p class="text-on-surface-variant">{{ errorOpciones() ? 'No se pudieron cargar las opciones. Actualiza la página.' : 'Cargando opciones...' }}</p>
+              }
+            }
+            @case ('resultado') {
+              @if (generando()) {
+                <p class="text-on-surface-variant" role="status">Generando el reporte...</p>
+              } @else if (error()) {
+                <p class="text-error" role="alert">{{ error() }}</p>
+              } @else if (tabla(); as t) {
+                <div class="mb-4 flex items-end justify-between gap-4 flex-wrap">
+                  <p class="flex-1 min-w-[14rem]"><b>{{ t.total }} {{ t.total === 1 ? 'beneficiario' : 'beneficiarios' }}.</b>&ngsp;<span class="text-on-surface-variant">{{ textoFiltros() }}</span></p>
+                  <button type="button" (click)="exportar()" [disabled]="!t.filas.length || exportando()" class="px-4 py-2 rounded-lg border border-primary text-primary font-semibold hover:bg-primary-fixed transition-colors disabled:opacity-40">{{ exportando() ? 'Generando...' : 'Descargar Excel' }}</button>
+                </div>
+                @if (datosPersonales().length > 0) {
+                  <p class="mb-4 p-3 rounded-lg bg-amber-100 text-amber-800 text-sm">Incluye datos personales ({{ datosPersonales().join(', ') }}). Compártelo solo con quien esté autorizado.</p>
+                }
+                <div class="overflow-x-auto border border-outline-variant rounded-lg">
+                  <table class="w-full text-left">
+                    <thead><tr class="border-b border-outline-variant bg-surface-low text-sm">
+                      @for (c of t.columnas; track c.clave) { <th scope="col" class="px-4 py-2.5 font-semibold" [class.text-right]="esNumero(c.tipo)">{{ c.titulo }}</th> }
+                    </tr></thead>
+                    <tbody class="divide-y divide-outline-variant">
+                      @for (f of filasVisibles(); track $index) {
+                        <tr>@for (c of t.columnas; track c.clave; let i = $index) { <td class="px-4 py-2.5" [class.text-right]="esNumero(c.tipo)">{{ textoCelda(f[i], c.tipo) }}</td> }</tr>
+                      } @empty {
+                        <tr><td [attr.colspan]="t.columnas.length" class="px-4 py-8 text-center text-on-surface-variant">Nadie cumple estos filtros. Prueba con un periodo más amplio.</td></tr>
+                      }
+                    </tbody>
+                    @if (t.totales && t.filas.length) {
+                      <tfoot><tr class="border-t-2 border-tinta font-semibold">
+                        @for (c of t.columnas; track c.clave; let i = $index) { <td class="px-4 py-2.5" [class.text-right]="esNumero(c.tipo)">{{ t.totales[i] === null && !esNumero(c.tipo) ? '' : textoCelda(t.totales[i], c.tipo) }}</td> }
+                      </tr></tfoot>
+                    }
+                  </table>
+                </div>
+                @if (t.filas.length > filasVisibles().length) {
+                  <p class="mt-2 text-sm text-on-surface-variant">Se muestran {{ filasVisibles().length }} de {{ t.filas.length }} filas. El Excel las incluye todas.</p>
+                }
+
+                <form (ngSubmit)="guardar(false)" class="mt-8 pt-6 border-t border-outline-variant">
+                  <h2 class="text-lg font-semibold mb-3">{{ abierto() ? 'Guardar los cambios' : 'Guardar para usarlo otra vez' }}</h2>
+                  <div class="flex items-end gap-4 flex-wrap">
+                    <label class="block text-sm font-semibold flex-1 min-w-[14rem]">Nombre
+                      <input name="nombre" maxlength="100" class="campo mt-1 font-normal" [ngModel]="nombreNuevo()" (ngModelChange)="nombreNuevo.set($event)" placeholder="Ej: Informe anual para el financiador" /></label>
+                    <label class="flex items-center gap-2 py-2.5"><input name="compartido" type="checkbox" class="w-4 h-4 accent-primary" [ngModel]="compartido()" (ngModelChange)="compartido.set($event)" /> Compartir con el equipo</label>
+                    @if (abierto()?.puedeModificarse) {
+                      <button type="button" (click)="guardar(true)" [disabled]="guardando()" class="px-4 py-2.5 rounded-lg border border-outline-variant font-semibold text-primary hover:bg-primary-fixed disabled:opacity-50">Guardar como copia</button>
+                    }
+                    <button type="submit" [disabled]="guardando()" class="px-5 py-2.5 rounded-lg bg-primary text-white font-semibold hover:bg-primary-dark transition-colors disabled:opacity-50">{{ abierto() && !abierto()!.puedeModificarse ? 'Guardar mi copia' : 'Guardar' }}</button>
+                  </div>
+                  <p class="mt-2 text-sm text-on-surface-variant">Se guarda la configuración, no los datos. Al compartirlo, cada persona ve solo los programas que tiene permitidos.</p>
+                </form>
+              }
+            }
+          }
+        </div>
+        @if (paso() !== 'resultado') {
+          <div class="flex justify-end px-6 py-4 border-t border-outline-variant">
+            <button type="button" (click)="ir(paso() === 'filtros' ? 'contenido' : 'resultado')" class="px-5 py-2.5 rounded-lg font-semibold bg-primary text-white hover:bg-primary-dark transition-colors">{{ paso() === 'filtros' ? 'Elegir qué mostrar' : 'Ver el resultado' }}</button>
+          </div>
+        }
       </div>
     }
-
-    <!-- Resultados -->
-    <div class="bg-white rounded-xl shadow-card border border-outline-variant overflow-hidden">
-      @if (cargando()) {
-        <p class="p-6 text-on-surface-variant">Generando reporte...</p>
-      } @else {
-        <div class="overflow-x-auto">
-          <table class="w-full text-left">
-            <thead class="bg-surface-low">
-              <tr>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Beneficiario</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Género</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Edad</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Nivel educativo</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Procedencia</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Programa</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Finalizó</th>
-                <th class="px-6 py-3 text-xs font-bold text-on-surface-variant">Estado final</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-outline-variant">
-              @for (b of beneficiarios(); track b.idPostulacion) {
-                <tr class="hover:bg-surface-low transition-colors">
-                  <td class="px-6 py-4">
-                    <p class="font-semibold text-primary">{{ b.nombreCompleto }}</p>
-                    <p class="text-xs text-on-surface-variant">{{ b.ci }} · {{ b.correo }}</p>
-                  </td>
-                  <td class="px-6 py-4 text-sm">{{ LABEL_GENERO[b.genero] }}</td>
-                  <td class="px-6 py-4 text-sm">{{ b.edad ?? '—' }}</td>
-                  <td class="px-6 py-4 text-sm">{{ LABEL_NIVEL[b.nivelEducativo] }}</td>
-                  <td class="px-6 py-4 text-sm">{{ b.ciudad }}{{ b.pais ? ', ' + b.pais : '' }}</td>
-                  <td class="px-6 py-4 text-sm">
-                    <p class="font-medium">{{ b.nombrePrograma }}</p>
-                    <p class="text-xs text-on-surface-variant">{{ LABEL_TIPO[b.tipoPrograma] }}{{ b.edicion ? ' · ' + b.edicion : '' }}</p>
-                  </td>
-                  <td class="px-6 py-4 text-sm">{{ b.fechaFinPrograma | fecha }}</td>
-                  <td class="px-6 py-4 text-sm">
-                    <span class="px-3 py-1 etiqueta" [class]="badgeAprovechamiento(b.estadoAprovechamiento)">
-                      {{ LABEL_APROVECHAMIENTO[b.estadoAprovechamiento] }}
-                    </span>
-                  </td>
-                </tr>
-              } @empty {
-                <tr><td colspan="8" class="px-6 py-10 text-center text-on-surface-variant">Ningún beneficiario coincide con los filtros seleccionados.</td></tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
-    </div>
   </div>
   `,
-  styles: [`
-    .campo { width:100%; padding:.5rem .7rem; border:1px solid #c5c5d3; border-radius:.5rem; outline:none; font-size:.875rem; }
-    .campo:focus { border-color:#1d4e74; box-shadow:0 0 0 2px rgba(29,78,116,.2); }
-    .rotulo { display:block; font-size:.8rem; font-weight:600; color:#43454f; margin-bottom:.3rem; }
-  `],
+  styles: [ESTILOS_CAMPO],
 })
 export class ReportesComponent implements OnInit {
-  LABEL_GENERO = LABEL_GENERO;
-  LABEL_NIVEL = LABEL_NIVEL;
-  LABEL_TIPO = LABEL_TIPO;
-  LABEL_APROVECHAMIENTO = LABEL_APROVECHAMIENTO;
+  readonly MODELOS = MODELOS;
+  readonly PASOS: { id: Paso; titulo: string }[] = [{ id: 'filtros', titulo: 'A quiénes' }, { id: 'contenido', titulo: 'Qué mostrar' }, { id: 'resultado', titulo: 'Resultado' }];
+  readonly TIPOS: TipoPrograma[] = ['DIPLOMADO', 'CURSO', 'TALLER'];
+  readonly RESULTADOS: EstadoAprovechamiento[] = ['PENDIENTE', 'APROBADO', 'REPROBADO', 'ABANDONO'];
+  readonly GENEROS: Genero[] = ['FEMENINO', 'MASCULINO', 'OTRO', 'PREFIERO_NO_INDICAR'];
+  readonly NIVELES: NivelEducativo[] = ['SECUNDARIA', 'TECNICO_MEDIO', 'TECNICO_SUPERIOR', 'LICENCIATURA', 'ESPECIALIZACION', 'MAESTRIA', 'DOCTORADO'];
+  readonly textoCelda = textoCelda;
 
-  generos: Genero[] = ['MASCULINO', 'FEMENINO', 'OTRO', 'PREFIERO_NO_INDICAR'];
-  niveles: NivelEducativo[] = ['SECUNDARIA', 'TECNICO_MEDIO', 'TECNICO_SUPERIOR', 'LICENCIATURA', 'ESPECIALIZACION', 'MAESTRIA', 'DOCTORADO'];
-  tipos: TipoPrograma[] = ['DIPLOMADO', 'CURSO', 'TALLER'];
-  estadosAprovechamiento: EstadoAprovechamiento[] = ['PENDIENTE', 'APROBADO', 'REPROBADO', 'ABANDONO'];
-
+  opciones = signal<OpcionesReporte | null>(null);
+  errorOpciones = signal(false);
+  guardados = signal<ReporteGuardado[]>([]);
+  errorGuardados = signal(false);
   programas = signal<ProgramaResponse[]>([]);
   paises = signal<PaisResponse[]>([]);
   ciudades = signal<CiudadResponse[]>([]);
-  beneficiarios = signal<BeneficiarioReporte[]>([]);
-  cargando = signal(false);
+
+  armando = signal(false);
+  paso = signal<Paso>('filtros');
+  nombre = signal('');
+  config = signal<ConfiguracionReporte>({ filtro: {}, columnas: [], agrupaciones: [], indicadores: [] });
+  esResumen = signal(true);
+  filtro = computed(() => this.config().filtro);
+
+  tabla = signal<TablaReporte | null>(null);
+  generando = signal(false);
   exportando = signal(false);
-  error = signal<string | null>(null);
+  error = signal('');
+  private pedido?: Subscription;
+  private pedidoCiudades?: Subscription;
 
-  filtro = signal<ReporteFiltro>({});
+  /** El reporte guardado del que se partió; null si es nuevo. */
+  abierto = signal<ReporteGuardado | null>(null);
+  nombreNuevo = signal('');
+  compartido = signal(false);
+  guardando = signal(false);
 
-  // Solo programas ya finalizados pueden tener beneficiarios (cuenta como finalizado desde el propio día de fechaFin).
-  programasFiltrados = computed(() => {
-    const tipo = this.filtro().tipoPrograma;
-    return this.programas()
-      .filter(p => programaFinalizo(p))
-      .filter(p => !tipo || p.tipo === tipo);
+  filasVisibles = computed(() => this.tabla()?.filas.slice(0, MAXIMO_EN_PANTALLA) ?? []);
+  datosPersonales = computed(() => {
+    const claves = this.tabla()?.columnas.map(c => c.clave) ?? [];
+    return (this.opciones()?.columnas ?? []).filter(c => c.personal && claves.includes(c.clave)).map(c => c.titulo);
+  });
+  programasFiltrados = computed(() => this.programas().filter(p => programaFinalizo(p) && (!this.filtro().tipoPrograma || p.tipo === this.filtro().tipoPrograma)));
+
+  /** Solo lo que corresponde a la forma elegida; lo otro se recuerda en pantalla por si se cambia de idea. */
+  paraEnviar = computed<ConfiguracionReporte>(() => {
+    const c = this.config();
+    return this.esResumen() ? { ...c, columnas: [], agrupaciones: c.agrupaciones.filter(Boolean) } : { ...c, agrupaciones: [], indicadores: [] };
   });
 
-  resumenGenero = computed(() => {
-    const conteo: Partial<Record<Genero, number>> = {};
-    for (const b of this.beneficiarios()) conteo[b.genero] = (conteo[b.genero] ?? 0) + 1;
-    return conteo;
+  textoFiltros = computed(() => {
+    const f = this.filtro();
+    const legible = new LegiblePipe();
+    const fecha = (v: string) => textoCelda(v, 'FECHA');
+    const partes = [
+      f.fechaDesde && f.fechaHasta ? `Finalizados del ${fecha(f.fechaDesde)} al ${fecha(f.fechaHasta)}` : f.fechaDesde ? `Finalizados desde el ${fecha(f.fechaDesde)}`
+        : f.fechaHasta ? `Finalizados hasta el ${fecha(f.fechaHasta)}` : null,
+      f.idPrograma ? this.nombrePrograma(this.programas().find(p => p.id === f.idPrograma)) : f.tipoPrograma ? legible.transform(f.tipoPrograma) : null,
+      f.resultado && legible.transform(f.resultado), f.genero && legible.transform(f.genero), f.nivelEducativo && legible.transform(f.nivelEducativo),
+      f.idCiudad ? this.ciudades().find(c => c.id === f.idCiudad)?.nombre ?? 'Una ciudad' : f.idPais ? this.paises().find(p => p.id === f.idPais)?.nombre ?? 'Un país' : null,
+    ].filter(Boolean);
+    return partes.length ? partes.join(' · ') : 'Todos los programas finalizados';
   });
 
-  constructor(
-    private reporteService: ReporteService,
-    private programaService: ProgramaService,
-    private ubicacionService: UbicacionService,
-  ) {}
+  constructor(private reporteService: ReporteService, private programaService: ProgramaService, private ubicacionService: UbicacionService,
+    private confirmDialog: ConfirmDialogService, private toast: ToastService) {}
 
   ngOnInit(): void {
-    this.programaService.listarTodos().subscribe(d => this.programas.set(d));
-    this.ubicacionService.listarPaises().subscribe(d => this.paises.set(d));
-    this.generar();
+    this.reporteService.opciones().subscribe({ next: o => this.opciones.set(o), error: () => this.errorOpciones.set(true) });
+    this.programaService.listarTodos().subscribe(p => this.programas.set(p));
+    this.ubicacionService.listarPaises().subscribe(p => this.paises.set(p));
+    this.cargarGuardados();
   }
 
-  setTipoPrograma(t: TipoPrograma | null): void {
-    this.filtro.update(f => ({ ...f, tipoPrograma: t, idPrograma: null }));
-    this.generar();
+  usarModelo(m: { nombre: string; configuracion: Omit<ConfiguracionReporte, 'filtro'> }): void {
+    this.empezar({ filtro: {}, ...m.configuracion }, m.nombre, null);
+    this.ir('resultado');
   }
 
-  setPais(idPais: number | null): void {
-    this.ciudades.set([]);
-    this.filtro.update(f => ({ ...f, idPais, idCiudad: null }));
-    if (idPais) {
-      this.ubicacionService.listarCiudades(idPais).subscribe(d => this.ciudades.set(d));
-    }
-    this.generar();
+  desdeCero(): void {
+    this.empezar({ filtro: {}, columnas: [], agrupaciones: [], indicadores: ['CANTIDAD'] }, '', null);
+    this.esResumen.set(true);
+    this.ir('filtros');
   }
 
-  actualizar<K extends keyof ReporteFiltro>(clave: K, valor: ReporteFiltro[K]): void {
-    this.filtro.update(f => ({ ...f, [clave]: valor }));
-    this.generar();
+  abrir(r: ReporteGuardado): void {
+    this.empezar(r.configuracion, r.nombre, r);
+    this.ir('resultado');
   }
 
-  limpiar(): void {
-    this.filtro.set({});
-    this.ciudades.set([]);
-    this.generar();
+  private empezar(c: ConfiguracionReporte, nombre: string, guardado: ReporteGuardado | null): void {
+    this.esResumen.set(c.agrupaciones.length > 0);
+    // Lo que no usa este reporte queda con valores razonables por si se cambia de resumen a lista.
+    this.config.set({
+      filtro: { ...c.filtro }, agrupaciones: [...c.agrupaciones],
+      columnas: c.columnas.length ? [...c.columnas] : [...COLUMNAS_INICIALES], indicadores: c.indicadores.length ? [...c.indicadores] : ['CANTIDAD'],
+    });
+    this.nombre.set(nombre);
+    this.abierto.set(guardado);
+    this.nombreNuevo.set(guardado?.nombre ?? '');
+    this.compartido.set(guardado?.puedeModificarse ? guardado.compartido : false);
+    this.cargarCiudades(c.filtro.idPais ?? null);
+    this.armando.set(true);
   }
 
-  generar(): void {
-    this.cargando.set(true);
-    this.error.set(null);
-    this.reporteService.listarBeneficiarios(this.filtro()).subscribe({
-      next: (d) => { this.beneficiarios.set(d); this.cargando.set(false); },
-      error: () => {
-        this.beneficiarios.set([]);
-        this.cargando.set(false);
-        this.error.set('No se pudo cargar el reporte. Verifica que el servidor esté disponible.');
-      },
+  volver(): void {
+    this.pedido?.unsubscribe();
+    this.armando.set(false);
+    this.cargarGuardados();
+  }
+
+  ir(paso: Paso): void {
+    this.paso.set(paso);
+    if (paso === 'resultado') this.generar();
+  }
+
+  filtrar(cambio: Partial<FiltroReporte>): void {
+    this.config.update(c => ({ ...c, filtro: { ...c.filtro, ...cambio } }));
+  }
+
+  elegirPais(idPais: number | null): void {
+    this.filtrar({ idPais, idCiudad: null });
+    this.cargarCiudades(idPais);
+  }
+
+  agrupar(posicion: 0 | 1, clave: string | null): void {
+    this.config.update(c => {
+      const [primera, segunda] = posicion === 0 ? [clave, c.agrupaciones[1]] : [c.agrupaciones[0], clave];
+      return { ...c, agrupaciones: primera ? [primera, ...(segunda && segunda !== primera ? [segunda] : [])] : [] };
     });
   }
 
-  badgeAprovechamiento(estado: EstadoAprovechamiento): string {
-    const map: Record<EstadoAprovechamiento, string> = {
-      PENDIENTE: 'bg-surface-high text-on-surface-variant',
-      APROBADO: 'bg-secondary-light text-on-secondary-container',
-      REPROBADO: 'bg-error-container text-on-error-container',
-      ABANDONO: 'bg-primary-fixed text-primary',
-    };
-    return map[estado] ?? 'bg-surface-high text-on-surface-variant';
+  elegido(lista: Lista, clave: string): boolean {
+    return this.config()[lista].includes(clave);
   }
 
-  async exportarExcel(): Promise<void> {
-    const datos = this.beneficiarios();
-    if (!datos.length) return;
+  // En el orden del catálogo, no en el de los clics: así el reporte no cambia de forma al marcar y desmarcar.
+  alternar(lista: Lista, clave: string): void {
+    const catalogo: OpcionReporte[] = this.opciones()?.[lista] ?? [];
+    this.config.update(c => {
+      const elegidas = c[lista].includes(clave) ? c[lista].filter(x => x !== clave) : [...c[lista], clave];
+      return { ...c, [lista]: catalogo.map(o => o.clave).filter(x => elegidas.includes(x)) };
+    });
+  }
+
+  generar(): void {
+    this.pedido?.unsubscribe();
+    this.tabla.set(null);
+    this.error.set(this.problema());
+    if (this.error()) return;
+    this.generando.set(true);
+    this.pedido = this.reporteService.generar(this.paraEnviar()).subscribe({
+      next: t => { this.generando.set(false); this.tabla.set(t); },
+      error: err => { this.generando.set(false); this.error.set(err.mensaje || 'No se pudo generar el reporte.'); },
+    });
+  }
+
+  private problema(): string {
+    const c = this.paraEnviar();
+    if (this.esResumen() && !c.agrupaciones.length) return 'Elige en «Qué mostrar» por cuál dato agrupar.';
+    if (this.esResumen() && !c.indicadores.length) return 'Elige en «Qué mostrar» al menos un indicador.';
+    if (!this.esResumen() && !c.columnas.length) return 'Elige en «Qué mostrar» al menos una columna.';
+    if (c.filtro.fechaDesde && c.filtro.fechaHasta && c.filtro.fechaDesde > c.filtro.fechaHasta) return 'El periodo está al revés: revisa las fechas en «A quiénes».';
+    return '';
+  }
+
+  async exportar(): Promise<void> {
+    const tabla = this.tabla();
+    if (!tabla) return;
     this.exportando.set(true);
-
+    const titulo = this.nombre() || 'Reporte de beneficiarios';
     try {
-      // Carga diferida: exceljs pesa ~960KB y solo hace falta al exportar, no al abrir la pantalla.
-      const { Workbook } = await import('exceljs');
-      const wb = new Workbook();
-      wb.creator = 'FUNPROEIB ANDES';
-      wb.created = new Date();
-
-      this.construirHojaBeneficiarios(wb, datos);
-      this.construirHojaResumen(wb, datos);
-
-      const buffer = await wb.xlsx.writeBuffer();
-      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-      const url = URL.createObjectURL(blob);
-      const enlace = document.createElement('a');
-      enlace.href = url;
-      enlace.download = `reporte-beneficiarios-${hoy()}.xlsx`;
-      enlace.click();
-      URL.revokeObjectURL(url);
+      const archivo = titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').toLowerCase();
+      await descargarExcel(titulo, `${this.textoFiltros()} · ${tabla.total} beneficiarios · Generado el ${textoCelda(hoy(), 'FECHA')}`, tabla, `${archivo}-${hoy()}.xlsx`);
+    } catch (e) {
+      console.error('Exportar a Excel', e);
+      this.toast.notificar('No se pudo generar el Excel', true);
     } finally {
       this.exportando.set(false);
     }
   }
 
-  private construirHojaBeneficiarios(wb: Workbook, datos: BeneficiarioReporte[]): void {
-    const columnas = [
-      { header: 'Nombre completo', width: 30 },
-      { header: 'CI', width: 14 },
-      { header: 'Correo', width: 28 },
-      { header: 'Teléfono', width: 16 },
-      { header: 'Género', width: 18 },
-      { header: 'Edad', width: 8 },
-      { header: 'Nivel educativo', width: 18 },
-      { header: 'Ciudad', width: 18 },
-      { header: 'País', width: 16 },
-      { header: 'Programa', width: 32 },
-      { header: 'Tipo', width: 12 },
-      { header: 'Edición', width: 14 },
-      { header: 'Finalizó', width: 14 },
-      { header: 'Estado final', width: 16 },
-    ];
-    const totalCols = columnas.length;
-
-    const hoja = wb.addWorksheet('Beneficiarios', {
-      views: [{ state: 'frozen', ySplit: 4 }],
-      pageSetup: { orientation: 'landscape', fitToPage: true },
-    });
-    columnas.forEach((col, i) => { hoja.getColumn(i + 1).width = col.width; });
-
-    hoja.mergeCells(1, 1, 1, totalCols);
-    const titulo = hoja.getCell(1, 1);
-    titulo.value = 'REPORTE DE BENEFICIARIOS — FUNPROEIB ANDES';
-    titulo.font = { bold: true, size: 14, color: { argb: BLANCO } };
-    titulo.alignment = { horizontal: 'center', vertical: 'middle' };
-    titulo.fill = fillSolido(TERRACOTA_OSCURO);
-    hoja.getRow(1).height = 26;
-
-    hoja.mergeCells(2, 1, 2, totalCols);
-    const subtitulo = hoja.getCell(2, 1);
-    const hoy = new Date().toLocaleDateString('es-BO', { year: 'numeric', month: 'long', day: 'numeric' });
-    subtitulo.value = `Generado el ${hoy}  ·  Total de beneficiarios: ${datos.length}`;
-    subtitulo.font = { italic: true, size: 10, color: { argb: 'FF374151' } };
-    subtitulo.alignment = { horizontal: 'center' };
-    hoja.getRow(2).height = 18;
-    hoja.getRow(3).height = 6;
-
-    const filaEncabezado = hoja.getRow(4);
-    columnas.forEach((col, i) => {
-      const celda = filaEncabezado.getCell(i + 1);
-      celda.value = col.header;
-      celda.font = { bold: true, color: { argb: BLANCO }, size: 11 };
-      celda.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-      celda.fill = fillSolido(TERRACOTA_OSCURO);
-      celda.border = bordeCompleto('FF9CA3AF');
-    });
-    filaEncabezado.height = 24;
-    hoja.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4, column: totalCols } };
-
-    datos.forEach((b, idx) => {
-      const fila = hoja.addRow([
-        b.nombreCompleto, b.ci, b.correo, b.telefono ?? '', LABEL_GENERO[b.genero], b.edad ?? null,
-        LABEL_NIVEL[b.nivelEducativo], b.ciudad ?? '', b.pais ?? '', b.nombrePrograma,
-        LABEL_TIPO[b.tipoPrograma], b.edicion ?? '', b.fechaFinPrograma, LABEL_APROVECHAMIENTO[b.estadoAprovechamiento],
-      ]);
-      const fondoFila = idx % 2 === 0 ? BLANCO : GRIS_FILA;
-      fila.eachCell((celda, colNumero) => {
-        celda.border = bordeCompleto(GRIS_BORDE);
-        celda.alignment = { vertical: 'middle', horizontal: colNumero === 6 ? 'center' : 'left' };
-        celda.fill = fillSolido(colNumero === 5 ? COLOR_GENERO[b.genero] : colNumero === 14 ? COLOR_APROVECHAMIENTO[b.estadoAprovechamiento] : fondoFila);
-      });
-      fila.getCell(1).font = { bold: true, color: { argb: TERRACOTA_OSCURO } };
+  guardar(comoCopia: boolean): void {
+    const nombre = this.nombreNuevo().trim();
+    if (!nombre) { this.toast.notificar('Escribe un nombre para guardarlo', true); return; }
+    const actual = this.abierto();
+    const request = { nombre, compartido: this.compartido(), configuracion: this.paraEnviar() };
+    this.guardando.set(true);
+    const pedido = actual?.puedeModificarse && !comoCopia ? this.reporteService.actualizar(actual.id, request) : this.reporteService.guardar(request);
+    pedido.subscribe({
+      next: r => { this.guardando.set(false); this.abierto.set(r); this.nombre.set(r.nombre); this.toast.notificar('Reporte guardado', false); },
+      error: err => { this.guardando.set(false); this.toast.notificar(err.mensaje || 'No se pudo guardar el reporte', true); },
     });
   }
 
-  private construirHojaResumen(wb: Workbook, datos: BeneficiarioReporte[]): void {
-    const hoja = wb.addWorksheet('Resumen');
-    hoja.getColumn(1).width = 30;
-    hoja.getColumn(2).width = 14;
+  async eliminar(r: ReporteGuardado): Promise<void> {
+    const confirmado = await this.confirmDialog.confirmar({
+      titulo: 'Eliminar reporte guardado',
+      mensaje: `¿Eliminar «${r.nombre}»?${r.compartido ? ' Dejará de verlo todo el equipo.' : ''} Los datos de los beneficiarios no se tocan.`,
+      textoConfirmar: 'Eliminar', peligroso: true,
+    });
+    if (!confirmado) return;
+    this.reporteService.eliminar(r.id).subscribe({
+      next: () => { this.guardados.update(l => l.filter(x => x.id !== r.id)); this.toast.notificar('Reporte eliminado', false); },
+      error: err => this.toast.notificar(err.mensaje || 'No se pudo eliminar', true),
+    });
+  }
 
-    hoja.mergeCells(1, 1, 1, 2);
-    const titulo = hoja.getCell(1, 1);
-    titulo.value = 'RESUMEN DEL REPORTE';
-    titulo.font = { bold: true, size: 13, color: { argb: BLANCO } };
-    titulo.alignment = { horizontal: 'center', vertical: 'middle' };
-    titulo.fill = fillSolido(TERRACOTA_OSCURO);
-    hoja.getRow(1).height = 24;
+  /** En palabras: "Resumen por ciudad y resultado final" o "Lista con 8 columnas". */
+  resumenDe(c: ConfiguracionReporte): string {
+    if (!c.agrupaciones.length) return this.armando() && this.esResumen() ? 'Resumen' : `Lista con ${c.columnas.length} ${c.columnas.length === 1 ? 'columna' : 'columnas'}`;
+    const titulo = (clave: string) => (this.opciones()?.agrupaciones.find(a => a.clave === clave)?.titulo ?? clave).toLowerCase();
+    return 'Resumen por ' + c.agrupaciones.map(titulo).join(' y ');
+  }
 
-    let fila = 3;
-    const filaTotal = hoja.getRow(fila++);
-    filaTotal.getCell(1).value = 'Total de beneficiarios';
-    filaTotal.getCell(2).value = datos.length;
-    filaTotal.eachCell(c => { c.font = { bold: true }; c.border = bordeCompleto(GRIS_BORDE); });
+  esNumero(tipo: string): boolean {
+    return tipo === 'ENTERO' || tipo === 'DECIMAL' || tipo === 'PORCENTAJE';
+  }
 
-    fila++;
-    const encabezadoGenero = hoja.getRow(fila++);
-    encabezadoGenero.getCell(1).value = 'Por género';
-    encabezadoGenero.getCell(1).font = { bold: true, color: { argb: BLANCO } };
-    encabezadoGenero.getCell(2).font = { bold: true, color: { argb: BLANCO } };
-    [1, 2].forEach(c => { encabezadoGenero.getCell(c).fill = fillSolido(TERRACOTA_OSCURO); });
+  nombrePrograma(p: ProgramaResponse | undefined): string {
+    return p ? p.nombre + (p.edicion ? ` (${p.edicion})` : '') : 'Un programa';
+  }
 
-    for (const g of this.generos) {
-      const r = hoja.getRow(fila++);
-      r.getCell(1).value = LABEL_GENERO[g];
-      r.getCell(2).value = this.resumenGenero()[g] ?? 0;
-      r.eachCell(c => { c.border = bordeCompleto(GRIS_BORDE); c.fill = fillSolido(COLOR_GENERO[g]); });
-    }
+  private cargarGuardados(): void {
+    this.errorGuardados.set(false);
+    this.reporteService.listarGuardados().subscribe({ next: r => this.guardados.set(r), error: () => this.errorGuardados.set(true) });
+  }
 
-    fila++;
-    const encabezadoTipo = hoja.getRow(fila++);
-    encabezadoTipo.getCell(1).value = 'Por tipo de programa';
-    encabezadoTipo.getCell(1).font = { bold: true, color: { argb: BLANCO } };
-    encabezadoTipo.getCell(2).font = { bold: true, color: { argb: BLANCO } };
-    [1, 2].forEach(c => { encabezadoTipo.getCell(c).fill = fillSolido(TERRACOTA_OSCURO); });
-
-    for (const t of this.tipos) {
-      const cantidad = datos.filter(b => b.tipoPrograma === t).length;
-      const r = hoja.getRow(fila++);
-      r.getCell(1).value = LABEL_TIPO[t];
-      r.getCell(2).value = cantidad;
-      r.eachCell(c => c.border = bordeCompleto(GRIS_BORDE));
-    }
-
-    fila++;
-    const encabezadoAprovechamiento = hoja.getRow(fila++);
-    encabezadoAprovechamiento.getCell(1).value = 'Por estado final de aprovechamiento';
-    encabezadoAprovechamiento.getCell(1).font = { bold: true, color: { argb: BLANCO } };
-    encabezadoAprovechamiento.getCell(2).font = { bold: true, color: { argb: BLANCO } };
-    [1, 2].forEach(c => { encabezadoAprovechamiento.getCell(c).fill = fillSolido(TERRACOTA_OSCURO); });
-
-    for (const e of this.estadosAprovechamiento) {
-      const cantidad = datos.filter(b => b.estadoAprovechamiento === e).length;
-      const r = hoja.getRow(fila++);
-      r.getCell(1).value = LABEL_APROVECHAMIENTO[e];
-      r.getCell(2).value = cantidad;
-      r.eachCell(c => { c.border = bordeCompleto(GRIS_BORDE); c.fill = fillSolido(COLOR_APROVECHAMIENTO[e]); });
-    }
+  private cargarCiudades(idPais: number | null): void {
+    this.pedidoCiudades?.unsubscribe();
+    this.ciudades.set([]);
+    if (idPais) this.pedidoCiudades = this.ubicacionService.listarCiudades(idPais).subscribe(c => this.ciudades.set(c));
   }
 }
