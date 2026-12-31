@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, Signal, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -8,10 +9,12 @@ import { ConfirmDialogService } from '../../shared/services/confirm-dialog.servi
 import { ReqDocumentoService } from '../../../application/services/reqdoc.service';
 import { PreguntaService, RespuestaService } from '../../../application/services/pregunta.service';
 import { PostulacionResponse } from '../../../domain/models/postulacion.model';
-import { DocumentoResponse, ReqDocumentoResponse, TipoDocumento } from '../../../domain/models/documento.model';
+import { DatosDocumento, DocumentoResponse, DocumentoVersion, ReqDocumentoResponse, TipoDocumento } from '../../../domain/models/documento.model';
 import { PreguntaResponse, RespuestaResponse } from '../../../domain/models/pregunta.model';
 import { ToastService } from '../../shared/services/toast.service';
-import { badgePostulacion } from '../../shared/utils/estado-colores';
+import { abrirBlob, abrirEnlace, esEnlaceWeb } from '../../shared/utils/abrir-documento';
+import { hoy } from '../../shared/utils/documentos';
+import { badgeDocumento, badgePostulacion, labelDocumento } from '../../shared/utils/estado-colores';
 import { errorDeRespuesta, preguntasQueAplican, respuestaLegible } from '../../../domain/rules/respuestas';
 import { CampoRespuestaComponent } from './campo-respuesta';
 
@@ -19,7 +22,7 @@ type PasoPostulacion = 'documentos' | 'preguntas' | 'revision';
 
 @Component({
   selector: 'app-portal-postulacion-detalle',
-  imports: [FormsModule, RouterLink, CampoRespuestaComponent],
+  imports: [DatePipe, FormsModule, RouterLink, CampoRespuestaComponent],
   template: `
   <div class="max-w-3xl mx-auto">
     <nav class="text-xs text-on-surface-variant mb-4 flex items-center gap-1">
@@ -62,7 +65,8 @@ type PasoPostulacion = 'documentos' | 'preguntas' | 'revision';
             <p class="mb-4 text-on-surface-variant">Sube cada archivo en el formato indicado. Puedes seguir otro día: lo que cargues queda guardado.</p>
             <div class="space-y-2">
               @for (req of requisitos(); track req.id) {
-                <div class="flex items-center justify-between gap-3 bg-surface-low rounded-lg px-4 py-3">
+                <div class="bg-surface-low rounded-lg px-4 py-3">
+                <div class="flex items-center justify-between gap-3 flex-wrap">
                   <div class="flex-1">
                     <p class="text-sm font-semibold">{{ req.nombreDocumento }}
                       <span class="text-xs ml-1" [class]="req.obligatorio ? 'text-primary' : 'text-on-surface-variant'">{{ req.obligatorio ? '(obligatorio)' : '(opcional)' }}</span>
@@ -71,20 +75,36 @@ type PasoPostulacion = 'documentos' | 'preguntas' | 'revision';
                   </div>
                   @if (docDe(req.id); as doc) {
                     <div class="flex items-center gap-2">
-                      <span class="px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1" [class]="doc.verificado ? 'bg-secondary-light text-on-secondary-container' : 'bg-primary-fixed text-primary'">
-                        <span class="material-symbols-outlined text-[16px]">{{ doc.verificado ? 'verified' : 'schedule' }}</span>
-                        {{ doc.verificado ? 'Verificado' : 'Cargado' }}
-                      </span>
+                      <span class="px-3 py-1 etiqueta" [class]="badgeDocumento(doc.estado)">{{ labelDocumento(doc.estado) }}</span>
                       <button type="button" (click)="verDocumento(doc)" class="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
                         <span class="material-symbols-outlined text-[16px]">visibility</span> Ver
                       </button>
-                      @if (esEditable() && !doc.verificado) {
+                      @if (doc.puedeQuitarse) {
                         <button type="button" (click)="quitarDocumento(doc)" class="text-xs font-semibold text-error hover:underline flex items-center gap-1">
                           <span class="material-symbols-outlined text-[16px]">delete</span> Quitar
                         </button>
                       }
                     </div>
-                  } @else if (esEditable()) {
+                  } @else if (!esEditable()) {
+                    <span class="text-xs text-error font-semibold">No cargado</span>
+                  }
+                </div>
+                @if (docDe(req.id); as doc) {
+                  @if (doc.motivo) {
+                    <p class="mt-3 p-3 rounded-lg bg-error-container text-on-error-container text-sm break-words whitespace-pre-line"><b>Debes corregirlo:</b> {{ doc.motivo }}</p>
+                  }
+                }
+                @if (esEditable() && admiteEntrega(req.id)) {
+                  <div class="mt-3">
+                    @if (docDe(req.id)) { <p class="text-xs font-semibold mb-1">Subir versión corregida</p> }
+                    <div class="flex gap-2 flex-wrap mb-2">
+                      <label class="text-xs text-on-surface-variant">Quién lo emitió (opcional)
+                        <input [(ngModel)]="datosDe(req.id).emisor" maxlength="150" class="campo block w-56 max-w-full" placeholder="Ej.: Universidad Mayor de San Simón" />
+                      </label>
+                      <label class="text-xs text-on-surface-variant">Fecha de emisión (opcional)
+                        <input type="date" [(ngModel)]="datosDe(req.id).fechaEmision" [max]="hoy" class="campo block" />
+                      </label>
+                    </div>
                     @if (req.tipoPermitido !== 'ENLACE') {
                       <div>
                         <div class="flex items-center gap-2">
@@ -106,9 +126,24 @@ type PasoPostulacion = 'documentos' | 'preguntas' | 'revision';
                         @if (erroresCampo['doc-' + req.id]) { <p class="text-xs text-error mt-1">Campo requerido</p> }
                       </div>
                     }
-                  } @else {
-                    <span class="text-xs text-error font-semibold">No cargado</span>
+                  </div>
+                }
+                @if (docDe(req.id); as doc) {
+                  @if (doc.versiones.length > 1) {
+                    <details class="mt-2">
+                      <summary class="text-xs font-semibold text-on-surface-variant cursor-pointer">Versiones anteriores ({{ doc.versiones.length - 1 }})</summary>
+                      <ul class="mt-2 space-y-1">
+                        @for (v of doc.versiones.slice(0, -1); track v.numero) {
+                          <li class="text-xs">
+                            <b>Versión {{ v.numero }}</b> · {{ v.fechaCarga | date:'dd/MM/yyyy HH:mm' }}
+                            <button type="button" (click)="verDocumento(doc, v)" [attr.aria-label]="'Ver versión ' + v.numero" class="ml-1 font-semibold text-primary hover:underline">Ver</button>
+                            @if (v.motivo) { <span class="block text-on-surface-variant break-words">{{ v.motivo }}</span> }
+                          </li>
+                        }
+                      </ul>
+                    </details>
                   }
+                }
                 </div>
               } @empty { <p class="text-sm text-on-surface-variant">Este programa no pide documentos.</p> }
             </div>
@@ -233,6 +268,8 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   rutas: Record<number, string> = {};
   archivos: Record<number, File> = {};
   subiendo: Record<number, boolean> = {};
+  datos: Record<number, DatosDocumento> = {};
+  hoy = hoy();
   erroresCampo: Record<string, boolean> = {};
   erroresRespuesta: Record<number, string | null> = {};
 
@@ -240,9 +277,10 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   preguntasVisibles = computed(() => preguntasQueAplican(this.preguntas(),
     Object.fromEntries(Object.entries(this.respuestas()).map(([id, r]) => [id, r.respuesta]))));
 
-  /** Lo obligatorio que aún no entregó, con el paso donde se completa. */
+  /** Lo obligatorio que aún no entregó o que debe corregir, con el paso donde se completa. */
   faltantes = computed<{ nombre: string; paso: PasoPostulacion }[]>(() => [
-    ...this.requisitos().filter(r => r.obligatorio && !this.docDe(r.id)).map(r => ({ nombre: r.nombreDocumento, paso: 'documentos' as const })),
+    ...this.requisitos().filter(r => r.obligatorio && this.admiteEntrega(r.id))
+      .map(r => ({ nombre: r.nombreDocumento + (this.docDe(r.id) ? ' (corregir)' : ''), paso: 'documentos' as const })),
     ...this.preguntasVisibles().filter(q => q.obligatoria && !this.respuestas()[q.id]).map(q => ({ nombre: q.enunciado, paso: 'preguntas' as const })),
   ]);
 
@@ -303,6 +341,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   }
 
   private cargarDependencias(po: PostulacionResponse): void {
+    // Juntos: si se mostraran los requisitos sin saber qué se entregó, una corrección no partiría de los datos de la versión observada.
     forkJoin({
       requisitos: this.reqDocService.listarPorPrograma(po.idPrograma),
       documentos: this.documentoService.listarPorPostulacion(po.id),
@@ -319,7 +358,7 @@ export class PortalPostulacionDetalleComponent implements OnInit {
         // Empieza donde quedó: en lo primero que falta.
         if (po.estado === 'INCOMPLETA') this.paso.set(this.faltantes()[0]?.paso ?? 'revision');
       },
-      error: () => this.errorCarga.set(true),
+      error: () => { this.errorCarga.set(true); this.notificar('No se pudieron cargar los documentos. Actualiza la página.', true); },
     });
   }
 
@@ -341,18 +380,46 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     return this.documentos().find(d => d.idReqDocumento === idReq);
   }
 
+  /** Lo escrito para la próxima entrega; una corrección parte de los datos de la versión observada. */
+  datosDe(idReq: number): DatosDocumento {
+    if (!this.datos[idReq]) {
+      const actual = this.docDe(idReq)?.versiones.at(-1);
+      this.datos[idReq] = { emisor: actual?.emisor ?? null, fechaEmision: actual?.fechaEmision ?? null };
+    }
+    return this.datos[idReq];
+  }
+
+  /** Falta entregarlo, o hay que corregirlo. */
+  admiteEntrega(idReq: number): boolean {
+    const doc = this.docDe(idReq);
+    return !doc || doc.estado === 'OBSERVADO';
+  }
+
+  // Una corrección devuelve el mismo documento, con otra versión.
+  private documentoEntregado(doc: DocumentoResponse): void {
+    this.documentos.update(l => [...l.filter(d => d.id !== doc.id), doc]);
+    delete this.rutas[doc.idReqDocumento];
+    delete this.datos[doc.idReqDocumento];
+  }
+
   subirEnlace(req: ReqDocumentoResponse): void {
     const ruta = this.rutas[req.id];
     if (!ruta) { this.erroresCampo['doc-' + req.id] = true; return; }
-    this.documentoService.registrar({ idPostulacion: this.idPostulacion, idReqDocumento: req.id, rutaArchivo: ruta, tipo: req.tipoPermitido as TipoDocumento })
+    this.documentoService.registrar({ idPostulacion: this.idPostulacion, idReqDocumento: req.id, rutaArchivo: ruta, tipo: req.tipoPermitido as TipoDocumento, ...this.datosParaEnviar(req.id) })
       .subscribe({
         next: (doc) => {
-          this.documentos.update(l => [...l, doc]);
+          this.documentoEntregado(doc);
           this.refrescarEstado();
           this.notificar('Documento cargado', false);
         },
         error: (err) => this.notificar(err.mensaje || 'Error al subir documento', true),
       });
+  }
+
+  // Un campo de fecha vaciado queda en '' y el servidor espera null.
+  private datosParaEnviar(idReq: number): DatosDocumento {
+    const { emisor, fechaEmision } = this.datosDe(idReq);
+    return { emisor: emisor || null, fechaEmision: fechaEmision || null };
   }
 
   archivoSeleccionado(event: Event, req: ReqDocumentoResponse): void {
@@ -365,11 +432,11 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     const archivo = this.archivos[req.id];
     if (!archivo) { this.erroresCampo['doc-' + req.id] = true; return; }
     this.subiendo[req.id] = true;
-    this.documentoService.subirArchivo(this.idPostulacion, req.id, archivo).subscribe({
+    this.documentoService.subirArchivo(this.idPostulacion, req.id, archivo, this.datosParaEnviar(req.id)).subscribe({
       next: (doc) => {
         delete this.subiendo[req.id];
         delete this.archivos[req.id];
-        this.documentos.update(l => [...l, doc]);
+        this.documentoEntregado(doc);
         this.refrescarEstado();
         this.notificar('Documento cargado', false);
       },
@@ -399,18 +466,17 @@ export class PortalPostulacionDetalleComponent implements OnInit {
     });
   }
 
-  // El endpoint exige el JWT de quien lo pide; un <a href> normal no manda ese header, hay que pedirlo por HttpClient.
-  verDocumento(doc: DocumentoResponse): void {
-    if (doc.tipo === 'ENLACE') {
-      window.open(doc.rutaArchivo, '_blank', 'noopener');
+  verDocumento(doc: DocumentoResponse, version: DocumentoVersion = doc.versiones[doc.versiones.length - 1]): void {
+    if (version.tipo === 'ENLACE') {
+      if (!esEnlaceWeb(version.enlace)) { this.notificar('El enlace no es una dirección web válida.', true); return; }
+      this.documentoService.registrarConsultaDeEnlace(doc.id, version.numero).subscribe({
+        next: () => abrirEnlace(version.enlace!),
+        error: () => this.notificar('No se pudo abrir el enlace.', true),
+      });
       return;
     }
-    this.documentoService.obtenerArchivo(doc.id).subscribe({
-      next: (blob) => {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-      },
+    this.documentoService.obtenerArchivo(doc.id, 'CONSULTA', version.numero).subscribe({
+      next: abrirBlob,
       error: () => this.notificar('No se pudo abrir el archivo.', true),
     });
   }
@@ -491,6 +557,8 @@ export class PortalPostulacionDetalleComponent implements OnInit {
   }
 
   badge = badgePostulacion;
+  badgeDocumento = badgeDocumento;
+  labelDocumento = labelDocumento;
 
   private notificar(msg: string, error: boolean): void {
     this.toast.notificar(msg, error);

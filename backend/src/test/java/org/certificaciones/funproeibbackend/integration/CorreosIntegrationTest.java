@@ -85,10 +85,13 @@ class CorreosIntegrationTest {
     }
 
     private void esperarEstado(EstadoCorreo estado) throws InterruptedException {
-        for (int i = 0; i < 100 && (ultimo().getEstado() != estado || ultimo().getIntentos() == 0); i++) {
+        // Una sola lectura por vuelta: entre dos, el envío en segundo plano puede cambiar el estado.
+        CorreoSaliente correo = ultimo();
+        for (int i = 0; i < 100 && (correo.getEstado() != estado || correo.getIntentos() == 0); i++) {
             Thread.sleep(50);
+            correo = ultimo();
         }
-        assertThat(ultimo().getEstado()).isEqualTo(estado);
+        assertThat(correo.getEstado()).isEqualTo(estado);
     }
 
     private void adelantarReloj() {

@@ -44,6 +44,7 @@ import org.certificaciones.funproeibbackend.domain.repository.RespuestaPostulaci
 import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.certificaciones.funproeibbackend.domain.repository.AccesoDocumentoRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -108,7 +109,8 @@ class UsuarioServiceImplTest {
     void setUp() {
         var almacenamiento = new AlmacenamientoArchivosLocal(carpetaSubidas.toString());
         var baja = new BajaDeCuentaService(usuarioRepository, postulacionRepository, historialRepository, avanceModuloRepository, evaluacionRepository,
-                detalleEvaluacionRepository, respuestaPostulacionRepository, documentoRepository, correoRepository, almacenamiento);
+                detalleEvaluacionRepository, respuestaPostulacionRepository, documentoRepository,
+                mock(AccesoDocumentoRepository.class), correoRepository, almacenamiento);
         service = new UsuarioServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService,
                 postulacionRepository, evaluacionRepository, programaRepository, baja, new AccesoProgramaService(), new UsuarioActualSpring());
         registro = new RegistroCuentaServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService, almacenamiento);

@@ -6,6 +6,7 @@ import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchi
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -15,6 +16,7 @@ import java.nio.file.Paths;
 
 // Guarda los archivos en disco bajo app.uploads.dir, sin permitir salir de esa carpeta (path traversal).
 @Component
+@ConditionalOnProperty(name = "app.storage.tipo", havingValue = "local", matchIfMissing = true)
 public class AlmacenamientoArchivosLocal implements AlmacenamientoArchivos {
 
     private final Path raiz;
@@ -50,10 +52,9 @@ public class AlmacenamientoArchivosLocal implements AlmacenamientoArchivos {
             throw new ResourceNotFoundException(mensajeNoDisponible);
         }
         try {
-            String contentType = Files.probeContentType(archivo);
             return ArchivoDescargable.builder()
-                    .ubicacion(archivo.toUri())
-                    .contentType(contentType != null ? contentType : "application/octet-stream")
+                    .contenido(Files.readAllBytes(archivo))
+                    .contentType(TipoContenido.de(ruta))
                     .nombreArchivo(nombreArchivo)
                     .build();
         } catch (IOException e) {

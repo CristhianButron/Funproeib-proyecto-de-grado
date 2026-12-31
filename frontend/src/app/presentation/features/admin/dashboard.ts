@@ -2,6 +2,7 @@ import { Component, OnInit, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CorreoService } from '../../../application/services/correo.service';
 import { CriterioService } from '../../../application/services/criterio.service';
+import { DocumentoService } from '../../../application/services/documento.service';
 import { PostulacionService } from '../../../application/services/postulacion.service';
 import { ProgramaService } from '../../../application/services/programa.service';
 import { UsuarioService } from '../../../application/services/usuario.service';
@@ -9,7 +10,7 @@ import { ProgramaResponse } from '../../../domain/models/programa.model';
 import { UsuarioResponse } from '../../../domain/models/usuario.model';
 import { badgePrograma } from '../../shared/utils/estado-colores';
 
-interface Tarea { titulo: string; detalle: string; accion: string; ruta: (string | number)[]; paso?: string; }
+interface Tarea { titulo: string; detalle: string; accion: string; ruta: (string | number)[]; parametros?: Record<string, string>; }
 
 @Component({
   selector: 'app-admin-dashboard',
@@ -31,7 +32,7 @@ interface Tarea { titulo: string; detalle: string; accion: string; ruta: (string
                 <p class="font-semibold break-words">{{ t.titulo }}</p>
                 <p class="text-sm text-on-surface-variant">{{ t.detalle }}</p>
               </div>
-              <a [routerLink]="t.ruta" [queryParams]="t.paso ? { paso: t.paso } : {}" class="px-4 py-2 rounded-lg border border-primary text-primary font-semibold hover:bg-primary-fixed transition-colors">{{ t.accion }}</a>
+              <a [routerLink]="t.ruta" [queryParams]="t.parametros ?? {}" class="px-4 py-2 rounded-lg border border-primary text-primary font-semibold hover:bg-primary-fixed transition-colors">{{ t.accion }}</a>
             </li>
           }
         </ul>
@@ -86,6 +87,7 @@ export class AdminDashboardComponent implements OnInit {
   programas = signal<ProgramaResponse[]>([]);
   cargando = signal(true);
   pendientesIdentidad = signal<UsuarioResponse[]>([]);
+  documentosPorRevisar = signal(0);
   porEvaluar = signal(0);
   porDecidir = signal(0);
   correosFallidos = signal(0);
@@ -110,11 +112,12 @@ export class AdminDashboardComponent implements OnInit {
     if (this.sinCriterios()) lista.push({ titulo: 'Definir los criterios de evaluación', detalle: 'Sin criterios activos no se puede calificar ni abrir programas.', accion: 'Definir', ruta: ['/admin/configuracion/criterios'] });
     const cuentas = this.pendientesIdentidad().length;
     if (cuentas) lista.push({ titulo: varias(cuentas, 'cuenta por verificar', 'cuentas por verificar'), detalle: 'Compara el carnet con los datos registrados.', accion: 'Verificar', ruta: cuentas === 1 ? ['/admin/usuarios', this.pendientesIdentidad()[0].id] : ['/admin/usuarios'] });
+    if (this.documentosPorRevisar()) lista.push({ titulo: varias(this.documentosPorRevisar(), 'documento por revisar', 'documentos por revisar'), detalle: 'Apruébalos o indica qué debe corregirse.', accion: 'Revisar', ruta: ['/admin/documentos'], parametros: { estado: 'PENDIENTE' } });
     if (this.porEvaluar()) lista.push({ titulo: varias(this.porEvaluar(), 'postulación por evaluar', 'postulaciones por evaluar'), detalle: 'Ya entregaron todo y esperan su calificación.', accion: 'Evaluar', ruta: ['/admin/evaluaciones'] });
     if (this.porDecidir()) lista.push({ titulo: varias(this.porDecidir(), 'postulación por decidir', 'postulaciones por decidir'), detalle: 'Ya están calificadas. Falta aceptar o rechazar.', accion: 'Decidir', ruta: ['/admin/evaluaciones'] });
     if (this.correosFallidos()) lista.push({ titulo: varias(this.correosFallidos(), 'correo no se pudo enviar', 'correos no se pudieron enviar'), detalle: 'El sistema ya no los reintentará solo.', accion: 'Revisar', ruta: ['/admin/correos'] });
     for (const p of this.programas().filter(x => x.estado === 'BORRADOR')) {
-      lista.push({ titulo: `Terminar de configurar «${p.nombre}»${p.edicion ? ' ' + p.edicion : ''}`, detalle: 'Está en borrador: todavía no recibe postulaciones.', accion: 'Continuar', ruta: ['/admin/programas', p.id], paso: 'revision' });
+      lista.push({ titulo: `Terminar de configurar «${p.nombre}»${p.edicion ? ' ' + p.edicion : ''}`, detalle: 'Está en borrador: todavía no recibe postulaciones.', accion: 'Continuar', ruta: ['/admin/programas', p.id], parametros: { paso: 'revision' } });
     }
     return lista;
   });
@@ -127,6 +130,7 @@ export class AdminDashboardComponent implements OnInit {
     private postulacionService: PostulacionService,
     private criterioService: CriterioService,
     private correoService: CorreoService,
+    private documentoService: DocumentoService,
   ) {}
 
   ngOnInit(): void {
@@ -136,6 +140,8 @@ export class AdminDashboardComponent implements OnInit {
       error: () => { fallo(); this.cargando.set(false); },
     });
     this.usuarioService.listarPendientesIdentidad().subscribe({ next: (d) => this.pendientesIdentidad.set(d), error: fallo });
+    // Solo interesa el total: se pide la página más chica.
+    this.documentoService.buscar({ estado: 'PENDIENTE' }, 0, 1).subscribe({ next: (p) => this.documentosPorRevisar.set(p.totalElementos), error: fallo });
     this.postulacionService.listarPorEstado('PENDIENTE').subscribe({ next: (d) => this.porEvaluar.set(d.length), error: fallo });
     this.postulacionService.listarPorEstado('EVALUADA').subscribe({ next: (d) => this.porDecidir.set(d.length), error: fallo });
     this.criterioService.listarTodos().subscribe({ next: (d) => this.sinCriterios.set(!d.some(c => c.activo)), error: fallo });

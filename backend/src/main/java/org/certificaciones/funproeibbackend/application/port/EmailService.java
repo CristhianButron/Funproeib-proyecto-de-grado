@@ -18,5 +18,8 @@ public interface EmailService {
     void enviarRecordatorioPostulacion(String destinatario, String nombre, String nombrePrograma, LocalDate fechaInicio,
                                        List<String> faltantes, String clave);
 
+    void enviarDocumentoObservado(String destinatario, String nombre, String nombrePrograma, String nombreDocumento, String motivo,
+                                  Long idPostulacion, Long idDocumento);
+
     void enviarCuentaCreadaPorAdmin(String destinatario, String nombre, String contrasenaTemporal);
 }

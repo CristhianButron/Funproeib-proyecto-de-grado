@@ -5,6 +5,7 @@ import org.certificaciones.funproeibbackend.domain.model.Documento;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.ReqDocumento;
 import org.certificaciones.funproeibbackend.domain.model.RespuestaPostulacion;
+import org.certificaciones.funproeibbackend.domain.model.enums.EstadoDocumento;
 import org.certificaciones.funproeibbackend.domain.model.enums.EstadoPostulacion;
 import org.certificaciones.funproeibbackend.domain.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.domain.repository.PostulacionRepository;
@@ -55,8 +56,8 @@ public class PostulacionCompletitudServiceImpl implements PostulacionCompletitud
                 transiciones.aplicar(postulacion, EstadoPostulacion.PENDIENTE, "Requisitos y preguntas completos");
             }
         } else if (postulacion.getEstado() != EstadoPostulacion.INCOMPLETA) {
-            // Se eliminó algo que hacía falta: vuelve a INCOMPLETA hasta que se complete de nuevo.
-            transiciones.aplicar(postulacion, EstadoPostulacion.INCOMPLETA, "Falta un requisito o una respuesta");
+            // Se eliminó u observó algo que hacía falta: vuelve a INCOMPLETA hasta que se complete de nuevo.
+            transiciones.aplicar(postulacion, EstadoPostulacion.INCOMPLETA, "Falta un requisito o una respuesta, o hay un documento observado");
         }
     }
 
@@ -66,12 +67,18 @@ public class PostulacionCompletitudServiceImpl implements PostulacionCompletitud
         Long idPrograma = postulacion.getPrograma().getId();
         List<String> faltantes = new ArrayList<>();
 
-        // 1) Los documentos obligatorios que no están cargados
+        // 1) Los documentos obligatorios que no están cargados, o que esperan una corrección
         List<Documento> cargados = documentoRepository.findByPostulacionId(postulacion.getId());
         reqDocumentoRepository.findByProgramaId(idPrograma).stream()
                 .filter(ReqDocumento::getObligatorio)
-                .filter(req -> cargados.stream().noneMatch(doc -> doc.getReqDocumento().getId().equals(req.getId())))
-                .forEach(req -> faltantes.add(req.getNombreDocumento()));
+                .forEach(req -> cargados.stream().filter(doc -> doc.getReqDocumento().getId().equals(req.getId())).findFirst()
+                        .ifPresentOrElse(
+                                doc -> {
+                                    if (doc.getEstado() == EstadoDocumento.OBSERVADO) {
+                                        faltantes.add(req.getNombreDocumento() + " (observado: falta la versión corregida)");
+                                    }
+                                },
+                                () -> faltantes.add(req.getNombreDocumento())));
 
         // 2) Las preguntas obligatorias que le corresponden según sus respuestas y no están respondidas
         Map<Long, String> respuestas = RespuestaPostulacion.porPregunta(respuestaRepository.findByPostulacionId(postulacion.getId()));

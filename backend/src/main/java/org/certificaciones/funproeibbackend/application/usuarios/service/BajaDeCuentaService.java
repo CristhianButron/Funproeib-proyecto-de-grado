@@ -5,7 +5,8 @@ import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchi
 import org.certificaciones.funproeibbackend.domain.model.Documento;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
-import org.certificaciones.funproeibbackend.domain.model.enums.TipoDocumento;
+import org.certificaciones.funproeibbackend.domain.model.enums.RolUsuario;
+import org.certificaciones.funproeibbackend.domain.repository.AccesoDocumentoRepository;
 import org.certificaciones.funproeibbackend.domain.repository.AvanceModuloRepository;
 import org.certificaciones.funproeibbackend.domain.repository.CorreoSalienteRepository;
 import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionRepository;
@@ -35,6 +36,7 @@ public class BajaDeCuentaService {
     private final DetalleEvaluacionRepository detalleEvaluacionRepository;
     private final RespuestaPostulacionRepository respuestaRepository;
     private final DocumentoRepository documentoRepository;
+    private final AccesoDocumentoRepository accesoDocumentoRepository;
     private final CorreoSalienteRepository correoRepository;
     private final AlmacenamientoArchivos almacenamiento;
 
@@ -43,6 +45,10 @@ public class BajaDeCuentaService {
         List<Postulacion> postulaciones = postulacionRepository.findByUsuarioId(usuario.getId());
         postulaciones.forEach(p -> eliminarContenido(p.getId()));
         postulacionRepository.deleteAll(postulaciones);
+        // Lo que consultó un administrador o evaluador se conserva: es el registro de quién vio documentos de otras personas.
+        if (usuario.getRol() == RolUsuario.POSTULANTE) {
+            accesoDocumentoRepository.deleteByIdUsuario(usuario.getId());
+        }
         correoRepository.deleteByDestinatario(usuario.getCorreo());
 
         eliminarArchivo(usuario.getRutaCarnetAnverso());
@@ -60,9 +66,9 @@ public class BajaDeCuentaService {
         respuestaRepository.deleteAll(respuestaRepository.findByPostulacionId(idPostulacion));
 
         List<Documento> documentos = documentoRepository.findByPostulacionId(idPostulacion);
-        documentos.stream()
-                .filter(d -> d.getTipo() != TipoDocumento.ENLACE)
-                .forEach(d -> eliminarArchivo(d.getRutaArchivo()));
+        // Todas las versiones, no solo la actual.
+        documentos.forEach(d -> d.rutasDeArchivos().forEach(this::eliminarArchivo));
+        accesoDocumentoRepository.deleteByIdDocumentoIn(documentos.stream().map(Documento::getId).toList());
         documentoRepository.deleteAll(documentos);
     }
 

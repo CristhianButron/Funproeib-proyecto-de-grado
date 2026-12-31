@@ -109,8 +109,8 @@ import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
                 </tr>
               } @empty {
                 <tr><td colspan="4" class="px-6 py-10 text-center text-on-surface-variant">
-                  @if (busqueda.trim()) {
-                    Ningún postulante coincide con "{{ busqueda }}".
+                  @if (busqueda().trim()) {
+                    Ningún postulante coincide con "{{ busqueda() }}".
                   } @else {
                     Sin postulaciones para este programa.
                   }
@@ -134,11 +134,11 @@ export class PostulantesComponent implements OnInit {
   opcionesPrograma = computed(() => this.programas().map(p => ({ id: p.id, nombre: p.nombre })));
   postulaciones = signal<PostulacionResponse[]>([]);
   programaSel: number | null = null;
-  busqueda = '';
+  busqueda = signal('');
   cargando = signal(false);
 
   postulacionesFiltradas = computed(() => {
-    const texto = this.busqueda.trim().toLowerCase();
+    const texto = this.busqueda().trim().toLowerCase();
     const lista = this.postulaciones();
     if (!texto) return lista;
     return lista.filter(po => po.nombrePostulante.toLowerCase().includes(texto));
@@ -179,7 +179,7 @@ export class PostulantesComponent implements OnInit {
 
   onProgramaChange(idPrograma: number | null): void {
     this.programaSel = idPrograma;
-    this.busqueda = '';
+    this.busqueda.set('');
     this.cargarPostulaciones(idPrograma);
   }
 

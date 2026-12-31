@@ -1,4 +1,5 @@
 import { EstadoAprovechamiento, EstadoPostulacion } from '../../../domain/models/postulacion.model';
+import { EstadoDocumento } from '../../../domain/models/documento.model';
 import { EstadoPrograma } from '../../../domain/models/programa.model';
 import { EstadoModulo } from '../../../domain/models/seguimiento.model';
 
@@ -99,4 +100,16 @@ const TEXTO_PROGRAMA: Record<EstadoPrograma, string> = {
 };
 export function colorTextoPrograma(estado: string): string {
   return TEXTO_PROGRAMA[estado as EstadoPrograma] ?? 'text-on-surface-variant';
+}
+
+const DOCUMENTO: Record<EstadoDocumento, { label: string; badge: string }> = {
+  PENDIENTE: { label: 'Pendiente de revisión', badge: 'bg-amber-100 text-amber-800' },
+  OBSERVADO: { label: 'Observado', badge: 'bg-error-container text-on-error-container' },
+  APROBADO: { label: 'Aprobado', badge: 'bg-secondary-light text-on-secondary-container' },
+};
+export function badgeDocumento(estado: EstadoDocumento): string {
+  return DOCUMENTO[estado].badge;
+}
+export function labelDocumento(estado: EstadoDocumento): string {
+  return DOCUMENTO[estado].label;
 }

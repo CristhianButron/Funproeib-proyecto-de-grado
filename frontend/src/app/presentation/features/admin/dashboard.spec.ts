@@ -36,7 +36,8 @@ describe('AdminDashboardComponent', () => {
     };
     postulacionServiceFake = { listarPorEstado: vi.fn(() => of([])) };
     component = new AdminDashboardComponent(programaServiceFake, usuarioServiceFake, postulacionServiceFake,
-      { listarTodos: () => of([{ activo: true }]) } as any, { resumen: () => of({ FALLIDO: 0 }) } as any);
+      { listarTodos: () => of([{ activo: true }]) } as any, { resumen: () => of({ FALLIDO: 0 }) } as any,
+      { buscar: () => of({ totalElementos: 3 }) } as any);
   });
 
   it('carga las cuentas pendientes de verificación de identidad al iniciar', () => {
@@ -74,9 +75,9 @@ describe('AdminDashboardComponent', () => {
     postulacionServiceFake.listarPorEstado.mockImplementation((e: string) => of(e === 'PENDIENTE' ? [{}, {}] : [{}]));
     component.ngOnInit();
     expect(component.tareas().map(t => t.titulo)).toEqual([
-      '1 cuenta por verificar', '2 postulaciones por evaluar', '1 postulación por decidir', 'Terminar de configurar «Diplomado EIB»',
+      '1 cuenta por verificar', '3 documentos por revisar', '2 postulaciones por evaluar', '1 postulación por decidir', 'Terminar de configurar «Diplomado EIB»',
     ]);
-    expect(component.tareas()[3]).toMatchObject({ ruta: ['/admin/programas', 3], paso: 'revision' });
+    expect(component.tareas()[4]).toMatchObject({ ruta: ['/admin/programas', 3], parametros: { paso: 'revision' } });
   });
 
   it('si algo falla no afirma que no haya pendientes', () => {

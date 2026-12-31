@@ -102,6 +102,7 @@ export class EvaluadorLayoutComponent {
       items: [
         { ruta: '/evaluador', label: 'Evaluaciones', icono: 'assessment', exact: true, permiso: 'EVALUACIONES_VER' },
         { ruta: '/evaluador/postulantes', label: 'Postulantes', icono: 'group', exact: false, permiso: 'POSTULANTES_VER' },
+        { ruta: '/evaluador/documentos', label: 'Documentos', icono: 'folder_open', exact: false, permiso: 'POSTULANTES_VER' },
         { ruta: '/evaluador/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium', exact: false, permiso: 'BENEFICIARIOS_VER' },
       ],
     },
