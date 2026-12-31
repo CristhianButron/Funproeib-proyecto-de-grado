@@ -27,7 +27,7 @@ import { FotoCarnetComponent } from '../../shared/components/foto-carnet.compone
           <div class="text-center">
             <span class="material-symbols-outlined text-5xl text-secondary">check_circle</span>
             <h1 class="text-xl font-extrabold text-primary-dark mt-4">¡Fotos recibidas!</h1>
-            <p class="mt-2 text-on-surface-variant">Un administrador las revisará. Cuando verifique tu identidad podrás iniciar sesión.</p>
+            <p class="mt-2 text-on-surface-variant">Las compararemos con tus datos. Si algo no coincide, las revisará un administrador. Podrás iniciar sesión cuando tu identidad quede verificada.</p>
             <a routerLink="/" class="inline-block mt-6 px-6 py-3 rounded-lg font-bold bg-primary text-white hover:bg-primary-dark transition-colors">Volver al inicio</a>
           </div>
         }

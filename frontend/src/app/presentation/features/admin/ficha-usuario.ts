@@ -10,8 +10,8 @@ import { LecturaCarnet, MedicionRevision, ResultadoCampo, UsuarioResponse } from
 const RESULTADOS: Record<ResultadoCampo, { texto: string; icono: string; clase: string }> = {
   COINCIDE: { texto: 'Coincide', icono: 'check_circle', clase: 'bg-secondary-light text-on-secondary-container' },
   NO_COINCIDE: { texto: 'No coincide', icono: 'error', clase: 'bg-error-container text-on-error-container' },
-  REVISAR_COMPLEMENTO: { texto: 'Revisar complemento', icono: 'help', clase: 'bg-surface-container text-on-surface-variant' },
-  NO_LEGIBLE: { texto: 'No legible', icono: 'visibility_off', clase: 'bg-surface-container text-on-surface-variant' },
+  REVISAR_COMPLEMENTO: { texto: 'Revisar complemento', icono: 'help', clase: 'bg-surface-high text-on-surface-variant' },
+  NO_LEGIBLE: { texto: 'No legible', icono: 'visibility_off', clase: 'bg-surface-high text-on-surface-variant' },
 };
 const ESPERA_LECTURA_MS = 4000;
 
@@ -44,7 +44,7 @@ const ESPERA_LECTURA_MS = 4000;
           <h1 class="font-bold text-xl flex items-center gap-2"><span class="material-symbols-outlined">fingerprint</span> Verificación de identidad</h1>
           @if (usuario()!.identidadVerificada) {
             <span class="px-3 py-1 rounded-full text-xs font-bold bg-white/20 flex items-center gap-1">
-              <span class="material-symbols-outlined text-[16px]">verified</span> Verificada
+              <span class="material-symbols-outlined text-[16px]">verified</span> {{ usuario()!.verificadaAutomaticamente ? 'Verificada automáticamente' : 'Verificada' }}
             </span>
           }
         </div>
@@ -54,6 +54,11 @@ const ESPERA_LECTURA_MS = 4000;
             <p class="font-semibold text-lg">{{ usuario()!.nombreCompleto }}</p>
             <p class="text-sm text-on-surface-variant">CI: {{ usuario()!.ci }}{{ usuario()!.ciExtension ? ' ' + usuario()!.ciExtension : '' }} · {{ usuario()!.correo }}</p>
           </div>
+          @if (usuario()!.verificadaAutomaticamente) {
+            <p class="p-4 rounded-lg bg-primary-fixed text-primary text-sm">
+              <b>Esta cuenta se habilitó sola</b> porque el CI, los nombres y los apellidos coinciden con un carnet vigente. La lectura no puede saber si el carnet es auténtico: si dudas, pide una corrección y la cuenta volverá a quedar en revisión.
+            </p>
+          }
           <p class="text-xs text-on-surface-variant">Compara las fotos con el nombre y CI declarados antes de decidir.</p>
           <div class="grid sm:grid-cols-2 gap-4">
             <div>
@@ -116,7 +121,7 @@ const ESPERA_LECTURA_MS = 4000;
                     @default { <p class="text-sm text-on-surface-variant">Este carnet todavía no se leyó.</p> }
                   }
                 </div>
-                <p class="text-xs text-on-surface-variant">Solo es una ayuda: puede equivocarse y no demuestra que el carnet sea auténtico. La decisión es tuya.</p>
+                <p class="text-xs text-on-surface-variant">Solo es una ayuda: puede equivocarse y no demuestra que el carnet sea auténtico. Si algo no coincide, decides tú.</p>
               </section>
             }
           }
@@ -140,10 +145,10 @@ const ESPERA_LECTURA_MS = 4000;
               </div>
             </div>
           }
-          @if (!usuario()!.identidadVerificada) {
+          @if (!usuario()!.identidadVerificada || usuario()!.verificadaAutomaticamente) {
             <div class="flex flex-wrap gap-2 pt-4 border-t border-outline-variant">
               <button (click)="verificarIdentidad()" class="px-4 py-2 rounded-lg text-sm font-bold bg-primary text-white hover:bg-primary-dark transition-colors flex items-center gap-1">
-                <span class="material-symbols-outlined text-[18px]">check_circle</span> Verificar identidad
+                <span class="material-symbols-outlined text-[18px]">check_circle</span> {{ usuario()!.verificadaAutomaticamente ? 'Confirmar verificación' : 'Verificar identidad' }}
               </button>
               <button (click)="abrirCorreccion()" class="px-4 py-2 rounded-lg text-sm font-bold border border-primary text-primary hover:bg-primary-fixed transition-colors flex items-center gap-1">
                 <span class="material-symbols-outlined text-[18px]">edit_document</span> {{ usuario()!.motivoCorreccion ? 'Volver a pedir corrección' : 'Pedir corrección' }}
@@ -252,6 +257,10 @@ export class FichaUsuarioComponent implements OnInit, OnDestroy {
 
   private mostrarLectura(id: number, l: LecturaCarnet): void {
     if (this.destruido) return;
+    // Al terminar la lectura la cuenta pudo quedar habilitada sola.
+    if (this.lectura()?.estado === 'PENDIENTE' && l.estado === 'LISTA') {
+      this.usuarioService.obtenerPorId(id).subscribe({ next: (u) => this.usuario.set(u), error: () => {} });
+    }
     this.lectura.set(l);
     clearTimeout(this.espera);
     if (l.habilitado && l.estado === 'PENDIENTE') {

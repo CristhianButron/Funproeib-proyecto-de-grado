@@ -228,7 +228,7 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
           <h2 class="text-lg font-semibold text-on-surface border-b border-outline-variant pb-2 mb-4">Verificación de identidad</h2>
           <p class="text-xs text-on-surface-variant mb-4 flex items-center gap-1">
             <span class="material-symbols-outlined text-[16px]">info</span>
-            Sube una foto o escaneo de tu carnet de identidad (JPG o PNG). Un administrador la revisará antes de habilitar tu cuenta.
+            Sube una foto o escaneo de tu carnet de identidad (JPG o PNG). Que se lean bien el número y tu nombre: si todo coincide con tus datos, tu cuenta se habilita en unos minutos. Si no, la revisará un administrador.
           </p>
           <div class="grid sm:grid-cols-2 gap-4">
             <app-foto-carnet lado="anverso" (cambio)="carnetAnverso.set($event)" />

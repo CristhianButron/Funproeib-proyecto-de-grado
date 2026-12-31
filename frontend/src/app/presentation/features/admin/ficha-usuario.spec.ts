@@ -49,6 +49,16 @@ describe('FichaUsuarioComponent: lectura automática del carnet', () => {
     expect(servicio.obtenerLecturaCarnet).toHaveBeenCalledTimes(2);
   });
 
+  it('si la cuenta se habilitó sola lo dice al terminar la lectura, y una persona la puede confirmar', () => {
+    servicio.obtenerLecturaCarnet.mockReturnValueOnce(of({ habilitado: true, estado: 'PENDIENTE' }));
+    component.ngOnInit();
+    servicio.obtenerPorId.mockReturnValue(of({ id: 5, nombreCompleto: 'Ana Quispe', identidadVerificada: true, verificadaAutomaticamente: true }));
+    vi.advanceTimersByTime(5000);
+    expect(component.usuario()?.verificadaAutomaticamente).toBe(true);
+    component.verificarIdentidad();
+    expect(component.usuario()?.verificadaAutomaticamente).toBeUndefined();
+  });
+
   it('al salir de la pantalla deja de consultar', () => {
     servicio.obtenerLecturaCarnet.mockReturnValue(of({ habilitado: true, estado: 'PENDIENTE' }));
     component.ngOnInit();

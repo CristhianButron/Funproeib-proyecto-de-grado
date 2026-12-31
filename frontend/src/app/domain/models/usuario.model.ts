@@ -98,6 +98,8 @@ export interface UsuarioResponse {
   activo: boolean;
   emailVerificado?: boolean;
   identidadVerificada?: boolean;
+  /** La habilitó la lectura del carnet; ninguna persona la revisó todavía. */
+  verificadaAutomaticamente?: boolean;
   debeCambiarPassword?: boolean;
   // Con valor = se le pidió corregir las fotos del carnet y todavía no lo hizo.
   motivoCorreccion?: string;
