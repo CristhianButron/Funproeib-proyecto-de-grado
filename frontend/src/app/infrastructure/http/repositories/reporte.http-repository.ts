@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../api.service';
-import { BeneficiarioReporte, ReporteFiltro } from '../../../domain/models/reporte.model';
+import { ConfiguracionReporte, OpcionesReporte, ReporteGuardado, ReporteGuardadoRequest, TablaReporte } from '../../../domain/models/reporte.model';
 import { ReporteRepository } from '../../../domain/repositories/reporte.repository';
 
 @Injectable()
@@ -10,14 +10,27 @@ export class ReporteHttpRepository extends ReporteRepository {
     super();
   }
 
-  override listarBeneficiarios(filtro: ReporteFiltro): Observable<BeneficiarioReporte[]> {
-    const params = new URLSearchParams();
-    Object.entries(filtro).forEach(([clave, valor]) => {
-      if (valor !== null && valor !== undefined && valor !== '') {
-        params.set(clave, String(valor));
-      }
-    });
-    const query = params.toString();
-    return this.api.get<BeneficiarioReporte[]>(`/reportes/beneficiarios${query ? '?' + query : ''}`);
+  override opciones(): Observable<OpcionesReporte> {
+    return this.api.get<OpcionesReporte>('/reportes/opciones');
+  }
+
+  override generar(configuracion: ConfiguracionReporte): Observable<TablaReporte> {
+    return this.api.post<TablaReporte>('/reportes/generar', configuracion);
+  }
+
+  override listarGuardados(): Observable<ReporteGuardado[]> {
+    return this.api.get<ReporteGuardado[]>('/reportes/guardados');
+  }
+
+  override guardar(request: ReporteGuardadoRequest): Observable<ReporteGuardado> {
+    return this.api.post<ReporteGuardado>('/reportes/guardados', request);
+  }
+
+  override actualizar(id: number, request: ReporteGuardadoRequest): Observable<ReporteGuardado> {
+    return this.api.put<ReporteGuardado>(`/reportes/guardados/${id}`, request);
+  }
+
+  override eliminar(id: number): Observable<void> {
+    return this.api.delete<void>(`/reportes/guardados/${id}`);
   }
 }

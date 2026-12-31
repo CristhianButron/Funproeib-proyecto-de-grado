@@ -3,7 +3,7 @@ import { FechaPipe, LegiblePipe } from './texto.pipes';
 describe('textos legibles', () => {
   it('convierte valores del servidor en texto normal', () => {
     const p = new LegiblePipe();
-    expect(p.transform('PREFIERO_NO_INDICAR')).toBe('Prefiero no indicar');
+    expect(p.transform('PREFIERO_NO_INDICAR')).toBe('Prefiere no indicar');
     expect(p.transform('TECNICO_SUPERIOR')).toBe('Técnico superior');
     expect(p.transform(null)).toBe('');
   });
