@@ -66,6 +66,10 @@ public class AutenticacionServiceImpl implements AutenticacionService {
             throw new BusinessException("Debes verificar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada.");
         }
 
+        if (usuario.getMotivoCorreccion() != null) {
+            throw new BusinessException("Debes corregir las fotos de tu carnet antes de iniciar sesión: te enviamos un correo con el motivo y el enlace para subirlas.");
+        }
+
         if (!Boolean.TRUE.equals(usuario.getIdentidadVerificada())) {
             throw new BusinessException("Tu cuenta está en revisión: un administrador debe verificar la foto de tu carnet de identidad antes de que puedas iniciar sesión.");
         }

@@ -46,8 +46,8 @@ public class SecurityConfig {
                         // Público: registro, login y recuperación de contraseña sin sesión.
                         .requestMatchers(HttpMethod.POST, "/api/usuarios/registro", "/api/usuarios/login",
                                 "/api/usuarios/reenviar-verificacion", "/api/usuarios/olvide-password",
-                                "/api/usuarios/restablecer-password").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/usuarios/verificar-correo").permitAll()
+                                "/api/usuarios/restablecer-password", "/api/usuarios/corregir-carnet").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios/verificar-correo", "/api/usuarios/corregir-carnet").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/ubicaciones/**").permitAll()
 
                         // Público: landing, convocatoria completa y sus requisitos de documentos.
@@ -59,7 +59,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
                                 "/api/usuarios/*/permisos",
                                 "/api/usuarios/*/identidad/**", "/api/usuarios/*/contrasena").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
+                        .requestMatchers("/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
                         .requestMatchers("/api/lista-negra/**", "/api/correos/**").hasRole("ADMIN")
                         // Quién ve/califica cada programa (ver AccesoProgramaService): ADMIN-only, distinto de PERM_PROGRAMAS_EDITAR.

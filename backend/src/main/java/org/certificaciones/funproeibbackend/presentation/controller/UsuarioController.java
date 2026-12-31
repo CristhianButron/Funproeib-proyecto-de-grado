@@ -4,7 +4,9 @@ import org.certificaciones.funproeibbackend.application.comun.dto.PageResponse;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.AdminCambiarPasswordRequest;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.CambiarPasswordObligatorioRequest;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.CambiarPasswordRequest;
+import org.certificaciones.funproeibbackend.application.usuarios.dto.LecturaCarnetResponse;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.LoginRequest;
+import org.certificaciones.funproeibbackend.application.usuarios.dto.MedicionRevision;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.OlvidePasswordRequest;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.ReenviarVerificacionRequest;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.RestablecerPasswordRequest;
@@ -16,6 +18,7 @@ import org.certificaciones.funproeibbackend.application.usuarios.dto.UsuarioResp
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.AutenticacionService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.ContrasenaService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.IdentidadService;
+import org.certificaciones.funproeibbackend.application.usuarios.usecase.LecturaCarnetService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.RegistroCuentaService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.UsuarioService;
 import org.certificaciones.funproeibbackend.domain.model.enums.Permiso;
@@ -43,6 +46,7 @@ public class UsuarioController {
     private final AutenticacionService autenticacionService;
     private final ContrasenaService contrasenaService;
     private final IdentidadService identidadService;
+    private final LecturaCarnetService lecturaCarnetService;
 
     @PostMapping(value = "/registro", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<UsuarioResponse> registrar(
@@ -178,15 +182,29 @@ public class UsuarioController {
         return ArchivoWebMapper.aRespuesta(identidadService.obtenerCarnet(id, false));
     }
 
+    // Lo que se leyó del carnet comparado con lo declarado: ayuda a revisar, no decide.
+    @GetMapping("/{id}/carnet/lectura")
+    public ResponseEntity<LecturaCarnetResponse> lecturaCarnet(@PathVariable Long id) {
+        return ResponseEntity.ok(lecturaCarnetService.obtener(id));
+    }
+
+    @PostMapping("/{id}/carnet/lectura")
+    public ResponseEntity<LecturaCarnetResponse> volverALeerCarnet(@PathVariable Long id) {
+        return ResponseEntity.accepted().body(lecturaCarnetService.volverALeer(id));
+    }
+
+    // segundos y conOcr: cuánto tardó la revisión y si la lectura estaba a la vista (ver TiempoRevision).
     @PatchMapping("/{id}/identidad/verificar")
-    public ResponseEntity<UsuarioResponse> verificarIdentidad(@PathVariable Long id) {
-        return ResponseEntity.ok(identidadService.verificarIdentidad(id));
+    public ResponseEntity<UsuarioResponse> verificarIdentidad(@PathVariable Long id, @RequestParam(required = false) Integer segundos,
+                                                              @RequestParam(defaultValue = "false") boolean conOcr) {
+        return ResponseEntity.ok(identidadService.verificarIdentidad(id, new MedicionRevision(segundos, conOcr)));
     }
 
     // Elimina la cuenta completa del postulante: no hay nada que devolver, ya no existe.
     @PatchMapping("/{id}/identidad/rechazar")
-    public ResponseEntity<Void> rechazarIdentidad(@PathVariable Long id) {
-        identidadService.rechazarIdentidad(id);
+    public ResponseEntity<Void> rechazarIdentidad(@PathVariable Long id, @RequestParam(required = false) Integer segundos,
+                                                  @RequestParam(defaultValue = "false") boolean conOcr) {
+        identidadService.rechazarIdentidad(id, new MedicionRevision(segundos, conOcr));
         return ResponseEntity.noContent().build();
     }
 

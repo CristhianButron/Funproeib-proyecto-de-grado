@@ -1,6 +1,7 @@
 package org.certificaciones.funproeibbackend.application.usuarios.service;
 
 import org.certificaciones.funproeibbackend.application.comun.dto.ArchivoDescargable;
+import org.certificaciones.funproeibbackend.application.usuarios.dto.MedicionRevision;
 import org.certificaciones.funproeibbackend.application.usuarios.dto.UsuarioResponse;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.IdentidadService;
 import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchivos;
@@ -8,6 +9,8 @@ import org.certificaciones.funproeibbackend.application.port.EmailService;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.model.enums.DecisionIdentidad;
+import org.certificaciones.funproeibbackend.domain.repository.TiempoRevisionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ public class IdentidadServiceImpl implements IdentidadService {
     private final EmailService emailService;
     private final AlmacenamientoArchivos almacenamiento;
     private final BajaDeCuentaService bajaDeCuenta;
+    private final TiempoRevisionRepository tiempoRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -52,24 +56,27 @@ public class IdentidadServiceImpl implements IdentidadService {
 
     @Override
     @Transactional
-    public UsuarioResponse verificarIdentidad(Long id) {
+    public UsuarioResponse verificarIdentidad(Long id, MedicionRevision medicion) {
         Usuario usuario = buscarUsuario(id);
         if (usuario.getRutaCarnetAnverso() == null || usuario.getRutaCarnetReverso() == null) {
             throw new BusinessException("No se puede verificar la identidad: faltan las fotos del carnet");
         }
         usuario.setIdentidadVerificada(true);
+        usuario.cerrarCorreccion();
+        medicion.aTiempo(DecisionIdentidad.VERIFICADA).ifPresent(tiempoRepository::save);
         return UsuarioMapper.mapToResponse(usuarioRepository.save(usuario));
     }
 
     // Se considera falsificación de identidad: da de baja la cuenta completa (irreversible) y avisa por correo.
     @Override
     @Transactional
-    public void rechazarIdentidad(Long id) {
+    public void rechazarIdentidad(Long id, MedicionRevision medicion) {
         Usuario usuario = buscarUsuario(id);
         String correo = usuario.getCorreo();
         String nombre = usuario.getNombre();
 
         bajaDeCuenta.eliminarConSusDatos(usuario);
+        medicion.aTiempo(DecisionIdentidad.RECHAZADA).ifPresent(tiempoRepository::save);
 
         emailService.enviarRechazoIdentidad(correo, nombre);
     }

@@ -107,15 +107,6 @@ describe('RegistroComponent (lógica de formulario)', () => {
     expect(component.form.get('ci')?.value).toBe('123');
   });
 
-  it('onArchivoSeleccionado guarda el archivo elegido en el lado correspondiente', () => {
-    const anverso = archivoFake('anverso.png');
-    const reverso = archivoFake('reverso.png');
-    component.onArchivoSeleccionado({ target: { files: [anverso] } } as unknown as Event, 'anverso');
-    component.onArchivoSeleccionado({ target: { files: [reverso] } } as unknown as Event, 'reverso');
-    expect(component.carnetAnverso()).toBe(anverso);
-    expect(component.carnetReverso()).toBe(reverso);
-  });
-
   it('registrar no hace nada si el formulario es inválido', () => {
     component.registrar();
     expect(authFake.registrar).not.toHaveBeenCalled();

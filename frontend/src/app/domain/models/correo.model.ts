@@ -1,5 +1,5 @@
 export type EstadoCorreo = 'PENDIENTE' | 'ENVIANDO' | 'ENVIADO' | 'FALLIDO' | 'REEMPLAZADO' | 'SIMULADO';
-export type TipoCorreo = 'VERIFICACION_CUENTA' | 'RECUPERACION_CONTRASENA' | 'CUENTA_CREADA' | 'RECHAZO_IDENTIDAD' | 'RESULTADO_POSTULACION' | 'RECORDATORIO' | 'DOCUMENTO_OBSERVADO';
+export type TipoCorreo = 'VERIFICACION_CUENTA' | 'RECUPERACION_CONTRASENA' | 'CUENTA_CREADA' | 'RECHAZO_IDENTIDAD' | 'CORRECCION_CARNET' | 'RESULTADO_POSTULACION' | 'RECORDATORIO' | 'DOCUMENTO_OBSERVADO';
 
 /** No incluye el contenido: puede llevar contraseñas temporales o enlaces de acceso. */
 export interface CorreoResponse {

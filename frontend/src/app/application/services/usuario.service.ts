@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../../domain/models/usuario.model';
+import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, CorreccionPendiente, LecturaCarnet, LoginRequest, MedicionRevision, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../../domain/models/usuario.model';
 import { UsuarioRepository } from '../../domain/repositories/usuario.repository';
 
 @Injectable({ providedIn: 'root' })
@@ -83,16 +83,36 @@ export class UsuarioService {
     return this.repositorio.cambiarPasswordAdmin(id, request);
   }
 
-  verificarIdentidad(id: number): Observable<UsuarioResponse> {
-    return this.repositorio.verificarIdentidad(id);
+  verificarIdentidad(id: number, medicion: MedicionRevision): Observable<UsuarioResponse> {
+    return this.repositorio.verificarIdentidad(id, medicion);
   }
 
-  rechazarIdentidad(id: number): Observable<void> {
-    return this.repositorio.rechazarIdentidad(id);
+  rechazarIdentidad(id: number, medicion: MedicionRevision): Observable<void> {
+    return this.repositorio.rechazarIdentidad(id, medicion);
+  }
+
+  pedirCorreccionCarnet(id: number, motivo: string, medicion: MedicionRevision): Observable<UsuarioResponse> {
+    return this.repositorio.pedirCorreccionCarnet(id, motivo, medicion);
+  }
+
+  obtenerCorreccionCarnet(token: string): Observable<CorreccionPendiente> {
+    return this.repositorio.obtenerCorreccionCarnet(token);
+  }
+
+  corregirCarnet(token: string, carnetAnverso: File, carnetReverso: File): Observable<void> {
+    return this.repositorio.corregirCarnet(token, carnetAnverso, carnetReverso);
   }
 
   obtenerCarnet(id: number, lado: 'anverso' | 'reverso'): Observable<Blob> {
     return this.repositorio.obtenerCarnet(id, lado);
+  }
+
+  obtenerLecturaCarnet(id: number): Observable<LecturaCarnet> {
+    return this.repositorio.obtenerLecturaCarnet(id);
+  }
+
+  volverALeerCarnet(id: number): Observable<LecturaCarnet> {
+    return this.repositorio.volverALeerCarnet(id);
   }
 
   eliminar(id: number): Observable<void> {
