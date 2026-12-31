@@ -1,7 +1,7 @@
 import { Pipe, PipeTransform } from '@angular/core';
 
 const CON_TILDE: Record<string, string> = {
-  TECNICO_MEDIO: 'Técnico medio', TECNICO_SUPERIOR: 'Técnico superior', ESPECIALIZACION: 'Especialización', MAESTRIA: 'Maestría', UNION_LIBRE: 'Unión libre',
+  TECNICO_MEDIO: 'Técnico medio', TECNICO_SUPERIOR: 'Técnico superior', ESPECIALIZACION: 'Especialización', MAESTRIA: 'Maestría', PREFIERO_NO_INDICAR: 'Prefiere no indicar', UNION_LIBRE: 'Unión libre',
 };
 
 /** Valor de una lista del servidor (PREFIERO_NO_INDICAR) como texto normal (Prefiero no indicar). */

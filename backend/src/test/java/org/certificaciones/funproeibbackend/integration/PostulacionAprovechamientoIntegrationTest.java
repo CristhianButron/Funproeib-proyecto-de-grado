@@ -250,11 +250,11 @@ class PostulacionAprovechamientoIntegrationTest {
                         .header("Authorization", tokenAdmin).param("estado", "REPROBADO"))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/api/reportes/beneficiarios")
-                        .header("Authorization", tokenAdmin).param("idPrograma", idPrograma.toString()))
+        mockMvc.perform(post("/api/reportes/generar").header("Authorization", tokenAdmin).contentType("application/json")
+                        .content("{\"filtro\":{\"idPrograma\":" + idPrograma + "},\"columnas\":[\"PROGRAMA\",\"RESULTADO\"]}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].estadoAprovechamiento", is("REPROBADO")))
-                .andExpect(jsonPath("$[0].idPostulacion", is(idPostulacion.intValue())));
+                .andExpect(jsonPath("$.total", is(1)))
+                .andExpect(jsonPath("$.filas[0][1]", is("Reprobado")));
     }
 
     @Test

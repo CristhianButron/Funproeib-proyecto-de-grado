@@ -1,10 +1,12 @@
 package org.certificaciones.funproeibbackend.application.reportes.usecase;
 
-
-import org.certificaciones.funproeibbackend.application.reportes.dto.BeneficiarioReporteResponse;
-import org.certificaciones.funproeibbackend.application.reportes.dto.ReporteBeneficiariosFiltro;
-import java.util.List;
+import org.certificaciones.funproeibbackend.application.reportes.dto.ConfiguracionReporte;
+import org.certificaciones.funproeibbackend.application.reportes.dto.OpcionesReporte;
+import org.certificaciones.funproeibbackend.application.reportes.dto.TablaReporte;
 
 public interface ReporteService {
-    List<BeneficiarioReporteResponse> listarBeneficiarios(ReporteBeneficiariosFiltro filtro);
+
+    OpcionesReporte opciones();
+
+    TablaReporte generar(ConfiguracionReporte configuracion);
 }
