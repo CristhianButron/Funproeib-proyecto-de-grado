@@ -14,22 +14,15 @@ import { AuthService } from '../../../application/services/auth.service';
           <span class="font-extrabold text-primary-dark hidden sm:block">FUNPROEIB ANDES</span>
         </a>
         <nav class="flex items-center gap-1">
-          <a routerLink="/portal" [routerLinkActiveOptions]="{exact:true}" routerLinkActive="bg-primary-fixed text-primary"
-            class="px-4 py-2 rounded-lg font-semibold text-on-surface-variant hover:bg-surface-low transition-colors flex items-center gap-2">
-            <span class="material-symbols-outlined text-[20px]">school</span>
-            <span class="hidden sm:inline">Programas</span>
-          </a>
-          <a routerLink="/portal/mis-postulaciones" routerLinkActive="bg-primary-fixed text-primary"
-            class="px-4 py-2 rounded-lg font-semibold text-on-surface-variant hover:bg-surface-low transition-colors flex items-center gap-2">
-            <span class="material-symbols-outlined text-[20px]">assignment</span>
-            <span class="hidden sm:inline">Mis postulaciones</span>
-          </a>
-          <a routerLink="/portal/perfil" routerLinkActive="bg-primary-fixed text-primary"
-            class="px-4 py-2 rounded-lg font-semibold text-on-surface-variant hover:bg-surface-low transition-colors flex items-center gap-2">
-            <span class="material-symbols-outlined text-[20px]">person</span>
-            <span class="hidden sm:inline">Mi perfil</span>
-          </a>
-          <div class="ml-3 flex items-center gap-2 pl-3 border-l border-outline-variant">
+          @for (item of items; track item.ruta) {
+            <a [routerLink]="item.ruta" [routerLinkActiveOptions]="{ exact: item.ruta === '/portal' }" routerLinkActive="bg-primary-fixed text-primary"
+              [title]="item.label" [attr.aria-label]="item.label"
+              class="px-2 sm:px-4 lg:px-2.5 xl:px-4 py-2 rounded-lg font-semibold whitespace-nowrap text-on-surface-variant hover:bg-surface-low transition-colors flex items-center gap-2">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{{ item.icono }}</span>
+              <span class="hidden lg:inline">{{ item.label }}</span>
+            </a>
+          }
+          <div class="ml-1 sm:ml-3 flex items-center gap-2 pl-2 sm:pl-3 border-l border-outline-variant">
             <div class="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center font-bold text-sm">{{ inicial() }}</div>
             <button (click)="salir()" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-low transition-colors" title="Cerrar sesión">
               <span class="material-symbols-outlined">logout</span>
@@ -43,6 +36,13 @@ import { AuthService } from '../../../application/services/auth.service';
   `,
 })
 export class PortalLayoutComponent {
+  readonly items = [
+    { ruta: '/portal', label: 'Programas', icono: 'school' },
+    { ruta: '/portal/mis-postulaciones', label: 'Mis postulaciones', icono: 'assignment' },
+    { ruta: '/portal/programas-realizados', label: 'Programas realizados', icono: 'workspace_premium' },
+    { ruta: '/portal/perfil', label: 'Mi perfil', icono: 'person' },
+  ];
+
   constructor(public auth: AuthService, private router: Router) {}
   inicial(): string { return this.auth.usuario()?.nombreCompleto?.charAt(0)?.toUpperCase() ?? 'U'; }
   salir(): void { this.auth.logout(); this.router.navigate(['/']); }

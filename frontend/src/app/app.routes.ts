@@ -50,6 +50,7 @@ export const routes: Routes = [
     children: [
       { path: '', loadComponent: () => import('./presentation/features/portal/portal-programas').then(m => m.PortalProgramasComponent) },
       { path: 'mis-postulaciones', loadComponent: () => import('./presentation/features/portal/portal-mis-postulaciones').then(m => m.PortalMisPostulacionesComponent) },
+      { path: 'programas-realizados', loadComponent: () => import('./presentation/features/portal/portal-programas-realizados').then(m => m.PortalProgramasRealizadosComponent) },
       { path: 'mis-postulaciones/:id', loadComponent: () => import('./presentation/features/portal/portal-postulacion-detalle').then(m => m.PortalPostulacionDetalleComponent) },
       { path: 'perfil', loadComponent: () => import('./presentation/features/perfil/mi-perfil').then(m => m.MiPerfilComponent) },
     ],

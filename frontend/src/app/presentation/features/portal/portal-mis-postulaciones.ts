@@ -6,6 +6,7 @@ import { PostulacionService } from '../../../application/services/postulacion.se
 import { SeguimientoService } from '../../../application/services/seguimiento.service';
 import { EstadoPostulacion, PostulacionResponse } from '../../../domain/models/postulacion.model';
 import { MiPrograma } from '../../../domain/models/seguimiento.model';
+import { yaRealizado } from '../../../domain/rules/mi-programa';
 import { FechaPipe } from '../../shared/pipes/texto.pipes';
 
 import { MiProgramaComponent } from './mi-programa';
@@ -49,11 +50,11 @@ const QUE_SIGUE: Record<EstadoPostulacion, string> = {
         } @else { <p class="text-on-surface-variant">No tienes postulaciones en trámite.</p> }
       </section>
 
-      @if (programas().length > 0) {
+      @if (enCurso().length > 0) {
         <section class="mt-10">
-          <h2 class="text-xl font-semibold mb-3">Mis programas</h2>
+          <h2 class="text-xl font-semibold mb-3">Programas que curso</h2>
           <ul class="space-y-4">
-            @for (p of programas(); track p.idPostulacion) {
+            @for (p of enCurso(); track p.idPostulacion) {
               <li class="bg-white border border-outline-variant rounded-xl p-5"><app-mi-programa [programa]="p" /></li>
             }
           </ul>
@@ -83,6 +84,7 @@ export class PortalMisPostulacionesComponent implements OnInit {
   error = signal(false);
 
   enTramite = computed(() => this.postulaciones().filter(po => ['INCOMPLETA', 'PENDIENTE', 'EVALUADA'].includes(po.estado)));
+  enCurso = computed(() => this.programas().filter(p => !yaRealizado(p)));
   noAceptadas = computed(() => this.postulaciones().filter(po => po.estado === 'RECHAZADA' || po.estado === 'BLOQUEADA'));
 
   constructor(private postulacionService: PostulacionService, private seguimientoService: SeguimientoService, private auth: AuthService) {}
