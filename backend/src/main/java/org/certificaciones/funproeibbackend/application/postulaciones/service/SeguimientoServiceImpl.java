@@ -5,6 +5,7 @@ import org.certificaciones.funproeibbackend.application.port.AccesoPrograma;
 import org.certificaciones.funproeibbackend.application.port.UsuarioActual;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.AvanceModuloRequest;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.AvanceModuloResponse;
+import org.certificaciones.funproeibbackend.application.postulaciones.dto.MiProgramaResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.ParticipacionResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.SeguimientoResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.usecase.SeguimientoService;
@@ -24,6 +25,7 @@ import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -83,14 +85,43 @@ public class SeguimientoServiceImpl implements SeguimientoService {
     }
 
     private List<ParticipacionResponse> participaciones(List<Postulacion> postulaciones) {
-        List<Postulacion> aceptadas = postulaciones.stream().filter(p -> p.getEstado() == EstadoPostulacion.ACEPTADA).toList();
-        // Una sola consulta de avances para todas, en vez de una por persona.
-        Map<Long, List<AvanceModulo>> avances = avanceRepository.findByPostulacionIdIn(aceptadas.stream().map(Postulacion::getId).toList())
-                .stream().collect(Collectors.groupingBy(a -> a.getPostulacion().getId()));
+        List<Postulacion> aceptadas = aceptadasRecientesPrimero(postulaciones);
+        Map<Long, List<AvanceModulo>> avances = avancesDe(aceptadas);
         return aceptadas.stream()
-                .sorted(Comparator.comparing((Postulacion p) -> p.getPrograma().getFechaInicio()).reversed())
                 .map(p -> participacion(p, avances.getOrDefault(p.getId(), List.of())))
                 .toList();
+    }
+
+    private static List<Postulacion> aceptadasRecientesPrimero(List<Postulacion> postulaciones) {
+        return postulaciones.stream()
+                .filter(p -> p.getEstado() == EstadoPostulacion.ACEPTADA)
+                .sorted(Comparator.comparing((Postulacion p) -> p.getPrograma().getFechaInicio()).reversed())
+                .toList();
+    }
+
+    // Una sola consulta para todas, en vez de una por postulación.
+    private Map<Long, List<AvanceModulo>> avancesDe(List<Postulacion> postulaciones) {
+        return avanceRepository.findByPostulacionIdIn(postulaciones.stream().map(Postulacion::getId).toList())
+                .stream().collect(Collectors.groupingBy(a -> a.getPostulacion().getId()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MiProgramaResponse> listarMios() {
+        List<Postulacion> mias = aceptadasRecientesPrimero(postulacionRepository.findByUsuarioId(usuarioActual.id().orElseThrow()));
+        Map<Long, List<AvanceModulo>> avances = avancesDe(mias);
+        return mias.stream().map(p -> miPrograma(p, avances.getOrDefault(p.getId(), List.of()))).toList();
+    }
+
+    private static MiProgramaResponse miPrograma(Postulacion p, List<AvanceModulo> avances) {
+        Programa programa = p.getPrograma();
+        Map<Long, EstadoModulo> estados = avances.stream().collect(Collectors.toMap(a -> a.getModulo().getId(), AvanceModulo::getEstado));
+        return new MiProgramaResponse(p.getId(), programa.getNombre(), programa.getTipo(), programa.getEdicion(), programa.getFechaInicio(),
+                programa.getFechaFin(), programa.haFinalizado(LocalDate.now()), EstadoAprovechamiento.valueOf(p.getEstadoAprovechamiento()),
+                ResumenAvance.calcular(programa.getModulos().size(), avances),
+                programa.getModulos().stream()
+                        .map(m -> new MiProgramaResponse.MiModulo(m.getNombre(), estados.getOrDefault(m.getId(), EstadoModulo.SIN_INFORMACION)))
+                        .toList());
     }
 
     private ParticipacionResponse participacion(Postulacion p, List<AvanceModulo> avances) {

@@ -1,6 +1,7 @@
 package org.certificaciones.funproeibbackend.application.postulaciones.usecase;
 
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.AvanceModuloRequest;
+import org.certificaciones.funproeibbackend.application.postulaciones.dto.MiProgramaResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.ParticipacionResponse;
 import org.certificaciones.funproeibbackend.application.postulaciones.dto.SeguimientoResponse;
 
@@ -18,4 +19,7 @@ public interface SeguimientoService {
 
     /** Todos los programas en los que la persona fue aceptada, del más reciente al más antiguo. */
     List<ParticipacionResponse> listarPorUsuario(Long idUsuario);
+
+    /** Los de quien hace la petición, del más reciente al más antiguo. */
+    List<MiProgramaResponse> listarMios();
 }
