@@ -84,7 +84,7 @@ describe('AdminLayoutComponent', () => {
   });
 
   it('Configuración sigue marcada en las pantallas que se abren desde ella, y solo un ítem a la vez', () => {
-    const marcados = (url: string) => { routerFake.url = url; return component.items.filter(i => component.activo(i)).map(i => i.label); };
+    const marcados = (url: string) => { routerFake.url = url; return component.secciones.flatMap(s => s.items).filter(i => component.activo(i)).map(i => i.label); };
     expect(marcados('/admin')).toEqual(['Inicio']);
     expect(marcados('/admin/usuarios/5')).toEqual(['Configuración']);
     expect(marcados('/admin/documentos?estado=PENDIENTE')).toEqual(['Documentos']);

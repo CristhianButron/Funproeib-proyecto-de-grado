@@ -37,18 +37,27 @@ interface ItemMenu { ruta: string; label: string; icono: string; incluye?: strin
         </button>
       </div>
 
-      <nav class="barra-lateral flex-1 px-3 space-y-0.5 overflow-y-auto">
-        @for (item of items; track item.ruta) {
-          <a [routerLink]="item.ruta" [class.bg-tertiary-container]="activo(item)" [class.text-white]="activo(item)" [class.text-on-tertiary-container]="!activo(item)"
-            [attr.aria-current]="activo(item) ? 'page' : null" (click)="sidebarAbierto.set(false)" [title]="colapsado() ? item.label : ''"
-            class="flex items-center gap-3 px-4 py-2.5 rounded-lg hover:bg-tertiary-container hover:text-white transition-colors" [class.justify-center]="colapsado()">
-            <span class="material-symbols-outlined shrink-0">{{ item.icono }}</span>
-            @if (!colapsado()) { <span class="font-medium text-sm flex-1">{{ item.label }}</span> }
-            @if (item.ruta === '/admin/configuracion' && pendientesIdentidad() > 0) {
-              @if (colapsado()) { <span class="absolute ml-7 -mt-5 w-2 h-2 rounded-full bg-error"></span> }
-              @else { <span class="px-2 py-0.5 etiqueta bg-error text-white" title="Cuentas por verificar">{{ pendientesIdentidad() }}</span> }
+      <nav class="barra-lateral flex-1 px-3 space-y-4 overflow-y-auto">
+        @for (seccion of secciones; track seccion.titulo) {
+          <div>
+            @if (!colapsado()) {
+              <p class="px-4 mb-1 text-[11px] font-bold text-on-tertiary-container/70">{{ seccion.titulo }}</p>
             }
-          </a>
+            <div class="space-y-0.5">
+              @for (item of seccion.items; track item.ruta) {
+                <a [routerLink]="item.ruta" [class.bg-tertiary-container]="activo(item)" [class.text-white]="activo(item)" [class.text-on-tertiary-container]="!activo(item)"
+                  [attr.aria-current]="activo(item) ? 'page' : null" (click)="sidebarAbierto.set(false)" [title]="colapsado() ? item.label : ''"
+                  class="flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-tertiary-container hover:text-white transition-colors" [class.justify-center]="colapsado()">
+                  <span class="material-symbols-outlined shrink-0">{{ item.icono }}</span>
+                  @if (!colapsado()) { <span class="font-medium text-sm flex-1">{{ item.label }}</span> }
+                  @if (item.ruta === '/admin/configuracion' && pendientesIdentidad() > 0) {
+                    @if (colapsado()) { <span class="absolute ml-7 -mt-5 w-2 h-2 rounded-full bg-error"></span> }
+                    @else { <span class="px-2 py-0.5 etiqueta bg-error text-white" title="Cuentas por verificar">{{ pendientesIdentidad() }}</span> }
+                  }
+                </a>
+              }
+            </div>
+          </div>
         }
       </nav>
 
@@ -89,15 +98,30 @@ interface ItemMenu { ruta: string; label: string; icono: string; incluye?: strin
   `,
 })
 export class AdminLayoutComponent implements OnInit, OnDestroy {
-  readonly items: ItemMenu[] = [
-    { ruta: '/admin', label: 'Inicio', icono: 'home' },
-    { ruta: '/admin/programas', label: 'Programas', icono: 'school' },
-    { ruta: '/admin/postulantes', label: 'Postulantes', icono: 'group', incluye: ['/admin/postulaciones', '/admin/expediente'] },
-    { ruta: '/admin/evaluaciones', label: 'Evaluaciones', icono: 'assessment' },
-    { ruta: '/admin/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium' },
-    { ruta: '/admin/documentos', label: 'Documentos', icono: 'folder_open' },
-    { ruta: '/admin/reportes', label: 'Reportes', icono: 'summarize' },
-    { ruta: '/admin/configuracion', label: 'Configuración', icono: 'tune', incluye: ['/admin/usuarios', '/admin/correos', '/admin/lista-negra'] },
+  readonly secciones: { titulo: string; items: ItemMenu[] }[] = [
+    {
+      titulo: 'Panel',
+      items: [
+        { ruta: '/admin', label: 'Inicio', icono: 'home' },
+      ],
+    },
+    {
+      titulo: 'Convocatorias',
+      items: [
+        { ruta: '/admin/programas', label: 'Programas', icono: 'school' },
+        { ruta: '/admin/postulantes', label: 'Postulantes', icono: 'group', incluye: ['/admin/postulaciones', '/admin/expediente'] },
+        { ruta: '/admin/documentos', label: 'Documentos', icono: 'folder_open' },
+        { ruta: '/admin/beneficiarios', label: 'Beneficiarios', icono: 'workspace_premium' },
+        { ruta: '/admin/evaluaciones', label: 'Evaluaciones', icono: 'assessment' },
+      ],
+    },
+    {
+      titulo: 'Administración',
+      items: [
+        { ruta: '/admin/configuracion', label: 'Configuración', icono: 'tune', incluye: ['/admin/usuarios', '/admin/correos', '/admin/lista-negra'] },
+        { ruta: '/admin/reportes', label: 'Reportes', icono: 'summarize' },
+      ],
+    },
   ];
 
   pendientesIdentidad = signal(0);
