@@ -12,6 +12,8 @@ import org.certificaciones.funproeibbackend.application.usuarios.dto.UsuarioResp
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.AutenticacionService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.ContrasenaService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.IdentidadService;
+import org.certificaciones.funproeibbackend.application.usuarios.usecase.LecturaCarnetService;
+import org.certificaciones.funproeibbackend.application.usuarios.dto.MedicionRevision;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.RegistroCuentaService;
 import org.certificaciones.funproeibbackend.application.usuarios.usecase.UsuarioService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,7 +58,7 @@ class UsuarioControllerTest {
         autenticacionService = mock(AutenticacionService.class);
         contrasenaService = mock(ContrasenaService.class);
         identidadService = mock(IdentidadService.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new UsuarioController(usuarioService, registroService, autenticacionService, contrasenaService, identidadService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new UsuarioController(usuarioService, registroService, autenticacionService, contrasenaService, identidadService, mock(LecturaCarnetService.class))).build();
     }
 
     private UsuarioResponse responseDePrueba() {
@@ -277,7 +279,7 @@ class UsuarioControllerTest {
     @Test
     @DisplayName("PATCH /api/usuarios/{id}/identidad/verificar marca la identidad como verificada")
     void verificarIdentidad_devuelve200() throws Exception {
-        when(identidadService.verificarIdentidad(1L)).thenReturn(
+        when(identidadService.verificarIdentidad(1L, new MedicionRevision(null, false))).thenReturn(
                 UsuarioResponse.builder().id(1L).identidadVerificada(true).build());
 
         mockMvc.perform(patch("/api/usuarios/1/identidad/verificar"))
@@ -291,6 +293,6 @@ class UsuarioControllerTest {
         mockMvc.perform(patch("/api/usuarios/1/identidad/rechazar"))
                 .andExpect(status().isNoContent());
 
-        verify(identidadService).rechazarIdentidad(1L);
+        verify(identidadService).rechazarIdentidad(1L, new MedicionRevision(null, false));
     }
 }

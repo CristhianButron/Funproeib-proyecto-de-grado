@@ -9,6 +9,7 @@ export const routes: Routes = [
   { path: 'verificar-correo', loadComponent: () => import('./presentation/features/auth/verificar-correo').then(m => m.VerificarCorreoComponent) },
   { path: 'olvide-password', loadComponent: () => import('./presentation/features/auth/olvide-password').then(m => m.OlvidePasswordComponent) },
   { path: 'restablecer-password', loadComponent: () => import('./presentation/features/auth/restablecer-password').then(m => m.RestablecerPasswordComponent) },
+  { path: 'corregir-carnet', loadComponent: () => import('./presentation/features/auth/corregir-carnet').then(m => m.CorregirCarnetComponent) },
   {
     path: 'cambiar-password',
     canActivate: [authGuard],

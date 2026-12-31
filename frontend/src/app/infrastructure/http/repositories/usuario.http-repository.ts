@@ -1,8 +1,10 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../api.service';
-import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../../../domain/models/usuario.model';
+import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, CorreccionPendiente, LecturaCarnet, LoginRequest, MedicionRevision, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../../../domain/models/usuario.model';
 import { UsuarioRepository } from '../../../domain/repositories/usuario.repository';
+
+const parametros = (m: MedicionRevision) => ({ segundos: String(m.segundos), conOcr: String(m.conOcr) });
 
 @Injectable()
 export class UsuarioHttpRepository extends UsuarioRepository {
@@ -97,17 +99,41 @@ export class UsuarioHttpRepository extends UsuarioRepository {
     return this.api.patchBody<void>(`/usuarios/${id}/contrasena`, request);
   }
 
-  override verificarIdentidad(id: number): Observable<UsuarioResponse> {
-    return this.api.patch<UsuarioResponse>(`/usuarios/${id}/identidad/verificar`);
+  override verificarIdentidad(id: number, medicion: MedicionRevision): Observable<UsuarioResponse> {
+    return this.api.patch<UsuarioResponse>(`/usuarios/${id}/identidad/verificar`, parametros(medicion));
   }
 
   // Elimina la cuenta completa del postulante: no queda en ningún estado "rechazada".
-  override rechazarIdentidad(id: number): Observable<void> {
-    return this.api.patch<void>(`/usuarios/${id}/identidad/rechazar`);
+  override rechazarIdentidad(id: number, medicion: MedicionRevision): Observable<void> {
+    return this.api.patch<void>(`/usuarios/${id}/identidad/rechazar`, parametros(medicion));
+  }
+
+  override pedirCorreccionCarnet(id: number, motivo: string, medicion: MedicionRevision): Observable<UsuarioResponse> {
+    return this.api.patchBody<UsuarioResponse>(`/usuarios/${id}/identidad/correccion`, { motivo, ...medicion });
+  }
+
+  override obtenerCorreccionCarnet(token: string): Observable<CorreccionPendiente> {
+    return this.api.get<CorreccionPendiente>(`/usuarios/corregir-carnet?token=${encodeURIComponent(token)}`);
+  }
+
+  override corregirCarnet(token: string, carnetAnverso: File, carnetReverso: File): Observable<void> {
+    const formData = new FormData();
+    formData.append('token', token);
+    formData.append('carnetAnverso', carnetAnverso);
+    formData.append('carnetReverso', carnetReverso);
+    return this.api.post<void>('/usuarios/corregir-carnet', formData);
   }
 
   override obtenerCarnet(id: number, lado: 'anverso' | 'reverso'): Observable<Blob> {
     return this.api.getBlob(`/usuarios/${id}/carnet/${lado}`);
+  }
+
+  override obtenerLecturaCarnet(id: number): Observable<LecturaCarnet> {
+    return this.api.get<LecturaCarnet>(`/usuarios/${id}/carnet/lectura`);
+  }
+
+  override volverALeerCarnet(id: number): Observable<LecturaCarnet> {
+    return this.api.post<LecturaCarnet>(`/usuarios/${id}/carnet/lectura`, {});
   }
 
   // Distinta de rechazarIdentidad: baja administrativa normal (sin correo de aviso).

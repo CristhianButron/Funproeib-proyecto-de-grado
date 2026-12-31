@@ -26,6 +26,8 @@ public interface UsuarioRepository extends RepositorioBase<Usuario, Long> {
 
     Optional<Usuario> findByTokenRecuperacion(String tokenRecuperacion);
 
+    Optional<Usuario> findByTokenCorreccion(String tokenCorreccion);
+
     boolean existsByCorreo(String correo);
 
     boolean existsByCi(String ci);

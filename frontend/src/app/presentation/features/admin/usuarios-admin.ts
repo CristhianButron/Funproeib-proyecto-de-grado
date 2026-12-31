@@ -90,11 +90,13 @@ const PERMISOS_DEFAULT_EVALUADOR: Permiso[] = [
                   </span>
                 </td>
                 <td class="px-6 py-4">
-                  @if (u.identidadVerificada) {
+                  @if (u.verificadaAutomaticamente) {
+                    <a [routerLink]="['/admin/usuarios', u.id]" title="La habilitó la lectura del carnet" class="px-2 py-1 etiqueta bg-primary-fixed text-primary hover:underline">Automática</a>
+                  } @else if (u.identidadVerificada) {
                     <span class="px-2 py-1 etiqueta bg-secondary-light text-on-secondary-container">Verificada</span>
                   } @else {
                     <a [routerLink]="['/admin/usuarios', u.id]" class="px-2 py-1 rounded-full text-xs font-bold bg-primary-fixed text-primary hover:opacity-80 transition-colors flex items-center gap-1 w-fit">
-                      <span class="material-symbols-outlined text-[14px]">fingerprint</span> Revisar
+                      <span class="material-symbols-outlined text-[14px]">{{ u.motivoCorreccion ? 'schedule_send' : 'fingerprint' }}</span> {{ u.motivoCorreccion ? 'Corrección pedida' : 'Revisar' }}
                     </a>
                   }
                 </td>

@@ -7,6 +7,7 @@ import org.certificaciones.funproeibbackend.application.usuarios.usecase.Registr
 import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchivos;
 import org.certificaciones.funproeibbackend.application.port.CodificadorContrasena;
 import org.certificaciones.funproeibbackend.application.port.EmailService;
+import org.certificaciones.funproeibbackend.application.port.SolicitudLecturaCarnet;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.domain.model.Ciudad;
@@ -15,7 +16,6 @@ import org.certificaciones.funproeibbackend.domain.model.enums.RolUsuario;
 import org.certificaciones.funproeibbackend.domain.repository.CiudadRepository;
 import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
 import org.certificaciones.funproeibbackend.domain.validation.CorreoDesechableValidator;
-import org.certificaciones.funproeibbackend.domain.validation.TipoArchivoValidator;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.UUID;
 
 // Autorregistro del postulante: datos, fotos del carnet y verificación del correo.
@@ -32,24 +31,19 @@ import java.util.UUID;
 public class RegistroCuentaServiceImpl implements RegistroCuentaService {
 
     private static final int HORAS_VALIDEZ_TOKEN_VERIFICACION = 24;
-    private static final Map<String, String> EXTENSIONES_IMAGEN = Map.of(
-            "png", "image/png",
-            "jpg", "image/jpeg",
-            "jpeg", "image/jpeg"
-    );
-    private static final long TAMANO_MAXIMO_CARNET_BYTES = 10L * 1024 * 1024;
 
     private final UsuarioRepository usuarioRepository;
     private final CiudadRepository ciudadRepository;
     private final CodificadorContrasena codificadorContrasena;
     private final EmailService emailService;
     private final AlmacenamientoArchivos almacenamiento;
+    private final SolicitudLecturaCarnet lecturaCarnet;
 
     @Override
     @Transactional
     public UsuarioResponse registrar(UsuarioRegistroRequest request, ArchivoSubido carnetAnverso, ArchivoSubido carnetReverso) {
-        validarImagenCarnet(carnetAnverso, "anverso");
-        validarImagenCarnet(carnetReverso, "reverso");
+        FotosCarnet.validar(carnetAnverso, "anverso");
+        FotosCarnet.validar(carnetReverso, "reverso");
 
         if (usuarioRepository.existsByCorreo(request.getCorreo())) {
             throw new BusinessException("Ya existe un usuario registrado con ese correo");
@@ -100,9 +94,10 @@ public class RegistroCuentaServiceImpl implements RegistroCuentaService {
 
         Usuario guardado = usuarioRepository.save(usuario);
 
-        guardado.setRutaCarnetAnverso(guardarImagenCarnet(guardado.getId(), "anverso", carnetAnverso));
-        guardado.setRutaCarnetReverso(guardarImagenCarnet(guardado.getId(), "reverso", carnetReverso));
+        guardado.setRutaCarnetAnverso(FotosCarnet.guardar(almacenamiento, guardado.getId(), "anverso", carnetAnverso));
+        guardado.setRutaCarnetReverso(FotosCarnet.guardar(almacenamiento, guardado.getId(), "reverso", carnetReverso));
         guardado = usuarioRepository.save(guardado);
+        lecturaCarnet.solicitar(guardado.getId());
 
         emailService.enviarVerificacionCuenta(guardado.getCorreo(), guardado.getNombre(), guardado.getTokenVerificacion(), contrasenaTemporal);
 
@@ -145,29 +140,5 @@ public class RegistroCuentaServiceImpl implements RegistroCuentaService {
         usuarioRepository.save(usuario);
 
         emailService.enviarVerificacionCuenta(usuario.getCorreo(), usuario.getNombre(), usuario.getTokenVerificacion(), contrasenaTemporal);
-    }
-
-    private void validarImagenCarnet(ArchivoSubido archivo, String lado) {
-        if (archivo == null || archivo.estaVacio()) {
-            throw new BusinessException("Debes subir la foto del " + lado + " de tu carnet de identidad");
-        }
-        if (archivo.tamano() > TAMANO_MAXIMO_CARNET_BYTES) {
-            throw new BusinessException("La foto del " + lado + " del carnet supera el tamaño máximo permitido (10MB)");
-        }
-        String extension = archivo.extension();
-        if (!EXTENSIONES_IMAGEN.containsKey(extension)) {
-            throw new BusinessException("La foto del " + lado + " del carnet debe ser una imagen JPG o PNG");
-        }
-
-        // No alcanza con la extensión: cualquiera puede renombrar otro archivo a ".jpg" (ver TipoArchivoValidator).
-        if (!TipoArchivoValidator.contenidoCoincideConExtension(archivo.contenido(), extension)) {
-            throw new BusinessException("La foto del " + lado + " del carnet no es una imagen JPG o PNG válida "
-                    + "(¿se renombró un archivo de otro tipo?)");
-        }
-    }
-
-    private String guardarImagenCarnet(Long idUsuario, String lado, ArchivoSubido archivo) {
-        return almacenamiento.guardar("usuario-" + idUsuario, "carnet-" + lado + "." + archivo.extension(),
-                archivo.contenido(), "No se pudo guardar la foto del carnet");
     }
 }

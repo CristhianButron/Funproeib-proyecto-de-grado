@@ -94,16 +94,33 @@ describe('UsuarioService (llamadas HTTP)', () => {
   });
 
   it('verificarIdentidad hace PATCH a /usuarios/{id}/identidad/verificar', () => {
-    service.verificarIdentidad(7).subscribe();
-    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/verificar`);
+    service.verificarIdentidad(7, { segundos: 40, conOcr: true }).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/verificar?segundos=40&conOcr=true`);
     expect(req.request.method).toBe('PATCH');
     req.flush({});
   });
 
   it('rechazarIdentidad hace PATCH a /usuarios/{id}/identidad/rechazar', () => {
-    service.rechazarIdentidad(7).subscribe();
-    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/rechazar`);
+    service.rechazarIdentidad(7, { segundos: 40, conOcr: true }).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/rechazar?segundos=40&conOcr=true`);
     expect(req.request.method).toBe('PATCH');
+    req.flush(null);
+  });
+
+  it('pedirCorreccionCarnet envía el motivo y la medición en el cuerpo', () => {
+    service.pedirCorreccionCarnet(7, 'Foto borrosa', { segundos: 40, conOcr: true }).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/correccion`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ motivo: 'Foto borrosa', segundos: 40, conOcr: true });
+    req.flush({});
+  });
+
+  it('corregirCarnet sube las dos fotos con el token del enlace', () => {
+    service.corregirCarnet('abc', new File(['1'], 'a.jpg'), new File(['2'], 'r.jpg')).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/corregir-carnet`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body.get('token')).toBe('abc');
+    expect([req.request.body.get('carnetAnverso').name, req.request.body.get('carnetReverso').name]).toEqual(['a.jpg', 'r.jpg']);
     req.flush(null);
   });
 
