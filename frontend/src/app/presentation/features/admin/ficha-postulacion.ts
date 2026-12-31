@@ -1,4 +1,4 @@
-import { Component, OnInit, Signal, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PostulacionService } from '../../../application/services/postulacion.service';
@@ -7,25 +7,23 @@ import { UsuarioService } from '../../../application/services/usuario.service';
 import { ProgramaService } from '../../../application/services/programa.service';
 import { AuthService } from '../../../application/services/auth.service';
 import { ToastService } from '../../shared/services/toast.service';
-import { PostulacionResponse, EstadoPostulacion, EstadoAprovechamiento } from '../../../domain/models/postulacion.model';
+import { PostulacionResponse, EstadoPostulacion } from '../../../domain/models/postulacion.model';
 import { DocumentoResponse } from '../../../domain/models/documento.model';
 import { UsuarioResponse } from '../../../domain/models/usuario.model';
 import { ProgramaResponse } from '../../../domain/models/programa.model';
-import { badgePostulacion, badgeAprovechamiento } from '../../shared/utils/estado-colores';
-import { programaFinalizo } from '../../../domain/rules/fechas';
+import { badgePostulacion } from '../../shared/utils/estado-colores';
 import { FormsModule } from '@angular/forms';
 import { HistorialEstadosComponent } from './historial-estados';
 import { FechaPipe, LegiblePipe } from '../../shared/pipes/texto.pipes';
+import { Pestana, PestanasComponent, pestanaActiva } from '../../shared/components/pestanas.component';
+import { DatosPersonaComponent } from './datos-persona';
 import { ExpedienteDocumentosComponent } from './expediente-documentos';
-
-const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
-  PENDIENTE: 'Pendiente', APROBADO: 'Aprobado', REPROBADO: 'Reprobado', ABANDONO: 'Abandono',
-};
+import { ResultadoProgramaComponent } from './resultado-programa';
 
 // Ficha de postulación (página propia); una vez ACEPTADA, "Beneficiarios" apunta a FichaBeneficiarioComponent en vez de acá.
 @Component({
   selector: 'app-ficha-postulacion',
-  imports: [FechaPipe, LegiblePipe, FormsModule, RouterLink, HistorialEstadosComponent, ExpedienteDocumentosComponent],
+  imports: [FechaPipe, LegiblePipe, FormsModule, RouterLink, PestanasComponent, HistorialEstadosComponent, ExpedienteDocumentosComponent, DatosPersonaComponent, ResultadoProgramaComponent],
   template: `
   <div class="max-w-4xl mx-auto">
     <div class="mb-4 flex items-center justify-between flex-wrap gap-2">
@@ -60,106 +58,49 @@ const LABEL_APROVECHAMIENTO: Record<EstadoAprovechamiento, string> = {
           </div>
         </div>
 
-        <div class="p-6 space-y-8">
-          <!-- Datos personales -->
-          @if (perfil(); as u) {
-            <section>
-              <h2 class="text-lg font-semibold text-on-surface mb-4">Datos personales</h2>
-              <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                <div><p class="text-xs text-on-surface-variant">Nombre</p><p class="font-semibold">{{ u.nombreCompleto }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">CI</p><p class="font-semibold">{{ u.ci }}{{ u.ciExtension ? ' ' + u.ciExtension : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Correo</p><p class="font-semibold">{{ u.correo }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Edad</p><p class="font-semibold">{{ u.edad }} años</p></div>
-                <div><p class="text-xs text-on-surface-variant">Género</p><p class="font-semibold">{{ u.genero | legible }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Nivel educativo</p><p class="font-semibold">{{ u.nivelEducativo | legible }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Autoidentificación</p><p class="font-semibold">{{ u.autoidentificacionEtnica || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Estado civil</p><p class="font-semibold">{{ (u.estadoCivil | legible) || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Lugar de nacimiento</p><p class="font-semibold">{{ u.ciudadNacimiento }}{{ u.paisNacimiento ? ', ' + u.paisNacimiento : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Provincia de nacimiento</p><p class="font-semibold">{{ u.provinciaNacimiento || '—' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Ciudad actual de residencia</p><p class="font-semibold">{{ u.ciudad }}{{ u.pais ? ', ' + u.pais : '' }}</p></div>
-                <div><p class="text-xs text-on-surface-variant">Dirección de domicilio</p><p class="font-semibold">{{ u.direccionDomicilio || '—' }}</p></div>
-                @if (u.carreras && u.carreras.length > 0) {
-                  <div class="sm:col-span-2 lg:col-span-3">
-                    <p class="text-xs text-on-surface-variant">Carrera o profesión</p>
-                    <p class="font-semibold">{{ u.carreras.join(', ') }}</p>
+        <app-pestanas [pestanas]="pestanas()" [activa]="activa()" />
+        @if (postulacion(); as po) {
+          <div class="p-6 min-h-64">
+            @switch (activa()) {
+              @case ('estado') {
+                <p class="flex items-center gap-2">Estado actual: <span class="px-3 py-1 etiqueta" [class]="badge(po.estado)">{{ po.estado | legible }}</span></p>
+                @if (auth.tienePermiso('POSTULANTES_EDITAR') && po.decisionesPosibles.length) {
+                  <p class="mt-6 mb-3 font-semibold">Cambiar a</p>
+                  <input [(ngModel)]="motivo" maxlength="500" placeholder="Motivo (opcional, queda en el historial)" aria-label="Motivo del cambio"
+                    class="block w-full max-w-xl mb-3 px-3 py-2 rounded-lg border border-outline-variant outline-none focus:border-primary" />
+                  <div class="flex flex-wrap gap-2">
+                    @for (e of po.decisionesPosibles; track e) {
+                      <button type="button" (click)="cambiarEstado(e)"
+                        class="px-4 py-2 rounded-lg font-semibold border border-primary text-primary hover:bg-primary-fixed transition-colors">{{ e | legible }}</button>
+                    }
                   </div>
                 }
-              </div>
-            </section>
-          }
-
-          <!-- Documentos -->
-          <section class="border-t border-outline-variant pt-6">
-            <div class="flex items-center justify-between gap-3 mb-4">
-              <h2 class="text-lg font-semibold text-on-surface flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px]">folder</span> Documentos
-              </h2>
-              @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('BENEFICIARIOS_VER')) {
-                <a [routerLink]="['../../expediente', postulacion()!.idUsuario]" class="text-xs font-semibold text-primary hover:underline">Ver expediente completo</a>
-              }
-            </div>
-            <app-expediente-documentos [documentos]="documentos()" [estadoPostulacion]="postulacion()!.estado" (revisado)="documentoRevisado($event)" />
-          </section>
-
-          <!-- Cambiar estado de la postulación -->
-          @if (auth.tienePermiso('POSTULANTES_EDITAR')) {
-            <section class="border-t border-outline-variant pt-6">
-              <h2 class="text-lg font-semibold text-on-surface mb-4">Cambiar estado de la postulación</h2>
-              @if (postulacion()!.decisionesPosibles.length) {
-                <input [(ngModel)]="motivo" maxlength="500" placeholder="Motivo (opcional, queda en el historial)" aria-label="Motivo del cambio"
-                  class="w-full max-w-xl mb-3 px-3 py-2 rounded-lg border border-outline-variant text-sm outline-none focus:border-primary" />
-              }
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-3 py-1.5 rounded-lg text-xs font-bold" [class]="badge(postulacion()!.estado)">{{ postulacion()!.estado | legible }}</span>
-                @for (e of postulacion()!.decisionesPosibles; track e) {
-                  <button (click)="cambiarEstado(e)"
-                    class="px-3 py-1.5 rounded-lg text-xs font-bold border border-outline-variant text-on-surface-variant hover:bg-surface-low transition-colors">
-                    Pasar a {{ e }}
-                  </button>
+                <!-- Mismos permisos que exige el servidor -->
+                @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('EVALUACIONES_VER')) {
+                  <h2 class="mt-8 mb-3 font-semibold">Último cambio</h2>
+                  <app-historial-estados [idPostulacion]="po.id" [estadoActual]="po.estado" />
                 }
-              </div>
-            </section>
-          }
-
-          <!-- Historial: mismos permisos que exige el servidor -->
-          @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('EVALUACIONES_VER')) {
-            <section class="border-t border-outline-variant pt-6">
-              <h2 class="text-lg font-semibold text-on-surface mb-4 flex items-center gap-2">
-                <span class="material-symbols-outlined text-[18px]">history</span> Historial de estados
-              </h2>
-              <app-historial-estados [idPostulacion]="postulacion()!.id" [estadoActual]="postulacion()!.estado" />
-            </section>
-          }
-
-          <!-- Estado final (aprovechamiento): solo una vez aceptado -->
-          @if (postulacion()!.estado === 'ACEPTADA' && auth.tienePermiso('BENEFICIARIOS_EDITAR')) {
-            <section class="border-t border-outline-variant pt-6">
-              <h2 class="text-lg font-semibold text-on-surface mb-2">Estado final (aprovechamiento)</h2>
-              <p class="text-xs text-on-surface-variant mb-4">
-                Abandono se puede marcar en cualquier momento. Aprobado/Reprobado solo una vez que el programa finalice{{ programaYaFinalizo() ? '' : programaSel() ? ' (finaliza el ' + programaSel()!.fechaFin + ')' : '' }}.
-              </p>
-              <div class="flex flex-wrap gap-2">
-                @for (e of estadosAprovechamiento; track e) {
-                  <button (click)="actualizarAprovechamiento(e)"
-                    [disabled]="!programaYaFinalizo() && (e === 'APROBADO' || e === 'REPROBADO')"
-                    class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    [class]="postulacion()!.estadoAprovechamiento === e ? badgeAprovechamiento(e) + ' border-transparent' : 'border-outline-variant text-on-surface-variant hover:bg-surface-low'">
-                    {{ LABEL_APROVECHAMIENTO[e] }}
-                  </button>
+              }
+              @case ('documentos') {
+                @if (auth.tienePermiso('POSTULANTES_VER') || auth.tienePermiso('BENEFICIARIOS_VER')) {
+                  <p class="mb-4"><a [routerLink]="['../../expediente', po.idUsuario]" class="font-semibold text-primary hover:underline">Ver los documentos de todas sus postulaciones</a></p>
                 }
-              </div>
-            </section>
-          }
-        </div>
+                <app-expediente-documentos [documentos]="documentos()" [estadoPostulacion]="po.estado" (revisado)="documentoRevisado($event)" />
+              }
+              @case ('datos') {
+                @if (perfil(); as u) { <app-datos-persona [persona]="u" /> } @else { <p class="text-on-surface-variant">Cargando...</p> }
+              }
+              @case ('resultado') { <app-resultado-programa [postulacion]="po" [programa]="programaSel()" (actualizado)="postulacion.set($event)" /> }
+            }
+          </div>
+        }
       </div>
     }
   </div>
   `,
 })
 export class FichaPostulacionComponent implements OnInit {
-  LABEL_APROVECHAMIENTO = LABEL_APROVECHAMIENTO;
   motivo = '';
-  estadosAprovechamiento: EstadoAprovechamiento[] = ['PENDIENTE', 'ABANDONO', 'APROBADO', 'REPROBADO'];
 
   cargando = signal(true);
   postulacion = signal<PostulacionResponse | null>(null);
@@ -167,8 +108,14 @@ export class FichaPostulacionComponent implements OnInit {
   documentos = signal<DocumentoResponse[]>([]);
   programaSel = signal<ProgramaResponse | null>(null);
 
-  readonly mensaje: Signal<string | null>;
-  readonly mensajeError: Signal<boolean>;
+  readonly pestanas = computed<Pestana[]>(() => [
+    { id: 'estado', titulo: 'Estado' },
+    { id: 'documentos', titulo: 'Documentos' },
+    { id: 'datos', titulo: 'Datos personales' },
+    ...(this.postulacion()?.estado === 'ACEPTADA' && this.auth.tienePermiso('BENEFICIARIOS_EDITAR')
+      ? [{ id: 'resultado', titulo: 'Resultado' }] : []),
+  ]);
+  readonly activa = pestanaActiva(this.pestanas);
 
   constructor(
     private route: ActivatedRoute,
@@ -180,10 +127,7 @@ export class FichaPostulacionComponent implements OnInit {
     private programaService: ProgramaService,
     private toast: ToastService,
     public auth: AuthService,
-  ) {
-    this.mensaje = toast.mensaje;
-    this.mensajeError = toast.esError;
-  }
+  ) {}
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -205,10 +149,6 @@ export class FichaPostulacionComponent implements OnInit {
     });
   }
 
-  programaYaFinalizo(): boolean {
-    return programaFinalizo(this.programaSel());
-  }
-
   // Observar un documento obligatorio devuelve la postulación a INCOMPLETA.
   documentoRevisado(d: DocumentoResponse): void {
     this.documentos.update(l => l.map(x => x.id === d.id ? d : x));
@@ -224,17 +164,7 @@ export class FichaPostulacionComponent implements OnInit {
     });
   }
 
-  actualizarAprovechamiento(estado: EstadoAprovechamiento): void {
-    const po = this.postulacion();
-    if (!po) return;
-    this.postulacionService.registrarAprovechamiento(po.id, estado).subscribe({
-      next: (actualizado) => { this.postulacion.set(actualizado); this.notificar('Estado actualizado a ' + actualizado.estadoAprovechamiento, false); },
-      error: (err) => this.notificar(err.mensaje ?? 'No se pudo actualizar el estado de aprovechamiento.', true),
-    });
-  }
-
   badge = badgePostulacion;
-  badgeAprovechamiento = badgeAprovechamiento;
 
   volver(): void {
     this.location.back();

@@ -28,12 +28,18 @@ describe('HistorialEstadosComponent', () => {
     return fixture.nativeElement.textContent;
   }
 
-  it('muestra estados, persona, fecha y motivo en orden', () => {
-    const texto = textoCon(of([creacion, aceptada]));
+  it('muestra solo el último cambio y despliega los anteriores, del más reciente al más antiguo', () => {
+    const texto = textoCon(of([creacion, { ...creacion, estadoAnterior: 'INCOMPLETA', estadoNuevo: 'PENDIENTE', motivo: 'Entregada' }, aceptada]));
     expect(listarHistorial).toHaveBeenCalledWith(7);
-    for (const dato of ['EVALUADA', 'ACEPTADA', 'Luis Rojas', '21/12/2026 15:30', 'Cumple el perfil']) expect(texto).toContain(dato);
-    expect(texto.indexOf('INCOMPLETA')).toBeLessThan(texto.indexOf('ACEPTADA'));
-    expect(texto).not.toContain('anterior al registro');
+    for (const dato of ['Evaluada', 'Aceptada', 'Luis Rojas', '21/12/2026 15:30', 'Cumple el perfil', 'Ver cambios anteriores (2)']) expect(texto).toContain(dato);
+    expect(texto).not.toContain('Postulación creada');
+
+    fixture.nativeElement.querySelector('button').click();
+    fixture.detectChanges();
+    const abierto = fixture.nativeElement.textContent;
+    expect(abierto.indexOf('Cumple el perfil')).toBeLessThan(abierto.indexOf('Entregada'));
+    expect(abierto.indexOf('Entregada')).toBeLessThan(abierto.indexOf('Postulación creada'));
+    expect(abierto).not.toContain('anterior al registro');
   });
 
   it('un cambio automático se atribuye al Sistema', () => {
