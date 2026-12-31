@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, Input, OnChanges, output, signal } from '@angular/core';
+import { Component, Input, OnChanges, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { SeguimientoService } from '../../../application/services/seguimiento.service';
@@ -21,7 +21,7 @@ const LABEL_MODULO: Record<EstadoModulo, string> = {
       <p class="text-sm text-error">No se pudo cargar el avance por módulo.</p>
     } @else if (seguimiento(); as s) {
       @if (s.resumen.porcentaje === null) {
-        <p class="text-sm text-on-surface-variant">Este programa no tiene módulos. Se agregan en "Editar programa", sección "Descripción pública".</p>
+        <p class="text-sm text-on-surface-variant">Este programa no tiene módulos. Se agregan en "Editar programa", paso "Convocatoria".</p>
       } @else {
         <div class="flex items-center gap-3 mb-1">
           <div class="flex-1 h-2.5 rounded-full bg-surface-high overflow-hidden" role="progressbar" aria-label="Avance del programa"
@@ -95,8 +95,6 @@ const LABEL_MODULO: Record<EstadoModulo, string> = {
 export class SeguimientoModulosComponent implements OnChanges {
   @Input({ required: true }) idPostulacion!: number;
   @Input() puedeEditar = false;
-  /** Avisa que se guardó un avance, para refrescar lo que dependa de él. */
-  registrado = output<void>();
 
   LABEL = LABEL_MODULO;
   estados: EstadoModulo[] = ['SIN_INFORMACION', 'EN_CURSO', 'APROBADO', 'REPROBADO'];
@@ -139,7 +137,7 @@ export class SeguimientoModulosComponent implements OnChanges {
 
     this.guardando.set(true);
     this.seguimientoService.registrar(this.idPostulacion, m.idModulo, { estado: this.form.estado, nota, evidencia }).subscribe({
-      next: (s) => { this.guardando.set(false); this.seguimiento.set(s); this.editando.set(null); this.registrado.emit(); this.toast.notificar('Avance registrado', false); },
+      next: (s) => { this.guardando.set(false); this.seguimiento.set(s); this.editando.set(null); this.toast.notificar('Avance registrado', false); },
       error: (err) => { this.guardando.set(false); this.aviso.set(err.mensaje || 'No se pudo registrar el avance'); },
     });
   }

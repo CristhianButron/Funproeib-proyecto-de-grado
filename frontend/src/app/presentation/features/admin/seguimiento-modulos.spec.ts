@@ -56,11 +56,8 @@ describe('SeguimientoModulosComponent', () => {
   it('guarda, y al volver a sin información no envía nota ni evidencia', () => {
     abrir();
     const c = fixture.componentInstance;
-    let avisos = 0;
-    c.registrado.subscribe(() => avisos++);
     c.editar(aprobado);
     c.guardar(aprobado);
-    expect(avisos).toBe(1);
     expect(registrar).toHaveBeenLastCalledWith(7, 1, { estado: 'APROBADO', nota: 85, evidencia: 'Acta 12' });
     expect(c.editando()).toBeNull();
     c.editar(aprobado);
