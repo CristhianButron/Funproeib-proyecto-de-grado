@@ -13,6 +13,7 @@ import org.certificaciones.funproeibbackend.domain.repository.DetalleEvaluacionR
 import org.certificaciones.funproeibbackend.domain.repository.DocumentoRepository;
 import org.certificaciones.funproeibbackend.domain.repository.EvaluacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.HistorialEstadoPostulacionRepository;
+import org.certificaciones.funproeibbackend.domain.repository.LecturaCarnetRepository;
 import org.certificaciones.funproeibbackend.domain.repository.PostulacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.RespuestaPostulacionRepository;
 import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
@@ -38,6 +39,7 @@ public class BajaDeCuentaService {
     private final DocumentoRepository documentoRepository;
     private final AccesoDocumentoRepository accesoDocumentoRepository;
     private final CorreoSalienteRepository correoRepository;
+    private final LecturaCarnetRepository lecturaCarnetRepository;
     private final AlmacenamientoArchivos almacenamiento;
 
     @Transactional
@@ -50,6 +52,7 @@ public class BajaDeCuentaService {
             accesoDocumentoRepository.deleteByIdUsuario(usuario.getId());
         }
         correoRepository.deleteByDestinatario(usuario.getCorreo());
+        lecturaCarnetRepository.deleteByIdUsuario(usuario.getId());
 
         eliminarArchivo(usuario.getRutaCarnetAnverso());
         eliminarArchivo(usuario.getRutaCarnetReverso());

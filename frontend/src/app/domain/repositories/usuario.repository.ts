@@ -1,5 +1,5 @@
 import { Observable } from 'rxjs';
-import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LoginRequest, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
+import { AdminCambiarPasswordRequest, CambiarPasswordObligatorioRequest, CambiarPasswordRequest, LecturaCarnet, LoginRequest, MedicionRevision, OlvidePasswordRequest, PageResponse, Permiso, ReenviarVerificacionRequest, RestablecerPasswordRequest, RolUsuario, UsuarioActualizarRequest, UsuarioCrearRequest, UsuarioEditarBasicoRequest, UsuarioRegistroRequest, UsuarioResponse } from '../models/usuario.model';
 
 export abstract class UsuarioRepository {
   abstract registrar(request: UsuarioRegistroRequest, carnetAnverso: File, carnetReverso: File): Observable<UsuarioResponse>;
@@ -25,10 +25,12 @@ export abstract class UsuarioRepository {
   abstract actualizarPermisos(id: number, permisos: Permiso[]): Observable<UsuarioResponse>;
   // Solo ADMIN contra EVALUADOR/POSTULANTE (el backend rechaza otro ADMIN); no pide la contraseña actual.
   abstract cambiarPasswordAdmin(id: number, request: AdminCambiarPasswordRequest): Observable<void>;
-  abstract verificarIdentidad(id: number): Observable<UsuarioResponse>;
+  abstract verificarIdentidad(id: number, medicion: MedicionRevision): Observable<UsuarioResponse>;
   // Elimina la cuenta completa del postulante: no queda en ningún estado "rechazada".
-  abstract rechazarIdentidad(id: number): Observable<void>;
+  abstract rechazarIdentidad(id: number, medicion: MedicionRevision): Observable<void>;
   abstract obtenerCarnet(id: number, lado: 'anverso' | 'reverso'): Observable<Blob>;
+  abstract obtenerLecturaCarnet(id: number): Observable<LecturaCarnet>;
+  abstract volverALeerCarnet(id: number): Observable<LecturaCarnet>;
   // Distinta de rechazarIdentidad: baja administrativa normal (sin correo de aviso).
   abstract eliminar(id: number): Observable<void>;
 }

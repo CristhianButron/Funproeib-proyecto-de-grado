@@ -59,7 +59,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/rol", "/api/usuarios/*/activo",
                                 "/api/usuarios/*/permisos",
                                 "/api/usuarios/*/identidad/**", "/api/usuarios/*/contrasena").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/usuarios/*/carnet/**").hasRole("ADMIN")
+                        .requestMatchers("/api/usuarios/*/carnet/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasRole("ADMIN")
                         .requestMatchers("/api/lista-negra/**", "/api/correos/**").hasRole("ADMIN")
                         // Quién ve/califica cada programa (ver AccesoProgramaService): ADMIN-only, distinto de PERM_PROGRAMAS_EDITAR.

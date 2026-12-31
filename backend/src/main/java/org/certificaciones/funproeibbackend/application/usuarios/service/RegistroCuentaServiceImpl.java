@@ -7,6 +7,7 @@ import org.certificaciones.funproeibbackend.application.usuarios.usecase.Registr
 import org.certificaciones.funproeibbackend.application.port.AlmacenamientoArchivos;
 import org.certificaciones.funproeibbackend.application.port.CodificadorContrasena;
 import org.certificaciones.funproeibbackend.application.port.EmailService;
+import org.certificaciones.funproeibbackend.application.port.SolicitudLecturaCarnet;
 import org.certificaciones.funproeibbackend.domain.exception.BusinessException;
 import org.certificaciones.funproeibbackend.domain.exception.ResourceNotFoundException;
 import org.certificaciones.funproeibbackend.domain.model.Ciudad;
@@ -44,6 +45,7 @@ public class RegistroCuentaServiceImpl implements RegistroCuentaService {
     private final CodificadorContrasena codificadorContrasena;
     private final EmailService emailService;
     private final AlmacenamientoArchivos almacenamiento;
+    private final SolicitudLecturaCarnet lecturaCarnet;
 
     @Override
     @Transactional
@@ -103,6 +105,7 @@ public class RegistroCuentaServiceImpl implements RegistroCuentaService {
         guardado.setRutaCarnetAnverso(guardarImagenCarnet(guardado.getId(), "anverso", carnetAnverso));
         guardado.setRutaCarnetReverso(guardarImagenCarnet(guardado.getId(), "reverso", carnetReverso));
         guardado = usuarioRepository.save(guardado);
+        lecturaCarnet.solicitar(guardado.getId());
 
         emailService.enviarVerificacionCuenta(guardado.getCorreo(), guardado.getNombre(), guardado.getTokenVerificacion(), contrasenaTemporal);
 

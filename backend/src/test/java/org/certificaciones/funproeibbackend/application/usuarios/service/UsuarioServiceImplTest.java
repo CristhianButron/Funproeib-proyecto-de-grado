@@ -32,6 +32,10 @@ import org.certificaciones.funproeibbackend.domain.model.Ciudad;
 import org.certificaciones.funproeibbackend.domain.model.Postulacion;
 import org.certificaciones.funproeibbackend.domain.model.Programa;
 import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.application.port.SolicitudLecturaCarnet;
+import org.certificaciones.funproeibbackend.application.usuarios.dto.MedicionRevision;
+import org.certificaciones.funproeibbackend.domain.repository.LecturaCarnetRepository;
+import org.certificaciones.funproeibbackend.domain.repository.TiempoRevisionRepository;
 import org.certificaciones.funproeibbackend.domain.model.enums.NivelEducativo;
 import org.certificaciones.funproeibbackend.domain.model.enums.Permiso;
 import org.certificaciones.funproeibbackend.domain.model.enums.RolUsuario;
@@ -93,6 +97,12 @@ class UsuarioServiceImplTest {
     private ContrasenaServiceImpl contrasenas;
     private IdentidadServiceImpl identidad;
 
+    @Mock
+    private SolicitudLecturaCarnet lecturaCarnet;
+
+    @Mock
+    private TiempoRevisionRepository tiempoRepository;
+
     @TempDir
     Path carpetaSubidas;
 
@@ -110,13 +120,13 @@ class UsuarioServiceImplTest {
         var almacenamiento = new AlmacenamientoArchivosLocal(carpetaSubidas.toString());
         var baja = new BajaDeCuentaService(usuarioRepository, postulacionRepository, historialRepository, avanceModuloRepository, evaluacionRepository,
                 detalleEvaluacionRepository, respuestaPostulacionRepository, documentoRepository,
-                mock(AccesoDocumentoRepository.class), correoRepository, almacenamiento);
+                mock(AccesoDocumentoRepository.class), correoRepository, mock(LecturaCarnetRepository.class), almacenamiento);
         service = new UsuarioServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService,
                 postulacionRepository, evaluacionRepository, programaRepository, baja, new AccesoProgramaService(), new UsuarioActualSpring());
-        registro = new RegistroCuentaServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService, almacenamiento);
+        registro = new RegistroCuentaServiceImpl(usuarioRepository, ciudadRepository, codificadorContrasena, emailService, almacenamiento, lecturaCarnet);
         autenticacion = new AutenticacionServiceImpl(usuarioRepository, codificadorContrasena, generadorToken);
         contrasenas = new ContrasenaServiceImpl(usuarioRepository, codificadorContrasena, emailService);
-        identidad = new IdentidadServiceImpl(usuarioRepository, emailService, almacenamiento, baja);
+        identidad = new IdentidadServiceImpl(usuarioRepository, emailService, almacenamiento, baja, tiempoRepository);
         carnetAnverso = new ArchivoSubido("anverso.jpg", JPEG_VALIDO);
         carnetReverso = new ArchivoSubido("reverso.png", PNG_VALIDO);
     }
@@ -1021,9 +1031,10 @@ class UsuarioServiceImplTest {
         when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        UsuarioResponse res = identidad.verificarIdentidad(7L);
+        UsuarioResponse res = identidad.verificarIdentidad(7L, new MedicionRevision(40, true));
 
         assertThat(res.getIdentidadVerificada()).isTrue();
+        verify(tiempoRepository).save(argThat(t -> t.getSegundos() == 40 && t.isConOcr()));
     }
 
     @Test
@@ -1032,7 +1043,7 @@ class UsuarioServiceImplTest {
         Usuario usuario = Usuario.builder().id(7L).build();
         when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
 
-        assertThatThrownBy(() -> identidad.verificarIdentidad(7L))
+        assertThatThrownBy(() -> identidad.verificarIdentidad(7L, new MedicionRevision(40, true)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("faltan");
         verify(usuarioRepository, never()).save(any());
@@ -1053,7 +1064,7 @@ class UsuarioServiceImplTest {
         when(respuestaPostulacionRepository.findByPostulacionId(50L)).thenReturn(List.of());
         when(documentoRepository.findByPostulacionId(50L)).thenReturn(List.of());
 
-        identidad.rechazarIdentidad(7L);
+        identidad.rechazarIdentidad(7L, new MedicionRevision(null, false));
 
         verify(postulacionRepository).deleteAll(List.of(postulacion));
         verify(usuarioRepository).delete(usuario);

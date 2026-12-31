@@ -1,10 +1,18 @@
-import { Component, OnInit, Signal, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, Signal, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { UsuarioService } from '../../../application/services/usuario.service';
 import { ConfirmDialogService } from '../../shared/services/confirm-dialog.service';
 import { ToastService } from '../../shared/services/toast.service';
-import { UsuarioResponse } from '../../../domain/models/usuario.model';
+import { LecturaCarnet, MedicionRevision, ResultadoCampo, UsuarioResponse } from '../../../domain/models/usuario.model';
+
+const RESULTADOS: Record<ResultadoCampo, { texto: string; icono: string; clase: string }> = {
+  COINCIDE: { texto: 'Coincide', icono: 'check_circle', clase: 'bg-secondary-light text-on-secondary-container' },
+  NO_COINCIDE: { texto: 'No coincide', icono: 'error', clase: 'bg-error-container text-on-error-container' },
+  REVISAR_COMPLEMENTO: { texto: 'Revisar complemento', icono: 'help', clase: 'bg-surface-container text-on-surface-variant' },
+  NO_LEGIBLE: { texto: 'No legible', icono: 'visibility_off', clase: 'bg-surface-container text-on-surface-variant' },
+};
+const ESPERA_LECTURA_MS = 4000;
 
 // Verificación de identidad de una cuenta: página propia (/admin/usuarios/:id), no un modal flotante.
 @Component({
@@ -64,6 +72,44 @@ import { UsuarioResponse } from '../../../domain/models/usuario.model';
               }
             </div>
           </div>
+          @if (lectura(); as l) {
+            @if (l.habilitado || l.estado === 'LISTA') {
+              <section class="rounded-lg border border-outline-variant p-4 space-y-3" aria-label="Lectura automática del carnet">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <h2 class="font-bold text-sm flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[18px]">document_scanner</span> Lectura automática
+                  </h2>
+                  @if (l.habilitado && l.estado !== 'PENDIENTE') {
+                    <button (click)="leerCarnet()" class="text-sm font-semibold text-primary hover:underline">{{ l.estado ? 'Volver a leer' : 'Leer carnet' }}</button>
+                  }
+                </div>
+                <div aria-live="polite">
+                  @switch (l.estado) {
+                    @case ('LISTA') {
+                      <ul class="divide-y divide-outline-variant">
+                        @for (fila of filas(l); track fila.nombre) {
+                          <li class="py-2 flex items-start justify-between gap-3">
+                            <div class="min-w-0 text-sm">
+                              <p class="font-semibold">{{ fila.nombre }}</p>
+                              <p class="text-on-surface-variant break-words">Registro: {{ fila.campo.declarado }}</p>
+                              <p class="text-on-surface-variant break-words">Carnet: {{ fila.campo.leido || '—' }}</p>
+                            </div>
+                            <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 {{ fila.resultado.clase }}">
+                              <span class="material-symbols-outlined text-[16px]">{{ fila.resultado.icono }}</span> {{ fila.resultado.texto }}
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                    }
+                    @case ('PENDIENTE') { <p class="text-sm text-on-surface-variant">Leyendo el carnet… Puedes revisar las fotos mientras tanto.</p> }
+                    @case ('FALLIDA') { <p class="text-sm text-on-surface-variant">No se pudo leer el carnet. Revísalo a mano con las fotos.</p> }
+                    @default { <p class="text-sm text-on-surface-variant">Este carnet todavía no se leyó.</p> }
+                  }
+                </div>
+                <p class="text-xs text-on-surface-variant">Solo es una ayuda: puede equivocarse y no demuestra que el carnet sea auténtico. La decisión es tuya.</p>
+              </section>
+            }
+          }
           @if (!usuario()!.identidadVerificada) {
             <div class="flex flex-wrap gap-2 pt-4 border-t border-outline-variant">
               <button (click)="verificarIdentidad()" class="px-4 py-2 rounded-lg text-sm font-bold bg-primary text-white hover:bg-primary-dark transition-colors flex items-center gap-1">
@@ -80,11 +126,15 @@ import { UsuarioResponse } from '../../../domain/models/usuario.model';
   </div>
   `,
 })
-export class FichaUsuarioComponent implements OnInit {
+export class FichaUsuarioComponent implements OnInit, OnDestroy {
   cargando = signal(true);
   usuario = signal<UsuarioResponse | null>(null);
   imgAnverso = signal<string | null>(null);
   imgReverso = signal<string | null>(null);
+  lectura = signal<LecturaCarnet | null>(null);
+  private inicioRevision = 0;
+  private espera?: ReturnType<typeof setTimeout>;
+  private destruido = false;
 
   readonly mensaje: Signal<string | null>;
   readonly mensajeError: Signal<boolean>;
@@ -107,12 +157,51 @@ export class FichaUsuarioComponent implements OnInit {
     this.cargar(id);
   }
 
+  ngOnDestroy(): void {
+    this.destruido = true;
+    clearTimeout(this.espera);
+  }
+
+  filas(l: LecturaCarnet) {
+    return [{ nombre: 'Número de CI', campo: l.ci! }, { nombre: 'Nombres', campo: l.nombres! }, { nombre: 'Apellidos', campo: l.apellidos! }]
+      .map(f => ({ ...f, resultado: RESULTADOS[f.campo.resultado] }));
+  }
+
+  leerCarnet(): void {
+    const u = this.usuario();
+    if (!u) return;
+    this.usuarioService.volverALeerCarnet(u.id).subscribe({
+      next: (l) => this.mostrarLectura(u.id, l),
+      error: (err) => this.notificar(err.mensaje || 'No se pudo pedir la lectura del carnet', true),
+    });
+  }
+
+  // Sin lectura la revisión sigue igual que siempre: un error aquí no se muestra.
+  private cargarLectura(id: number): void {
+    this.usuarioService.obtenerLecturaCarnet(id).subscribe({ next: (l) => this.mostrarLectura(id, l), error: () => {} });
+  }
+
+  private mostrarLectura(id: number, l: LecturaCarnet): void {
+    if (this.destruido) return;
+    this.lectura.set(l);
+    clearTimeout(this.espera);
+    if (l.habilitado && l.estado === 'PENDIENTE') {
+      this.espera = setTimeout(() => this.cargarLectura(id), ESPERA_LECTURA_MS);
+    }
+  }
+
+  private medicion(): MedicionRevision {
+    return { segundos: Math.round((Date.now() - this.inicioRevision) / 1000), conOcr: this.lectura()?.estado === 'LISTA' };
+  }
+
   private cargar(id: number): void {
     this.cargando.set(true);
     this.usuarioService.obtenerPorId(id).subscribe({
       next: (u) => {
         this.usuario.set(u);
         this.cargando.set(false);
+        this.inicioRevision = Date.now();
+        this.cargarLectura(id);
         this.usuarioService.obtenerCarnet(id, 'anverso').subscribe(blob => this.imgAnverso.set(URL.createObjectURL(blob)));
         this.usuarioService.obtenerCarnet(id, 'reverso').subscribe(blob => this.imgReverso.set(URL.createObjectURL(blob)));
       },
@@ -123,7 +212,7 @@ export class FichaUsuarioComponent implements OnInit {
   verificarIdentidad(): void {
     const u = this.usuario();
     if (!u) return;
-    this.usuarioService.verificarIdentidad(u.id).subscribe({
+    this.usuarioService.verificarIdentidad(u.id, this.medicion()).subscribe({
       next: (actualizado) => { this.usuario.set(actualizado); this.notificar(`Identidad de ${actualizado.nombreCompleto} verificada.`, false); },
       error: (err) => this.notificar(err.mensaje || 'No se pudo verificar la identidad', true),
     });
@@ -133,6 +222,8 @@ export class FichaUsuarioComponent implements OnInit {
   async rechazarIdentidad(): Promise<void> {
     const u = this.usuario();
     if (!u) return;
+    // Se mide hasta aquí: leer el aviso de confirmación no es parte de la revisión.
+    const medicion = this.medicion();
     const confirmado = await this.confirmDialog.confirmar({
       titulo: 'Rechazar identidad',
       mensaje: `¿Rechazar la identidad de ${u.nombreCompleto}?\n\n` +
@@ -143,7 +234,7 @@ export class FichaUsuarioComponent implements OnInit {
     });
     if (!confirmado) return;
 
-    this.usuarioService.rechazarIdentidad(u.id).subscribe({
+    this.usuarioService.rechazarIdentidad(u.id, medicion).subscribe({
       next: () => this.router.navigate(['..'], { relativeTo: this.route }),
       error: (err) => this.notificar(err.mensaje || 'No se pudo rechazar la identidad', true),
     });

@@ -1,0 +1,61 @@
+package org.certificaciones.funproeibbackend.application.usuarios.service;
+
+import lombok.RequiredArgsConstructor;
+import org.certificaciones.funproeibbackend.domain.model.DatosCarnet;
+import org.certificaciones.funproeibbackend.domain.model.LecturaCarnet;
+import org.certificaciones.funproeibbackend.domain.model.Usuario;
+import org.certificaciones.funproeibbackend.domain.repository.LecturaCarnetRepository;
+import org.certificaciones.funproeibbackend.domain.repository.UsuarioRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+// Lo que se guarda de cada lectura. Cada método es una transacción corta; la lectura en sí ocurre fuera (ver DespachoLecturasCarnet).
+@Service
+@RequiredArgsConstructor
+public class ColaLecturasCarnet {
+
+    // Muy por encima de lo que tarda una lectura: si el servidor se detuvo a la mitad, pasado este rato se vuelve a intentar.
+    private static final int MINUTOS_APARTADA = 10;
+
+    private final LecturaCarnetRepository lecturaRepository;
+    private final UsuarioRepository usuarioRepository;
+
+    /** Guarda el pedido en la transacción de quien llama. */
+    @Transactional
+    public void encolar(Long idUsuario) {
+        lecturaRepository.save(LecturaCarnet.pendiente(idUsuario, LocalDateTime.now()));
+    }
+
+    @Transactional(readOnly = true)
+    List<Long> porLeer() {
+        return lecturaRepository.buscarPorLeer(LocalDateTime.now());
+    }
+
+    /** Se queda con la lectura. Vacío si otro proceso la tomó o si la cuenta ya no existe. */
+    @Transactional
+    Optional<Usuario> reclamar(Long idUsuario) {
+        LocalDateTime ahora = LocalDateTime.now();
+        return lecturaRepository.reclamar(idUsuario, ahora, ahora.plusMinutes(MINUTOS_APARTADA)) == 0
+                ? Optional.empty() : usuarioRepository.findById(idUsuario);
+    }
+
+    @Transactional
+    void registrar(Long idUsuario, DatosCarnet datos) {
+        lecturaRepository.findById(idUsuario).ifPresent(l -> {
+            l.registrar(datos, LocalDateTime.now());
+            lecturaRepository.save(l);
+        });
+    }
+
+    @Transactional
+    void fallar(Long idUsuario) {
+        lecturaRepository.findById(idUsuario).ifPresent(l -> {
+            l.registrarFallo(LocalDateTime.now());
+            lecturaRepository.save(l);
+        });
+    }
+}

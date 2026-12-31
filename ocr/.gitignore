@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+.venv/
+modelos/
+# Nunca subir fotos de carnets reales: solo se versiona el generador de carnets ficticios.
+muestras/

@@ -82,8 +82,8 @@ import { TelefonoInputComponent } from '../../shared/components/telefono-input.c
               }
             </div>
             <div>
-              <label class="block text-sm font-semibold mb-1">Extensión</label>
-              <input formControlName="ciExtension" class="campo uppercase" placeholder="Opcional" />
+              <label class="block text-sm font-semibold mb-1">Extensión o complemento</label>
+              <input formControlName="ciExtension" class="campo uppercase" placeholder="Opcional. Ej: 1B" />
             </div>
           </div>
           <p class="text-xs text-on-surface-variant mt-3 flex items-center gap-1">

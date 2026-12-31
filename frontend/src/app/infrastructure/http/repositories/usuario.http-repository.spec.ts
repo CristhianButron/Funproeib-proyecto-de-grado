@@ -94,15 +94,15 @@ describe('UsuarioService (llamadas HTTP)', () => {
   });
 
   it('verificarIdentidad hace PATCH a /usuarios/{id}/identidad/verificar', () => {
-    service.verificarIdentidad(7).subscribe();
-    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/verificar`);
+    service.verificarIdentidad(7, { segundos: 40, conOcr: true }).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/verificar?segundos=40&conOcr=true`);
     expect(req.request.method).toBe('PATCH');
     req.flush({});
   });
 
   it('rechazarIdentidad hace PATCH a /usuarios/{id}/identidad/rechazar', () => {
-    service.rechazarIdentidad(7).subscribe();
-    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/rechazar`);
+    service.rechazarIdentidad(7, { segundos: 40, conOcr: true }).subscribe();
+    const req = httpMock.expectOne(`${base}/usuarios/7/identidad/rechazar?segundos=40&conOcr=true`);
     expect(req.request.method).toBe('PATCH');
     req.flush(null);
   });

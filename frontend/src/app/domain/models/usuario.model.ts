@@ -125,6 +125,30 @@ export interface UsuarioResponse {
   token?: string;
 }
 
+export type ResultadoCampo = 'COINCIDE' | 'NO_COINCIDE' | 'NO_LEGIBLE' | 'REVISAR_COMPLEMENTO';
+
+export interface CampoCarnet {
+  declarado: string;
+  leido?: string;
+  resultado: ResultadoCampo;
+}
+
+// Lectura automática del carnet. Sin estado = nunca se pidió; los campos solo vienen cuando está LISTA.
+export interface LecturaCarnet {
+  habilitado: boolean;
+  estado?: 'PENDIENTE' | 'LISTA' | 'FALLIDA';
+  fechaLectura?: string;
+  ci?: CampoCarnet;
+  nombres?: CampoCarnet;
+  apellidos?: CampoCarnet;
+}
+
+// Cuánto tardó una revisión de identidad y si la lectura estaba a la vista.
+export interface MedicionRevision {
+  segundos: number;
+  conOcr: boolean;
+}
+
 export interface ReenviarVerificacionRequest {
   correo: string;
 }
